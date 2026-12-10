@@ -1,0 +1,11 @@
+
+# vesper:generated gitignore-entries 5
+artifacts/
+logs/
+docs/public/
+docs/resources/_gen/
+docs/.hugo_build.lock
+# vesper:generated-end gitignore-entries
+
+# TODO: Remove this after handoff is complete and the file is deleted
+HANDOFF.md
