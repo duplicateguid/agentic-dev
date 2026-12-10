@@ -1,100 +1,129 @@
-/* Section 08 (fleet) — tool-neutral story capstone and adoption. */
+/* Section 08 (fleet) — capstone on practice/hard/, adoption, and the Fleet Commander exit goal. */
 Workshop.registerAct({
   id: "act-08",
   order: 8,
   track: "fleet",
   trackGoal: true,
   title: "Story capstone & adoption",
-  kicker: "Design and run an auditable story workflow, take the cheat sheet home, and commit to a next step",
+  kicker: "Run a small story fleet on the practice repository, take the cheat sheet home, commit to a next step",
   minutes: 8,
   optional: false,
   html: String.raw`
 <div data-ws-beat data-ws-stepper>
-  <h3>Story fleet launchpad</h3>
-  <p>Five steps from a story to an integrated, verified change set. Use the equivalent capabilities in your own environment; no plugin, playbook library or agent pack is required.</p>
+  <h3>Capstone: a story fleet on practice/hard/</h3>
+  <p><code>practice/hard/</code> holds a bug that is too big for one context (see <code>practice/README.md</code>). Treat fixing it as a small story: a planner, a coordinator, one or two workers and a reviewer. Done means <code>task practice:test</code> passes on the integration branch, with evidence for every block.</p>
   <div data-ws-step>
-    <b>1. Establish the baseline and authority.</b>
-    <p>Write a one-page brief containing the story's definition of done, repository validation entry points, file ownership, merge authority, concurrency limits and cleanup policy. Identify which rules already live in repository guidance and which must be repeated in every delegation.</p>
-<pre data-ws-copy>Before delegating, confirm:
-- the base revision and integration target;
-- required tests and repository validation;
-- who may approve, merge and change release files;
-- what evidence is required for completion and cleanup.</pre>
+    <h4>0 · Clear the easy bug first</h4>
+    <p><code>task practice:test</code> passes only when <b>both</b> seeded bugs are fixed: the one in <code>practice/easy/</code> and the one in <code>practice/hard/</code>. The fleet owns only <code>practice/hard/</code>, so fix the easy bug yourself first, in one ordinary session in this checkout, as in Pilot. Commit it before the fleet starts, so the only failing tests left belong to the story.</p>
+<pre data-ws-copy>git switch -c story/practice-hard
+claude</pre>
+<pre data-ws-copy>Fix the seeded bug in practice/easy/ at its root cause and change nothing else.
+Then run task practice:test: only tests under practice/hard/ may still fail.</pre>
+<pre data-ws-copy>git add practice/easy
+git commit -m "fix: practice easy bug"</pre>
   </div>
   <div data-ws-step>
-    <b>2. Plan and select deliberately.</b>
-    <p>Use a separate planner to decompose the story into independently verifiable blocks with dependencies and ownership. Record each block's verifier, spec precision, novelty, risk domains, expected context, model tier and effort. Refine ambiguity before implementation.</p>
-<pre data-ws-copy>For every block, record:
-id · owned paths · dependencies · definition of done · verifier
-risk domains · model tier + effort · selection rationale · review requirement</pre>
+    <h4>1 · Baseline and authority</h4>
+    <p>Stay on <code>story/practice-hard</code>, the integration branch: this is the coordinator's checkout. Add the <code>CLAUDE.md</code> and testing rule from section 05 (validation <code>task practice:test</code>, rule <code>paths</code> set to <code>practice/hard/**/*.py</code>), the four role definitions from section 07, and <code>"worktree": {"baseRef": "head"}</code> in <code>.claude/settings.json</code>. Commit them, and add <code>.claude/worktrees/</code> to <code>.gitignore</code> so worker checkouts never show up as untracked files. Leave agent teams off: with them on, a worker can launch as a teammate in this checkout instead of its worktree.</p>
+<pre data-ws-copy>git add .gitignore CLAUDE.md .claude/rules .claude/agents .claude/settings.json
+git commit -m "chore: add fleet baseline and roles"</pre>
+    <p>Start a fresh session and run <code>/context all</code>: <code>CLAUDE.md</code> must be under Memory files before anything is delegated.</p>
   </div>
   <div data-ws-step>
-    <b>3. Delegate with self-contained briefs.</b>
-    <p>Start workers within capacity and dependency limits. Each kickoff states the block id, goal, owned paths, plan excerpt, verifier, model/effort and output contract. Use fresh sessions for focused work and completion notifications or scheduled reconciles instead of busy waiting.</p>
-<pre data-ws-copy>Block &lt;id&gt;: implement exactly the approved block.
-Goal and done: &lt;observable outcome and verifier&gt;
-Owned paths: &lt;paths&gt; — do not edit sibling blocks.
-Validation: &lt;repository task&gt;.
-Return: diff summary, exact validation results, open questions and artifacts.
-Stop on ambiguity rather than guessing.</pre>
+    <h4>2 · Kick off the coordinator</h4>
+<pre data-ws-copy>claude --agent coordinator</pre>
+<pre data-ws-copy>Story: make task practice:test pass by fixing the bug in practice/hard/ at its root cause.
+Integration branch: story/practice-hard, checked out here. Never merge into main.
+Done: task practice:test passes on story/practice-hard, and every block has its
+validation result and, where the plan asks, a reviewer verdict of "ready".
+First delegate planning to the planner; it writes ../practice-hard-plan.md.
+Then run the plan: at most two workers at once, model and effort as the plan says.</pre>
+    <p>Expect a plan shaped like: reproduce and locate (read-only), fix with a regression test (worker in a worktree), independent review. Push back on a plan with one giant block or a chain where blocks could run in parallel.</p>
   </div>
   <div data-ws-step>
-    <b>4. Review and integrate with evidence.</b>
-    <p>Give risky or unverified work a fresh-context reviewer. Route findings back through a bounded fix loop. Integrate only when required checks pass, findings are resolved, the head commit is expected and the person or role has merge authority. Keep final integration as one coherent change set.</p>
+    <h4>3 · Delegate with self-contained briefs</h4>
+<pre data-ws-copy>Block T2: fix the root cause in practice/hard/ and add a regression test.
+Integration branch: story/practice-hard. Before any edit, cut your branch from it
+and check the base:
+  git switch -c block/t2 story/practice-hard
+  git merge-base --is-ancestor story/practice-hard HEAD
+Owned paths: practice/hard/. Do not edit anything else.
+Verifier: task practice:test passes, and the new test fails without the fix.
+Model and effort: from the plan. Hand back: commits, exact task output, anything unverified.</pre>
+    <p>Watch for <code>git switch -c block/t2</code> and the base check as the worker's first commands, and for the coordinator ending its turn instead of waiting.</p>
   </div>
   <div data-ws-step>
-    <b>5. Audit, report and clean up.</b>
-    <p>Compare selected versus actual model tier and effort, record retries and overrides, and check that every block has validation and required review evidence. Archive or remove sessions and working copies only after their artifacts are preserved. Report anything unverified as unverified.</p>
-    <p>If you use deterministic guardrails, test both sides: a dangerous operation must be denied and a benign operation must still be allowed. A guardrail complements instructions; it does not replace tests or review.</p>
+    <h4>4 · Review and integrate with evidence</h4>
+    <p>The reviewer sees only the brief and the diff, and ends with "ready" or "changes needed". On "ready", the coordinator gates and integrates in its own checkout:</p>
+<pre data-ws-copy>git diff --name-only story/practice-hard...block/t2
+git merge --ff-only block/t2
+task practice:test</pre>
   </div>
+  <div data-ws-step>
+    <h4>5 · Audit, report, clean up</h4>
+    <p>Compare each block's planned model and effort with what was delegated, and list anything without validation or review evidence. Then remove finished worktrees and report anything unverified as unverified.</p>
+<pre data-ws-copy>git worktree list
+git worktree remove &lt;path-of-finished-worktree&gt;</pre>
+    <p>If you add guardrail hooks, test both sides: a dangerous command must be denied and a harmless one must still run. A hook complements the baseline; it does not replace tests or review.</p>
+  </div>
+</div>
+
+<div data-ws-beat>
+  <h3>Adopting it in your team, one proven step at a time</h3>
+  <ol>
+    <li><b>Baseline.</b> Commit a short <code>CLAUDE.md</code> and one path-scoped rule. Proof: <code>/context all</code> plus one behavioural probe in a fresh session.</li>
+    <li><b>Independent review.</b> Add the <code>reviewer</code> definition and use it on every non-trivial change. Proof: findings the author's session missed.</li>
+    <li><b>A two-block story.</b> Add the worker, planner and coordinator definitions and set <code>baseRef</code>. Proof: a passing base check and a fast-forward integration.</li>
+    <li><b>Hard limits.</b> Turn the rules that must never be broken into hooks. Proof: a denied dangerous call and an allowed harmless one.</li>
+    <li><b>Scale.</b> Raise concurrency only once handoffs and audits work. Try agent teams for research and review once the basics are routine.</li>
+  </ol>
 </div>
 
 <div data-ws-beat>
   <h3>Take-home cheat sheet</h3>
   <table>
-    <thead><tr><th></th><th>I · Junior</th><th>II · Intermediate</th><th>III · Advanced</th></tr></thead>
+    <thead><tr><th></th><th>Pilot</th><th>Fleet Commander</th></tr></thead>
     <tbody>
-      <tr><td><b>Goal</b></td><td>One verified task or bug</td><td>One non-trivial task with coordinated roles</td><td>Multiple tasks or an entire story with auditable integration</td></tr>
-      <tr><td><b>Structure</b></td><td>One terminal-based agent session</td><td>Parent + focused research, plan, implementation and review sessions</td><td>Coordinator + planner + bounded workers + independent reviewers</td></tr>
-      <tr><td><b>Key moves</b></td><td>Give a verifier; reset polluted context; review the diff</td><td>Separate contexts; make handoffs explicit; review without author bias</td><td>Select models from evidence; persist state; reconcile asynchronously; audit and clean up</td></tr>
-      <tr><td><b>Guidance</b></td><td>Short standing rules and relevant on-demand playbooks</td><td>Reusable role definitions plus self-contained kickoffs</td><td>Versioned baseline, unambiguous roles, deterministic controls where needed</td></tr>
-      <tr><td><b>Proof</b></td><td>Repository validation + reviewed diff</td><td>Plan approval + validation + fresh-context findings</td><td>Per-block evidence + integrated validation + selection/cleanup audit</td></tr>
+      <tr><td><b>Goal</b></td><td>One bug in a single Claude Code session, then a harder one with separate research, plan, build and review agents</td><td>Several tasks or a whole story, integrated with evidence</td></tr>
+      <tr><td><b>Structure</b></td><td>One session, then focused subagents with fresh contexts</td><td>Sonnet coordinator, Opus planner, workers in their own worktrees, Opus reviewer</td></tr>
+      <tr><td><b>Key moves</b></td><td>Give a verifier; reset polluted context; review the diff without author bias</td><td>Plan in blocks with model and effort; check the base; never wait inside a turn; gate and fast-forward; audit and clean up</td></tr>
+      <tr><td><b>Standards</b></td><td>A short <code>CLAUDE.md</code> with the validation command</td><td><code>CLAUDE.md</code>, path-scoped rules, skills and hooks, proved with <code>/context all</code> and probes</td></tr>
+      <tr><td><b>Proof</b></td><td>Repository validation plus a reviewed diff</td><td>Per-block evidence, integrated validation and a selection and cleanup audit</td></tr>
     </tbody>
   </table>
-  <div class="ws-callout ws-track-fleet"><b class="h">The invariant across all three tracks</b>State intent precisely, bound the work, choose the cheapest adequate reasoning, verify objectively, review without author bias and leave durable evidence. Tools change; those principles survive.</div>
+  <div class="ws-callout ws-track-fleet"><b class="h">The invariant across both tracks</b>State intent precisely, bound the work, choose the cheapest adequate model, verify objectively, review without author bias and leave durable evidence. Tools change; those principles survive.</div>
 </div>
 
 <div data-ws-beat data-ws-quiz>
-  <h3>Check: a coordinator ignores the team's pull-request hygiene rule. What should you investigate first?</h3>
+  <h3>Check: the coordinator ignores the team's pull-request rule. What do you investigate first?</h3>
   <div class="ws-options">
-    <button data-correct="false" data-feedback="A bigger model cannot fix guidance that was never discovered or a brief that omitted the rule.">The coordinator needs a bigger model</button>
-    <button data-correct="true" data-feedback="Right — check available, discovered and applied separately; inspect inheritance and the delegation brief, then use a fresh-session behavioural probe.">Whether the baseline was discovered and applied by this kind of session</button>
-    <button data-correct="false" data-feedback="A guardrail may enforce a specific prohibition, but it does not supply the whole policy or prove that guidance loaded.">Whether every policy has been converted into a guardrail</button>
+    <button data-correct="false" data-feedback="A bigger model cannot follow a rule that never reached its context.">Give the coordinator a bigger model</button>
+    <button data-correct="true" data-feedback="Right: check available, discovered and applied separately. Is the rule under Memory files in a fresh session, is it path-scoped to files the coordinator never touched, and did the brief carry it to the worker that broke it?">Whether this session discovered and applied the rule</button>
+    <button data-correct="false" data-feedback="A hook can enforce one prohibition, but it does not carry the whole policy or prove that the baseline loaded.">Convert every policy into a hook</button>
   </div>
 </div>
 
 <div data-ws-beat>
   <h3>Capstone review: can you defend the workflow?</h3>
-  <p>Before running a real story, explain your design to a teammate and answer these questions without naming a product feature:</p>
+  <p>Before running a real story, explain your design to a teammate and answer:</p>
   <ol>
     <li>Why does each session exist, and what context does it deliberately <i>not</i> contain?</li>
     <li>What objective check stops each implementation loop?</li>
-    <li>Which errors require a better spec, which require escalation, and which require a human?</li>
+    <li>Which failures need a better brief, which need escalation, and which need a human?</li>
     <li>What durable state lets work resume after a session ends?</li>
     <li>What evidence proves the final change is integrated, reviewed and safe to clean up?</li>
   </ol>
-  <p>If the answers are clear, run a small two- or three-block story first. Increase concurrency only after the handoffs and audits work.</p>
 </div>
 
 <div data-ws-beat data-ws-poll>
   <h3>Your commitment for the next two weeks</h3>
   <div class="ws-options">
-    <button data-ws-option>Ship one verified task with a terminal-based agent (Track I)</button>
-    <button data-ws-option>Ship one task with coordinated sessions and fresh-context review (Track II)</button>
-    <button data-ws-option>Run a small story with explicit selection, state and cleanup evidence (Track III)</button>
-    <button data-ws-option>Write and test one reusable role definition for my team</button>
+    <button data-ws-option>Fix one bug in a single Claude Code session (Pilot)</button>
+    <button data-ws-option>Fix a harder bug with separate research, plan, build and review agents (Pilot)</button>
+    <button data-ws-option>Run a two-block story with a coordinator, worktrees and an audit (Fleet Commander)</button>
+    <button data-ws-option>Commit and prove one shared standard for my team</button>
   </div>
-  <p>Keep this static workshop locally and revisit the track that matches your next task. Adapt the examples to your own client and repository rather than treating their syntax as a standard.</p>
+  <p>The workshop works offline: keep it and revisit the track that matches your next task.</p>
 </div>
 `,
   init: function () {}
