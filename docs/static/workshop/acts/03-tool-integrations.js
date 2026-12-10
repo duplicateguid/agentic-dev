@@ -1,174 +1,291 @@
-/* Section 03 (pilot) — tool protocols, CLIs and context cost. */
-Workshop.registerAct({
-  id: "act-03",
-  order: 3,
-  track: "pilot",
-  title: "Tool protocols vs. CLIs",
-  kicker: "Reach external systems without paying for every integration on every turn",
-  minutes: 7,
-  optional: false,
-  html: String.raw`
+/* Section 03 (pilot) — MCP servers vs. a CLI plus a skill, and what tool results cost.
+   Product behaviour below was checked against the pages cited at the foot of the act (December 2026). */
+(function () {
+  "use strict";
+
+  var CHARS_PER_TOKEN = 4;
+  /* Claude Code defaults for a successful text result. */
+  var LIMITS = {
+    mcpWarnTokens: 10000,
+    mcpMaxTokens: 25000,
+    mcpMaxChars: 50000,
+    bashInlineChars: 30000,
+    bashPreviewChars: 2000
+  };
+  var VIA_MCP = "mcp";
+  var SIZES = [
+    { label: "20 rows, 3 fields", chars: 2000 },
+    { label: "200 rows, every field", chars: 45000 },
+    { label: "No limit: everything", chars: 400000 }
+  ];
+  var METER_FULL_CHARS = SIZES[1].chars;
+
+  function approxTokens(chars) { return Math.round(chars / CHARS_PER_TOKEN); }
+
+  function overCap(via, chars) {
+    if (via !== VIA_MCP) { return chars > LIMITS.bashInlineChars; }
+    return chars > LIMITS.mcpMaxChars || approxTokens(chars) > LIMITS.mcpMaxTokens;
+  }
+
+  /* What a result of this size does to the context window, by route. */
+  function describeResult(via, chars) {
+    if (overCap(via, chars)) {
+      var preview = via === VIA_MCP ? 0 : LIMITS.bashPreviewChars;
+      var gets = preview ? "a preview of about " + preview + " characters and the file path" : "the file path";
+      return { saved: true, inContext: preview, text: "Saved to a file. Claude gets " + gets +
+        ", then has to read or search that file, which costs context again." };
+    }
+    var tokens = approxTokens(chars);
+    var warning = via === VIA_MCP && tokens > LIMITS.mcpWarnTokens ?
+      " Claude Code warns about it in the transcript viewer, but keeps it." : "";
+    return { saved: false, inContext: chars, text: "All of it enters context, roughly " + tokens +
+      " tokens, and is sent again on later turns." + warning };
+  }
+
+  /* How many look-alike tools answer one request, and what to do about it. */
+  function describeOverlap(servers) {
+    if (servers <= 1) { return "One search tool fits the request. Nothing to confuse."; }
+    var lead = servers + " look-alike search tools fit the same request. Deferring their schemas saves context " +
+      "but does not make them easier to tell apart. ";
+    return lead + (servers === 2 ?
+      "Name the one you mean in CLAUDE.md or in your prompt." :
+      "Switch off the servers this task does not need, in /mcp.");
+  }
+
+  var OPTS = ["CLAUDE.md or rule", "Skill", "Subagent", "Hook", "CLI + skill", "MCP server"];
+  var CARDS = [
+    ["Every pull request title must follow the team's convention.", 0, "A short rule that always applies: put it in CLAUDE.md."],
+    ["A 40-step procedure for triaging an unfamiliar CI failure.", 1, "Long and only sometimes needed: a skill loads it on demand."],
+    ["A reviewer that must not see how the author got there.", 2, "Needs its own context: a subagent."],
+    ["Never allow a force-push to a shared branch.", 3, "Must never happen: a hook can deny it."],
+    ["Look up a GitHub issue now and then; gh is already signed in.", 4, "A bounded CLI call plus a skill avoids another server."],
+    ["Keep functions below the team's agreed complexity threshold.", 0, "A standing coding standard: CLAUDE.md or a rule."],
+    ["Work with a hosted service that has no CLI, with sign-in handled for you.", 5, "No CLI to lean on and managed authentication: an MCP server."],
+    ["Run a cheap read-only scout on a different model.", 2, "Own model and context: a subagent."],
+    ["Block writes to externally owned test folders in one repository.", 3, "A project-level hook enforces it."],
+    ["Steps for preparing a quarterly documentation release.", 1, "Niche and occasional: a skill."]
+  ];
+  var RIGHT = "--green", WRONG = "--red";
+  var CHECK_DONE = "✓ Pilot midpoint reached — on to Section 04.";
+
+  function press(buttons, chosen) {
+    buttons.forEach(function (b, i) {
+      b.classList.toggle("on", i === chosen);
+      b.setAttribute("aria-pressed", String(i === chosen));
+    });
+  }
+
+  function wireChoice(box, attr, onPick) {
+    var buttons = box.querySelectorAll("[" + attr + "]");
+    buttons.forEach(function (b, i) {
+      b.addEventListener("click", function () { press(buttons, i); onPick(b.getAttribute(attr)); });
+    });
+  }
+
+  function wireChart(root) {
+    var box = root.querySelector("[data-a03-chart]");
+    if (!box) { return; }
+    var pick = { via: VIA_MCP, size: 1, servers: 1 };
+    function part(name) { return box.querySelector("[data-a03-" + name + "]"); }
+    function render() {
+      var result = describeResult(pick.via, SIZES[pick.size].chars);
+      part("result").textContent = result.text;
+      part("bar").style.transform = "scaleX(" + Math.min(1, result.inContext / METER_FULL_CHARS) + ")";
+      part("overlap").textContent = describeOverlap(pick.servers);
+    }
+    wireChoice(box, "data-a03-via", function (v) { pick.via = v; render(); });
+    wireChoice(box, "data-a03-size", function (v) { pick.size = Number(v); render(); });
+    wireChoice(box, "data-a03-servers", function (v) { pick.servers = Number(v); render(); });
+    render();
+  }
+
+  function outline(el, colour) { el.style.outline = "2px solid var(" + colour + ")"; }
+
+  function buildCard(card, index, answer) {
+    var row = document.createElement("div");
+    row.className = "ws-card a03-sort";
+    var prompt = document.createElement("p");
+    prompt.textContent = (index + 1) + ". " + card[0];
+    var opts = document.createElement("div");
+    opts.className = "ws-options a03-opts";
+    var feedback = document.createElement("small");
+    var done = false;
+    OPTS.forEach(function (label, i) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.textContent = label;
+      b.addEventListener("click", function () {
+        if (done) { return; }
+        done = true;
+        var ok = i === card[1];
+        outline(b, ok ? RIGHT : WRONG);
+        outline(opts.children[card[1]], RIGHT);
+        feedback.textContent = (ok ? "✓ " : "✗ " + OPTS[card[1]] + " — ") + card[2];
+        answer(ok);
+      });
+      opts.appendChild(b);
+    });
+    row.appendChild(prompt);
+    row.appendChild(opts);
+    row.appendChild(feedback);
+    return row;
+  }
+
+  function wireCards(root) {
+    var host = root.querySelector("[data-a03-cards]");
+    if (!host) { return; }
+    var score = root.querySelector("[data-a03-score]");
+    var right = 0;
+    function show() { score.textContent = right + " / " + CARDS.length; }
+    function answer(ok) { if (ok) { right += 1; } show(); }
+    CARDS.forEach(function (card, i) { host.appendChild(buildCard(card, i, answer)); });
+    show();
+  }
+
+  function wireChecklist(root) {
+    var list = root.querySelector("[data-a03-check]");
+    if (!list) { return; }
+    var boxes = list.querySelectorAll("input");
+    var status = root.querySelector("[data-a03-check-status]");
+    function update() {
+      var n = 0;
+      boxes.forEach(function (b) { if (b.checked) { n += 1; } });
+      status.textContent = n === boxes.length ? CHECK_DONE : n + " of " + boxes.length + " done.";
+    }
+    boxes.forEach(function (b) { b.addEventListener("change", update); });
+    update();
+  }
+
+  Workshop.registerAct({
+    id: "act-03",
+    order: 3,
+    track: "pilot",
+    title: "MCP servers vs. CLIs with a skill",
+    kicker: "Reach external systems and keep their output out of the way",
+    minutes: 7,
+    optional: false,
+    lib: { LIMITS: LIMITS, SIZES: SIZES, describeResult: describeResult, describeOverlap: describeOverlap },
+    html: String.raw`
+<style>
+.a03-opts{display:flex;flex-wrap:wrap;gap:.4rem;margin:.3rem 0}
+.a03-sort{margin-bottom:.5rem}
+.a03-sort p{margin:0 0 .4rem}
+.a03-meter{height:10px;background-color:var(--line);overflow:hidden}
+.a03-meter i{display:block;height:100%;background-color:var(--ws-track-pilot);transform-origin:left;transform:scaleX(0);transition:transform .3s}
+</style>
+
 <div data-ws-beat>
-  <h3>The problem: tools you pay for before you use them</h3>
-  <p>Your agent needs to reach external systems — a work tracker, CI service, source host or messaging platform. Two common patterns have different <i>loading rules</i>:</p>
+  <h3>Two ways out of the repository</h3>
+  <p>Sooner or later Claude needs something outside your files: an issue, a build log, a database. You have two common routes:</p>
   <ul>
-    <li><b>A tool-protocol server</b>, such as an MCP server, exposes typed tools to the agent. Depending on the client, enabled tool schemas and instructions may occupy context from the first turn.</li>
-    <li><b>A CLI plus on-demand guidance</b> keeps only a short playbook description visible until a request matches; the playbook then teaches the agent which commands and output bounds to use.</li>
+    <li><b>An MCP server</b> speaks the Model Context Protocol and gives Claude typed tools for that system. The server handles the connection and sign-in.</li>
+    <li><b>A CLI plus a skill</b>: Claude runs a command you already have, such as <code>gh</code>, in Bash. A short skill says which commands to use and how to bound them.</li>
   </ul>
-  <div class="ws-callout ws-track-pilot"><b class="h">The idea</b>Context is the agent's working memory. Anything loaded "just in case" can push out what the task needs — but context is only one trade-off. Typed tools, authentication, consistency and human reuse matter too.</div>
+  <div class="ws-callout ws-track-pilot"><b class="h">The idea</b>Context is Claude's working memory. Both routes are cheap to leave switched on. What fills the window is what the tools <i>send back</i>.</div>
 </div>
 
 <div data-ws-beat>
-  <h3>Side by side — capabilities, not a universal winner</h3>
+  <h3>Side by side</h3>
   <table>
-    <thead><tr><th></th><th>Tool-protocol server</th><th>CLI + on-demand playbook</th></tr></thead>
+    <thead><tr><th></th><th>MCP server</th><th>CLI + skill</th></tr></thead>
     <tbody>
-      <tr><td>Idle context</td><td>Enabled schemas may be loaded every turn; measure your client</td><td>Usually one short description until selected</td></tr>
-      <tr><td>Tool routing</td><td>Typed schemas help calls; overlapping tools across servers can confuse selection</td><td>Commands are flexible, but the playbook must make selection and flags explicit</td></tr>
-      <tr><td>Output</td><td>Structured responses are convenient; large result objects still need bounds</td><td>Can require explicit fields and limits; easy to pipe and summarize</td></tr>
-      <tr><td>Reliability</td><td>Server lifecycle and session auth need monitoring</td><td>CLI auth and versioning need monitoring; commands are restartable</td></tr>
-      <tr><td>Reuse</td><td>Any compatible agent client can use the same typed capability</td><td>Humans, CI scripts and agents can use the same interface</td></tr>
-      <tr><td>Best fit</td><td>Frequently used, well-scoped typed operations or systems without a good CLI</td><td>Occasional workflows, scriptable operations, or where bounded shell output is valuable</td></tr>
+      <tr><td>Idle context</td><td>Tool names and server instructions. Full tool schemas are deferred until Claude needs one (tool search, on by default)</td><td>The skill's description. A CLI adds no per-tool listing</td></tr>
+      <tr><td>Sign-in</td><td>Handled by the server connection; check it in <code>/mcp</code></td><td>Whatever the CLI already uses on your machine</td></tr>
+      <tr><td>Who else can use it</td><td>Any MCP client</td><td>You, your CI scripts and Claude, through the same commands</td></tr>
+      <tr><td>Reach for it when</td><td>There is no good CLI, or you want typed operations and managed sign-in</td><td>A good CLI exists: <code>gh</code>, <code>aws</code>, <code>gcloud</code></td></tr>
     </tbody>
   </table>
-  <p>Prefer the smallest enabled integration set that serves the current work. Whichever pattern you choose, require bounded output. These commands are <b>illustrative shapes</b>, not tools you need to install:</p>
-<pre data-ws-copy><span class="code-comment"># select fields, filter early, and cap results</span>
-ci builds list --json --fields id,status,url --max 20
-work-items search "export timeout" --json --limit 20</pre>
+  <p>Anthropic's cost guide calls CLI tools lighter on context than MCP servers, because they add no per-tool listing. Tool search can also be off (<code>ENABLE_TOOL_SEARCH=false</code>, some older models and deployments), and then every schema loads up front, so check rather than assume.</p>
 </div>
 
-<div data-ws-beat data-a2-mcp>
-  <h3>Visualizer: the "too many tools" pitfall</h3>
-  <p>Pick how many tool servers are enabled. Watch the possible context cost <b>before you type a word</b>.</p>
-  <div class="ws-options" data-a2-mcp-opts style="display:flex;flex-wrap:wrap;gap:.4rem">
-    <button data-a2-n="0">0 servers (CLI + playbook)</button>
-    <button data-a2-n="1">2 servers</button>
-    <button data-a2-n="2">5 servers</button>
-    <button data-a2-n="3">10 servers</button>
+<div data-ws-beat>
+  <h3>Look before you tune: /mcp and /context</h3>
+  <p>To connect a remote server, run this in your shell, with the server's own name and URL:</p>
+<pre data-ws-copy>claude mcp add --transport http &lt;name&gt; &lt;url&gt;</pre>
+  <p>Inside a session, <code>/mcp</code> lists each server with its status and tool count, and lets you switch one off without losing its configuration:</p>
+<pre data-ws-copy>/mcp</pre>
+  <p><code>/context</code> shows what is filling the window. With <code>all</code> it lists the tokens used by each loaded MCP tool:</p>
+<pre data-ws-copy>/context all</pre>
+</div>
+
+<div data-ws-beat>
+  <h3>The CLI route: a skill that bounds the output</h3>
+  <p>Save this as <code>.claude/skills/issue-lookup/SKILL.md</code>. Claude sees the description from the start and loads the body only when it is needed. <code>allowed-tools</code> pre-approves those commands while the skill is in use; it does not block anything else.</p>
+<pre data-ws-copy>---
+name: issue-lookup
+description: Look up GitHub issues and CI runs with the gh CLI. Use when a task mentions an issue number or a failing build.
+allowed-tools: Bash(gh issue view *) Bash(gh issue list *) Bash(gh run list *)
+---
+
+Ask only for the fields you need and cap every list.
+
+- gh issue view NUMBER --json title,body,state
+- gh issue list --search "TERMS" --limit 10 --json number,title
+- gh run list --limit 5 --json databaseId,status,conclusion</pre>
+</div>
+
+<div data-ws-beat data-a03-chart>
+  <h3>Visualizer: unbounded output and overlapping tools</h3>
+  <p>Ask the same question two ways and watch what reaches the context window.</p>
+  <p><b>Route</b></p>
+  <div class="ws-options a03-opts">
+    <button type="button" class="on" aria-pressed="true" data-a03-via="mcp">MCP tool</button>
+    <button type="button" aria-pressed="false" data-a03-via="cli">CLI in Bash</button>
   </div>
-  <div class="ws-grid" style="margin-top:.8rem">
-    <div class="ws-card">Turn-0 schema cost <small>(if loaded every turn)</small><div style="font-size:1.6em;font-weight:700" data-a2-tax></div><div style="height:10px;background:var(--line);border-radius:5px;overflow:hidden"><i data-a2-taxbar style="display:block;height:100%;transform:scaleX(0);transform-origin:left;transition:transform .3s"></i></div></div>
-    <div class="ws-card">Tool-collision risk<div style="font-size:1.6em;font-weight:700" data-a2-risk></div><div style="height:10px;background:var(--line);border-radius:5px;overflow:hidden"><i data-a2-riskbar style="display:block;height:100%;transform:scaleX(0);transform-origin:left;transition:transform .3s"></i></div></div>
-    <div class="ws-card">What to watch<div style="margin-top:.3rem" data-a2-shape></div></div>
+  <p><b>What you asked for</b></p>
+  <div class="ws-options a03-opts">
+    <button type="button" aria-pressed="false" data-a03-size="0">20 rows, 3 fields</button>
+    <button type="button" class="on" aria-pressed="true" data-a03-size="1">200 rows, every field</button>
+    <button type="button" aria-pressed="false" data-a03-size="2">No limit: everything</button>
   </div>
-  <p data-a2-caption style="margin-top:.6rem"></p>
-  <p><small>Token figures are illustrative orders of magnitude, not measurements of a specific server or client. Some clients defer or cache schema loading; verify your own setup.</small></p>
+  <p><b>Enabled servers that each offer a search tool</b></p>
+  <div class="ws-options a03-opts">
+    <button type="button" class="on" aria-pressed="true" data-a03-servers="1">1</button>
+    <button type="button" aria-pressed="false" data-a03-servers="2">2</button>
+    <button type="button" aria-pressed="false" data-a03-servers="4">4</button>
+  </div>
+  <div class="ws-grid">
+    <div class="ws-card">Result in context<div class="a03-meter"><i data-a03-bar></i></div><p data-a03-result aria-live="polite"></p></div>
+    <div class="ws-card">Choosing a tool<p data-a03-overlap aria-live="polite"></p></div>
+  </div>
+  <p><small>Row sizes are illustrative and tokens assume about 4 characters each. The limits are Claude Code's defaults for successful text results: an MCP result over 25,000 tokens or 50,000 characters goes to a file (a warning shows above 10,000 tokens, and a server can raise its own tool's character limit); Bash output over about 30,000 characters goes to a file with a short preview.</small></p>
+  <div class="ws-callout ws-track-pilot"><b class="h">The takeaway</b>The caps are a safety net, not a budget. The costly case is the middle one: big enough to hurt, small enough to stay. Bound the request at the source with a limit, a field list or paging.</div>
 </div>
 
 <div data-ws-beat data-ws-reveal>
   <h3>What would you do?</h3>
-  <p>A teammate has eight tool servers enabled "just in case" and complains the agent keeps picking the wrong search tool and forgets instructions halfway through a task.</p>
+  <p>A teammate has eight MCP servers enabled "just in case". Claude keeps picking the wrong search tool and loses the thread halfway through a task.</p>
   <button>Reveal</button>
-  <div data-ws-answer>Disable integrations the current task does not need, then measure again. Each enabled server can add schema cost and overlapping tool names, so routing gets worse and useful context gets pushed out. Compare a well-bounded CLI workflow where one exists; keep a typed server when its interface, lifecycle or reuse benefits win. Also inspect raw responses: an unbounded response can dilute context even when the initial schema is cheap.</div>
-</div>
-
-<div data-ws-beat data-a2-sort>
-  <h3>Exercise: sort the card</h3>
-  <p>For each scenario, pick the primitive you would reach for. Your score updates as you go.</p>
-  <div data-a2-cards></div>
-  <p><b data-a2-score>0 / 10</b></p>
+  <div data-ws-answer>Run <code>/context all</code> to see what is really filling the window: with schemas deferred, large results are a likelier culprit than idle servers. Ask for bounded output, switch off the servers this task does not need in <code>/mcp</code>, and say in CLAUDE.md which tool searches which system. Where a good CLI exists, replace the server with it and a short skill.</div>
 </div>
 
 <div data-ws-beat>
-  <h3>Track I graduation checklist</h3>
-  <p>You are ready for Track II when you have <b>completed one real task or bug end-to-end with a terminal-based coding agent, objective verification and your own diff review</b>. Tick as you go (not saved — clears on reload):</p>
-  <div data-a2-check>
-    <label><input type="checkbox"> Picked a small, real task or bug with a clear done-check</label><br>
-    <label><input type="checkbox"> Gave the agent an objective verifier (failing test, lint, build) — not a longer prompt</label><br>
-    <label><input type="checkbox"> Started a fresh session when the context drifted</label><br>
-    <label><input type="checkbox"> Put any standing rule you repeated into appropriately scoped guidance, not the next prompt</label><br>
-    <label><input type="checkbox"> Enabled only needed external tools and bounded their output</label><br>
-    <label><input type="checkbox"> Reviewed the diff yourself, ran the repository's own validation, and opened the pull request</label>
+  <h3>Exercise: sort the card</h3>
+  <p>For each scenario, pick what you would reach for. Your score updates as you go.</p>
+  <div data-a03-cards></div>
+  <p><b data-a03-score></b></p>
+</div>
+
+<div data-ws-beat>
+  <h3>Pilot midpoint checkpoint</h3>
+  <p>Before you split the work across agents, you should have <b>fixed one bug end to end in a single Claude Code session, with an objective check and your own review of the diff</b>. Tick as you go (not saved — clears on reload):</p>
+  <div data-a03-check>
+    <label><input type="checkbox"> Fixed the easy bug in <code>practice/easy/</code>, or a small real one, until its test passed (<code>task practice:test</code>)</label><br>
+    <label><input type="checkbox"> Gave Claude a check it could run (failing test, lint, build) rather than a longer prompt</label><br>
+    <label><input type="checkbox"> Used <code>/clear</code> when the context drifted or the task changed</label><br>
+    <label><input type="checkbox"> Moved a rule you kept repeating into <code>CLAUDE.md</code> or <code>.claude/rules/</code></label><br>
+    <label><input type="checkbox"> Checked <code>/context</code> and <code>/mcp</code>, and bounded any large output</label><br>
+    <label><input type="checkbox"> Read the diff yourself, ran the repository's own validation and committed</label>
   </div>
-  <p data-a2-check-status></p>
-  <div class="ws-callout ws-track-pilot"><b class="h">Next</b>Track II moves from one session to coordinated research, planning, implementation and review sessions with isolated context.</div>
+  <p data-a03-check-status></p>
+  <div class="ws-callout ws-track-pilot"><b class="h">Next</b>Section 04 finishes Pilot: one parent session, with separate research, planning, implementation and review subagents.</div>
+  <p><small>Sources, checked December 2026: <a href="https://code.claude.com/docs/en/mcp" target="_blank" rel="noopener">MCP</a>, <a href="https://code.claude.com/docs/en/costs" target="_blank" rel="noopener">costs</a>, <a href="https://code.claude.com/docs/en/features-overview" target="_blank" rel="noopener">features overview</a>, <a href="https://code.claude.com/docs/en/skills" target="_blank" rel="noopener">skills</a>, <a href="https://code.claude.com/docs/en/commands" target="_blank" rel="noopener">commands</a>, <a href="https://code.claude.com/docs/en/tools-reference" target="_blank" rel="noopener">tools reference</a>.</small></p>
 </div>
 `,
-  init: function (root) {
-    var LEVELS = [
-      { tax: "0 schema tokens", tp: 0, risk: "Low", rp: 10, c: "var(--green)", shape: "Check that commands still return bounded, structured output.", cap: "On-demand CLI guidance: no server schema is loaded, but command selection still needs clear rules." },
-      { tax: "~8K tokens", tp: 14, risk: "Low", rp: 25, c: "var(--teal)", shape: "Mostly fine; watch response size and overlapping names.", cap: "Two servers you actively use can be a good trade, especially when typed operations are valuable." },
-      { tax: "~24K tokens", tp: 41, risk: "Medium", rp: 55, c: "var(--accent)", shape: "Overlapping search tools and large structured results.", cap: "Several servers: noticeable context pressure and the first wrong-tool picks." },
-      { tax: "~58K tokens", tp: 100, risk: "Severe", rp: 95, c: "var(--red)", shape: "Many overlapping tools; authentication and output bounds need attention.", cap: "Ten servers: a big slice of the window may be gone before you type, and routing becomes harder." }
-    ];
-    var box = root.querySelector("[data-a2-mcp]");
-    if (box) {
-      var btns = box.querySelectorAll("[data-a2-n]");
-      var set = function (i) {
-        var m = LEVELS[i];
-        btns.forEach(function (b, j) { b.style.outline = j === i ? "2px solid var(--ws-track-pilot)" : ""; });
-        box.querySelector("[data-a2-tax]").textContent = m.tax;
-        box.querySelector("[data-a2-risk]").textContent = m.risk;
-        box.querySelector("[data-a2-shape]").textContent = m.shape;
-        box.querySelector("[data-a2-caption]").textContent = m.cap;
-        var tb = box.querySelector("[data-a2-taxbar]"), rb = box.querySelector("[data-a2-riskbar]");
-        tb.style.transform = "scaleX(" + m.tp / 100 + ")"; tb.style.background = m.c;
-        rb.style.transform = "scaleX(" + m.rp / 100 + ")"; rb.style.background = m.c;
-      };
-      btns.forEach(function (b) { b.addEventListener("click", function () { set(+b.getAttribute("data-a2-n")); }); });
-      set(0);
+    init: function (root) {
+      wireChart(root);
+      wireCards(root);
+      wireChecklist(root);
     }
-
-    var OPTS = ["Instruction", "Playbook", "Custom role", "Hook", "CLI + playbook"];
-    var CARDS = [
-      ["Every pull request title must follow the team's convention.", 0, "A short rule that always applies: a standing instruction."],
-      ["A 40-step procedure for triaging an unfamiliar CI failure.", 1, "Long and only sometimes needed: an on-demand playbook."],
-      ["A reviewer that must not see the author's reasoning.", 2, "Needs isolated context: a custom role in a separate session."],
-      ["Never allow a force-push to a shared branch.", 3, "Must never happen: a deterministic hook denies it."],
-      ["Look up a work item occasionally during a task.", 4, "A bounded CLI workflow avoids an always-enabled integration."],
-      ["Keep functions below the team's agreed complexity threshold.", 0, "A standing coding standard: an instruction."],
-      ["Summarize last week's meeting transcripts once a month.", 4, "An occasional, scriptable workflow fits CLI plus on-demand guidance."],
-      ["Run a cheap read-only scout with a different model tier.", 2, "Own model choice and context: a custom role."],
-      ["Block writes to externally owned test folders in one repository.", 3, "A repository-scoped deterministic hook."],
-      ["Steps for preparing a quarterly documentation release.", 1, "Niche and occasional: an on-demand playbook."]
-    ];
-    var host = root.querySelector("[data-a2-cards]");
-    if (host) {
-      var answered = {}, right = 0;
-      var score = root.querySelector("[data-a2-score]");
-      CARDS.forEach(function (c, ci) {
-        var row = document.createElement("div");
-        row.className = "ws-card";
-        row.style.marginBottom = ".5rem";
-        var p = document.createElement("p");
-        p.style.margin = "0 0 .4rem";
-        p.textContent = (ci + 1) + ". " + c[0];
-        var opts = document.createElement("div");
-        opts.className = "ws-options";
-        opts.style.cssText = "display:flex;flex-wrap:wrap;gap:.4rem";
-        var fb = document.createElement("small");
-        OPTS.forEach(function (label, oi) {
-          var b = document.createElement("button");
-          b.type = "button";
-          b.textContent = label;
-          b.addEventListener("click", function () {
-            if (answered[ci]) return;
-            answered[ci] = true;
-            var ok = oi === c[1];
-            if (ok) right++;
-            b.style.outline = "2px solid " + (ok ? "var(--green)" : "var(--red)");
-            opts.children[c[1]].style.outline = "2px solid var(--green)";
-            fb.textContent = (ok ? "✓ " : "✗ " + OPTS[c[1]] + " — ") + c[2];
-            score.textContent = right + " / " + CARDS.length;
-          });
-          opts.appendChild(b);
-        });
-        row.appendChild(p); row.appendChild(opts); row.appendChild(fb);
-        host.appendChild(row);
-      });
-    }
-
-    var chk = root.querySelector("[data-a2-check]");
-    if (chk) {
-      var boxes = chk.querySelectorAll("input");
-      var status = root.querySelector("[data-a2-check-status]");
-      var upd = function () {
-        var n = 0;
-        boxes.forEach(function (b) { if (b.checked) n++; });
-        status.textContent = n === boxes.length ? "✓ Track I complete — on to Track II." : n + " of " + boxes.length + " done.";
-      };
-      boxes.forEach(function (b) { b.addEventListener("change", upd); });
-      upd();
-    }
-  }
-});
+  });
+})();
