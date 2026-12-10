@@ -1,0 +1,80 @@
+"""Paths and helpers shared by the workshop test modules (owned by block B0)."""
+import json
+from pathlib import Path
+import re
+import shutil
+
+ROOT = Path(__file__).resolve().parent.parent
+DOCS = ROOT / "docs"
+WORKSHOP = DOCS / "static" / "workshop"
+ACTS = WORKSHOP / "acts"
+INDEX = WORKSHOP / "index.html"
+PAGE = DOCS / "content" / "docs" / "workshop.md"
+LAYOUT = DOCS / "layouts" / "docs" / "workshop.html"
+CUSTOM_CSS = DOCS / "assets" / "css" / "custom.css"
+CONTRIBUTING = DOCS / "content" / "docs" / "contributing"
+PRACTICE = ROOT / "practice"
+
+ENCODING = "utf-8"
+TRACK_PILOT = "pilot"
+TRACK_FLEET = "fleet"
+ACT_FILES = (
+    "00-opening.js",
+    "01-why-agents.js",
+    "02-primitives.js",
+    "03-tool-integrations.js",
+    "04-coordinated-sessions.js",
+    "05-shared-standards.js",
+    "06-economics-and-selection.js",
+    "07-coordinated-fleets.js",
+    "08-capstone-and-adoption.js",
+)
+ACT_RE = re.compile(
+    r'Workshop\.registerAct\(\{\s*'
+    r'id:\s*"act-(\d{2})",\s*'
+    r'order:\s*(\d+),\s*'
+    r'track:\s*"([a-z]+)"',
+    re.MULTILINE,
+)
+TRACK_GOAL_RE = re.compile(r"^\s*trackGoal\s*:", re.MULTILINE)
+JS_SUFFIX = ";\n"
+NODE_MISSING = "node is not on PATH: run the suite as `mise exec -- task test`"
+
+
+def read(path):
+    """Return a file's text."""
+    return Path(path).read_text(encoding=ENCODING)
+
+
+def act_path(order):
+    """Return the path of the act file registered at ``order`` (0-8)."""
+    return ACTS / ACT_FILES[order]
+
+
+def act_registration(path):
+    """Return ``(id_number, order, track)`` from an act file, or ``None`` if it does not register."""
+    match = ACT_RE.search(read(path))
+    if match is None:
+        return None
+    return match.group(1), int(match.group(2)), match.group(3)
+
+
+def has_track_goal(path):
+    """Return whether an act file sets ``trackGoal``."""
+    return TRACK_GOAL_RE.search(read(path)) is not None
+
+
+def load_js_data(path, prefix):
+    """Parse a ``<prefix><json>;`` data file such as ``data/rules.js``."""
+    text = read(path)
+    if not text.startswith(prefix) or not text.endswith(JS_SUFFIX):
+        raise AssertionError(f"{path}: expected '{prefix}<json>;'")
+    return json.loads(text[len(prefix):-len(JS_SUFFIX)])
+
+
+def require_node():
+    """Return the ``node`` executable; fail (never skip) when it is missing."""
+    node = shutil.which("node")
+    if node is None:
+        raise AssertionError(NODE_MISSING)
+    return node

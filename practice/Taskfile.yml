@@ -1,0 +1,14 @@
+# Practice repository tasks, included by the root Taskfile as the `practice` namespace.
+# Placeholder until the practice bugs land: both tasks pass trivially.
+version: "3"
+
+tasks:
+  test:
+    desc: Run the practice tests (fails until the seeded bugs are fixed)
+    cmds:
+      - echo "No practice bugs are seeded yet."
+
+  verify:
+    desc: Pass only when exactly the seeded practice tests fail
+    cmds:
+      - echo "No practice bugs are seeded yet; nothing to verify."

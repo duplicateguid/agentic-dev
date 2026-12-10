@@ -1,0 +1,31 @@
+# Repository validation. Run every check with `task check` (as `mise exec -- task check` so the
+# mise-managed Node is on PATH). No npm dependencies: Node runs only its built-in test runner.
+version: "3"
+
+env:
+  # Keep the working tree clean: unittest discovery would otherwise write tests/__pycache__.
+  PYTHONDONTWRITEBYTECODE: "1"
+
+includes:
+  practice:
+    taskfile: ./practice/Taskfile.yml
+    dir: ./practice
+
+tasks:
+  test:
+    desc: Run the Python unit tests and the Node tests (with coverage)
+    cmds:
+      - python3 -m unittest discover -s tests
+      - node --test --experimental-test-coverage "tests/js/**/*.test.js"
+
+  docs:build:
+    desc: Build the Hugo docs site into docs/public
+    cmds:
+      - hugo --source docs --minify
+
+  check:
+    desc: Run every validation (tests, docs build, practice verification)
+    cmds:
+      - task: test
+      - task: docs:build
+      - task: practice:verify
