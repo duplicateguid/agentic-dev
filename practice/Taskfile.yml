@@ -1,14 +1,27 @@
 # Practice repository tasks, included by the root Taskfile as the `practice` namespace.
-# Placeholder until the practice bugs land: both tasks pass trivially.
 version: "3"
+
+env:
+  PYTHONDONTWRITEBYTECODE: "1"
 
 tasks:
   test:
     desc: Run the practice tests (fails until the seeded bugs are fixed)
     cmds:
-      - echo "No practice bugs are seeded yet."
+      - python3 -m unittest discover -s . -t .
 
   verify:
-    desc: Pass only when exactly the seeded practice tests fail
+    desc: Pass only when exactly the seeded practice tests fail (for maintainers)
     cmds:
-      - echo "No practice bugs are seeded yet; nothing to verify."
+      - python3 tools/verify_practice.py
+
+  reset:
+    desc: Set aside your uncommitted practice work in a git stash, restoring the exercises
+    silent: true
+    cmds:
+      - |
+        branch="$(git branch --show-current)"
+        label="practice reset ${branch:-detached} $(date +%Y-%m-%dT%H:%M:%S)"
+        git stash push --include-untracked --message "$label" -- easy hard
+        entry="$(git stash list --format='%gd: %gs' | grep -F "$label" || true)"
+        if [ -n "$entry" ]; then echo "Your stash entry: $entry"; fi
