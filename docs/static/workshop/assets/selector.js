@@ -19,7 +19,7 @@
   InvalidInput.prototype = Object.create(Error.prototype);
   InvalidInput.prototype.constructor = InvalidInput;
 
-  // ---------- request validation: the schema.json subset select_model.py's validate() interprets ----------
+  // ---------- request validation: the JSON Schema subset that data/schema.js uses ----------
 
   function isObject(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
 
@@ -32,7 +32,7 @@
     'null': function (v) { return v === null; }
   };
 
-  // Python type names, so error messages read like the CLI's.
+  // Python-style type names (str, int, dict, list, ...), as the documented error messages use.
   function pyType(v) {
     if (v === null || v === undefined) return 'NoneType';
     if (Array.isArray(v)) return 'list';
@@ -40,7 +40,7 @@
     return { string: 'str', boolean: 'bool', object: 'dict' }[typeof v] || typeof v;
   }
 
-  // Key-sorted JSON, matching json.dumps(v, sort_keys=True) for the uniqueness check.
+  // Key-sorted JSON, so the uniqueness check ignores key order.
   function canonical(v) {
     if (Array.isArray(v)) return '[' + v.map(canonical).join(',') + ']';
     if (isObject(v)) {
@@ -113,7 +113,7 @@
     return Object.assign({}, base, extra || {});
   }
 
-  // Python truthiness for the values rules.json predicates see.
+  // Truthiness for the values data/rules.js predicates see: empty arrays and objects are false.
   function truthy(v) {
     if (Array.isArray(v)) return v.length > 0;
     if (v && typeof v === 'object') return Object.keys(v).length > 0;
@@ -162,7 +162,6 @@
     var core = {
       pattern: then.pattern, profile: then.profile === undefined ? null : then.profile,
       review: truthy(then.review), rule: rule.id, why: rule.why,
-      flag_context_over: rule.flag_context_over === undefined ? null : rule.flag_context_over,
       review_policy: then.review_policy === undefined ? null : then.review_policy
     };
     if (then.pattern === PAT_DECOMPOSE) core.profile = decomposeProfile(rules);
@@ -184,12 +183,11 @@
       if (skip.indexOf(rule.id) !== -1 || !evaluate(rule.when, desc, rules)) continue;
       return coreFromRule(rule, desc, rules);
     }
-    throw new InvalidInput('no rule matched; rules.json needs a catch-all rule');
+    throw new InvalidInput('no rule matched; data/rules.js needs a catch-all rule');
   }
 
   function terminal(pattern, rule, why) {
-    return { pattern: pattern, profile: null, review: false, rule: rule, why: why,
-             flag_context_over: null, review_policy: null };
+    return { pattern: pattern, profile: null, review: false, rule: rule, why: why, review_policy: null };
   }
 
   function clampEffort(effort, family, rules) {
@@ -248,7 +246,7 @@
     var forced = rules.rules.filter(function (r) { return r.id === id; })[0];
     return copy(core, {
       pattern: forced.then.pattern, profile: decomposeProfile(rules), review: truthy(forced.then.review),
-      rule: forced.id, why: rules.override.decompose_why, flag_context_over: null, review_policy: null
+      rule: forced.id, why: rules.override.decompose_why, review_policy: null
     });
   }
 
@@ -301,11 +299,12 @@
     return applyOverride(firstMatch(d0, rules), d0, rules);
   }
 
-  function makeRationale(core, family, effort, desc) {
+  // A family with `higher_price_over` charges more per token above that prompt size; say so in the rationale.
+  function makeRationale(core, family, effort, desc, rules) {
     var text = family + '-' + effort + ' (' + core.profile + ') via ' + core.rule + ': ' + core.why + '.';
-    var limit = core.flag_context_over;
+    var limit = rules.families[family].higher_price_over;
     if (limit && desc.est_context_tokens > limit) {
-      text += ' Context ' + desc.est_context_tokens + ' exceeds ' + limit + ' tokens (higher price tier).';
+      text += ' Context ' + desc.est_context_tokens + ' exceeds ' + limit + ' tokens (higher ' + family + ' price tier).';
     }
     return text;
   }
@@ -412,7 +411,7 @@
       profile: profile, model_family: family, effort: effort,
       requires_independent_review: !!needsReview(core, desc, rules),
       next_on_failure: nextOnFailure(entry, family, effortOverride, core, desc, rules),
-      rationale: makeRationale(core, family, effort, desc)
+      rationale: makeRationale(core, family, effort, desc, rules)
     });
     if (core.review_policy) resp.review_policy = buildReviewPolicy(core.review_policy, rules);
     return resp;
@@ -432,7 +431,7 @@
     }
   }
 
-  // Like the CLI: validate against schema.json before any default or rule is applied.
+  // Validate against data/schema.js before any default or rule is applied.
   function select(descriptor, rules, schema) {
     rules = rules || (typeof window !== 'undefined' ? window.WORKSHOP_RULES : undefined);
     if (!rules) throw new InvalidInput('rules are required (load data/rules.js first)');

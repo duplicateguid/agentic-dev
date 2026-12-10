@@ -1,5 +1,5 @@
 window.WORKSHOP_RULES = {
-  "version": "0.4",
+  "version": "0.5",
   "loop_cap": 2,
   "effort_order": [
     "low",
@@ -22,19 +22,16 @@ window.WORKSHOP_RULES = {
     "user_override": {}
   },
   "families": {
-    "fast": {
+    "haiku": {
+      "min_effort": "low",
+      "max_effort": "max",
+      "higher_price_over": 100000
+    },
+    "sonnet": {
       "min_effort": "low",
       "max_effort": "max"
     },
-    "efficient": {
-      "min_effort": "low",
-      "max_effort": "max"
-    },
-    "balanced": {
-      "min_effort": "low",
-      "max_effort": "max"
-    },
-    "reasoning": {
+    "opus": {
       "min_effort": "low",
       "max_effort": "max"
     }
@@ -52,49 +49,49 @@ window.WORKSHOP_RULES = {
   "ladder": {
     "P0": {
       "name": "Scout",
-      "model_family": "fast",
+      "model_family": "haiku",
       "effort": "low",
       "escalates_to": "P2L"
     },
     "P1": {
       "name": "Mechanical",
-      "model_family": "efficient",
-      "effort": "low",
+      "model_family": "haiku",
+      "effort": "medium",
       "escalates_to": "P2L"
     },
     "P2L": {
       "name": "Build-lite",
-      "model_family": "efficient",
-      "effort": "medium",
+      "model_family": "sonnet",
+      "effort": "low",
       "escalates_to": "P2"
     },
     "P2": {
       "name": "Build",
-      "model_family": "balanced",
+      "model_family": "sonnet",
       "effort": "medium",
       "escalates_to": "P3"
     },
     "P3": {
       "name": "Build+ (verifiable)",
-      "model_family": "balanced",
+      "model_family": "sonnet",
       "effort": "high",
       "escalates_to": "P4"
     },
     "P3b": {
       "name": "Judge-lite (no verifier)",
-      "model_family": "reasoning",
+      "model_family": "opus",
       "effort": "low",
       "escalates_to": "P4M"
     },
     "P4M": {
       "name": "Reason-lite",
-      "model_family": "reasoning",
+      "model_family": "opus",
       "effort": "medium",
       "escalates_to": "P4"
     },
     "P4": {
       "name": "Reason",
-      "model_family": "reasoning",
+      "model_family": "opus",
       "effort": "high",
       "escalates_to": "human"
     }
@@ -120,12 +117,26 @@ window.WORKSHOP_RULES = {
     ],
     "pr_target_placeholder": "integration"
   },
-  "execution": {"cloud_enabled": true, "cloud_profiles": ["P1", "P2L", "P2"], "cloud_patterns": ["single"], "cloud_excluded_work_kinds": ["coordinate", "plan"]},
+  "execution": {
+    "cloud_enabled": true,
+    "cloud_profiles": [
+      "P1",
+      "P2L",
+      "P2"
+    ],
+    "cloud_patterns": [
+      "single"
+    ],
+    "cloud_excluded_work_kinds": [
+      "coordinate",
+      "plan"
+    ]
+  },
   "patterns": {
     "decompose": {
       "persona": "coordinator",
       "coordinator_profile": "P2",
-      "why": "a Balanced coordinator decomposes and delegates; planning and review are separate Reasoning blocks"
+      "why": "a Sonnet coordinator decomposes and delegates; planning and review are separate Opus blocks"
     },
     "review_loop": {
       "persona": "sub-coordinator",
@@ -151,7 +162,7 @@ window.WORKSHOP_RULES = {
       "max_cycles": 2,
       "closing_review": true,
       "on_exhausted": "human",
-      "why": "Reasoning implements and reviews in fresh contexts, Balanced coordinates and applies fixes"
+      "why": "Opus implements and reviews in fresh contexts, Sonnet coordinates and applies fixes"
     }
   },
   "escalation": {
@@ -319,7 +330,7 @@ window.WORKSHOP_RULES = {
         "pattern": "single",
         "profile": "P4M"
       },
-      "why": "planning is the reasoning-heavy work the coordinator delegates; Reasoning/medium is the floor"
+      "why": "planning is the reasoning-heavy work the coordinator delegates; Opus/medium is the floor"
     },
     {
       "id": "R3.1",
@@ -332,7 +343,7 @@ window.WORKSHOP_RULES = {
         "pattern": "single",
         "profile": "P2"
       },
-      "why": "coordination is bookkeeping; planning and review are separate Reasoning sessions/blocks"
+      "why": "coordination is bookkeeping; planning and review are separate Opus sessions/blocks"
     },
     {
       "id": "R3.2",
@@ -392,8 +403,7 @@ window.WORKSHOP_RULES = {
         "pattern": "single",
         "profile": "P0"
       },
-      "why": "read-only exploration",
-      "flag_context_over": 100000
+      "why": "read-only exploration"
     },
     {
       "id": "R4a",

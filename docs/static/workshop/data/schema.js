@@ -226,10 +226,9 @@ window.WORKSHOP_SCHEMA = {
         },
         "model_family": {
           "enum": [
-            "fast",
-            "efficient",
-            "balanced",
-            "reasoning",
+            "haiku",
+            "sonnet",
+            "opus",
             null
           ]
         },

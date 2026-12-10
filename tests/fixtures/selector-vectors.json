@@ -1,0 +1,463 @@
+{
+  "description": "Selector parity vectors for docs/static/workshop/assets/selector.js with data/rules.js and data/schema.js. Each vector's request is `descriptor` verbatim, or `base` with `changes` applied and `omit` removed. `expect` is a subset of the response (objects match recursively, arrays match element by element); `rationale_includes` and `rationale_excludes` list substrings the rationale must or must not contain. `error` is the exact InvalidInput message. `covers` names the ladder profiles or patterns a vector proves; `rejection` names the rejection path.",
+  "base": {
+    "id": "V",
+    "work_kind": "implement",
+    "writes_code": true,
+    "verifier": "unit_tests",
+    "spec_precision": "clear",
+    "novelty": "adapt_pattern",
+    "risk_domains": [],
+    "independent_seams": 1,
+    "est_context_tokens": 40000,
+    "depth": 0,
+    "attempt": 0
+  },
+  "vectors": [
+    {
+      "name": "read-only exploration runs as a Haiku scout",
+      "covers": ["P0"],
+      "changes": {"work_kind": "explore", "writes_code": false, "verifier": "none"},
+      "expect": {
+        "pattern": "single", "profile": "P0", "model_family": "haiku", "effort": "low", "rule": "R3.5",
+        "model_id": null, "unit": "task_agent", "pr_target": null, "execution_location": "local",
+        "requires_independent_review": false, "next_on_failure": "P2L", "loop_cap": 2
+      }
+    },
+    {
+      "name": "exploration over 100K context is flagged in the rationale",
+      "covers": ["P0"],
+      "changes": {"work_kind": "explore", "writes_code": false, "verifier": "none", "est_context_tokens": 120000},
+      "expect": {"profile": "P0", "model_family": "haiku", "rule": "R3.5"},
+      "rationale_includes": ["Context 120000 exceeds 100000 tokens (higher haiku price tier)"]
+    },
+    {
+      "name": "an escalated exploration at 120K context runs on Sonnet with no price-tier note",
+      "covers": ["P2L", "escalation"],
+      "changes": {"work_kind": "explore", "writes_code": false, "verifier": "none", "est_context_tokens": 120000, "attempt": 1},
+      "expect": {"profile": "P2L", "model_family": "sonnet", "rule": "R0"},
+      "rationale_excludes": ["exceeds", "price tier"]
+    },
+    {
+      "name": "a Haiku mechanical edit over 100K context is flagged too",
+      "covers": ["P1"],
+      "changes": {"work_kind": "mechanical_edit", "verifier": "lint_build", "needs_code_understanding": false, "est_context_tokens": 140000},
+      "expect": {"profile": "P1", "model_family": "haiku", "rule": "R5"},
+      "rationale_includes": ["Context 140000 exceeds 100000 tokens (higher haiku price tier)"]
+    },
+    {
+      "name": "an Opus review over 100K context carries no price-tier note",
+      "covers": ["P4M"],
+      "changes": {"work_kind": "review", "writes_code": false, "est_context_tokens": 180000},
+      "expect": {"profile": "P4M", "model_family": "opus", "rule": "R3.4"},
+      "rationale_excludes": ["exceeds", "price tier"]
+    },
+    {
+      "name": "mechanical edit verified by the build runs on Haiku / medium",
+      "covers": ["P1"],
+      "changes": {"work_kind": "mechanical_edit", "verifier": "lint_build", "spec_precision": "exact", "novelty": "pattern_exists", "needs_code_understanding": false},
+      "expect": {
+        "pattern": "single", "profile": "P1", "model_family": "haiku", "effort": "medium", "rule": "R5",
+        "unit": "child_session", "pr_target": "integration", "execution_location": "local", "next_on_failure": "P2L"
+      }
+    },
+    {
+      "name": "exact spec with an existing pattern runs on Sonnet / low",
+      "covers": ["P2L"],
+      "changes": {"spec_precision": "exact", "novelty": "pattern_exists"},
+      "expect": {"pattern": "single", "profile": "P2L", "model_family": "sonnet", "effort": "low", "rule": "R8.1", "next_on_failure": "P2"}
+    },
+    {
+      "name": "the everyday unit-tested block runs on Sonnet / medium",
+      "covers": ["P2"],
+      "expect": {
+        "pattern": "single", "profile": "P2", "model_family": "sonnet", "effort": "medium", "rule": "R8.2",
+        "requires_independent_review": false, "next_on_failure": "P3"
+      },
+      "rationale_includes": ["sonnet-medium (P2) via R8.2"]
+    },
+    {
+      "name": "novel but verifiable work runs on Sonnet / high and escalates into the review loop",
+      "covers": ["P3"],
+      "changes": {"novelty": "novel"},
+      "expect": {"pattern": "single", "profile": "P3", "model_family": "sonnet", "effort": "high", "rule": "R8.3", "next_on_failure": "review_loop"}
+    },
+    {
+      "name": "partial spec runs on Sonnet / high",
+      "covers": ["P3"],
+      "changes": {"spec_precision": "partial"},
+      "expect": {"profile": "P3", "model_family": "sonnet", "effort": "high", "rule": "R8.3"}
+    },
+    {
+      "name": "unverified docs that adapt a pattern run on Opus / low with review",
+      "covers": ["P3b"],
+      "changes": {"work_kind": "docs", "writes_code": false, "verifier": "human_read"},
+      "expect": {
+        "pattern": "single", "profile": "P3b", "model_family": "opus", "effort": "low", "rule": "R7.2",
+        "requires_independent_review": true, "unit": "task_agent", "next_on_failure": "P4M"
+      }
+    },
+    {
+      "name": "unverified docs with an existing pattern run on Sonnet / medium with review",
+      "covers": ["P2"],
+      "changes": {"work_kind": "docs", "writes_code": false, "verifier": "none", "novelty": "pattern_exists"},
+      "expect": {"profile": "P2", "model_family": "sonnet", "effort": "medium", "rule": "R7.1", "requires_independent_review": true}
+    },
+    {
+      "name": "novel unverified docs run on Opus / medium with review",
+      "covers": ["P4M"],
+      "changes": {"work_kind": "docs", "writes_code": false, "verifier": "none", "novelty": "novel"},
+      "expect": {"profile": "P4M", "model_family": "opus", "effort": "medium", "rule": "R7.3", "requires_independent_review": true}
+    },
+    {
+      "name": "planning without risk runs on Opus / medium in its own session",
+      "covers": ["P4M"],
+      "changes": {"work_kind": "plan", "writes_code": false, "verifier": "none"},
+      "expect": {
+        "pattern": "single", "profile": "P4M", "model_family": "opus", "effort": "medium", "rule": "R3.0b",
+        "unit": "child_session", "pr_target": null, "next_on_failure": "P4"
+      }
+    },
+    {
+      "name": "planning risky work runs on Opus / high",
+      "covers": ["P4"],
+      "changes": {"work_kind": "plan", "writes_code": false, "verifier": "none", "risk_domains": ["auth"]},
+      "expect": {"profile": "P4", "model_family": "opus", "effort": "high", "rule": "R3.0a", "next_on_failure": "human"}
+    },
+    {
+      "name": "security review runs on Opus / high",
+      "covers": ["P4"],
+      "changes": {"work_kind": "security_review", "writes_code": false, "verifier": "none"},
+      "expect": {"pattern": "single", "profile": "P4", "model_family": "opus", "effort": "high", "rule": "R3.2", "unit": "task_agent", "next_on_failure": "human"}
+    },
+    {
+      "name": "review of a risky block runs on Opus / high",
+      "covers": ["P4"],
+      "changes": {"work_kind": "review", "writes_code": false, "risk_domains": ["billing"]},
+      "expect": {"profile": "P4", "model_family": "opus", "effort": "high", "rule": "R3.3"}
+    },
+    {
+      "name": "review without elevated risk runs on Opus / medium",
+      "covers": ["P4M"],
+      "changes": {"work_kind": "review", "writes_code": false},
+      "expect": {"profile": "P4M", "model_family": "opus", "effort": "medium", "rule": "R3.4"}
+    },
+    {
+      "name": "the fleet coordinator runs on Sonnet / medium",
+      "covers": ["coordinator"],
+      "changes": {"work_kind": "coordinate", "writes_code": false, "verifier": "none"},
+      "expect": {"pattern": "single", "profile": "P2", "model_family": "sonnet", "effort": "medium", "rule": "R3.1", "unit": "child_session", "pr_target": null}
+    },
+    {
+      "name": "critical-domain code goes through the review loop with a Sonnet / medium coordinator",
+      "covers": ["review_loop", "review_loop_coordinator"],
+      "changes": {"novelty": "pattern_exists", "risk_domains": ["crypto"]},
+      "expect": {
+        "pattern": "review_loop", "profile": null, "model_family": null, "effort": null, "rule": "R4a",
+        "coordinator": {"persona": "sub-coordinator", "profile": "P2", "model_family": "sonnet", "effort": "medium"},
+        "steps": [
+          {"step": "implement", "profile": "P3b", "model_family": "opus", "effort": "low", "unit": "task_agent"},
+          {"step": "review", "profile": "P4", "model_family": "opus", "effort": "high", "agent": "reviewer", "fresh_context": true},
+          {"step": "fix", "profile": "P2", "model_family": "sonnet", "effort": "medium"}
+        ],
+        "max_cycles": 2, "closing_review": true, "on_exhausted": "human",
+        "requires_independent_review": true, "next_on_failure": "human",
+        "unit": "child_session", "pr_target": "integration", "execution_location": "local"
+      },
+      "rationale_includes": ["review_loop (sub-coordinator sonnet-medium) via R4a", "novelty=pattern_exists"]
+    },
+    {
+      "name": "novel ordinary-risk code loops with an Opus / medium implementer",
+      "covers": ["review_loop"],
+      "changes": {"novelty": "novel", "risk_domains": ["public_api"]},
+      "expect": {
+        "pattern": "review_loop", "rule": "R4a",
+        "coordinator": {"model_family": "sonnet", "effort": "medium"},
+        "steps": [{"step": "implement", "profile": "P4M", "model_family": "opus", "effort": "medium"}, {"step": "review"}, {"step": "fix"}]
+      }
+    },
+    {
+      "name": "certain ordinary-risk code gets one Sonnet / high implementer and an Opus review",
+      "covers": ["P3", "review_policy"],
+      "changes": {"novelty": "pattern_exists", "risk_domains": ["billing"]},
+      "expect": {
+        "pattern": "single", "profile": "P3", "model_family": "sonnet", "effort": "high", "rule": "R4b",
+        "requires_independent_review": true, "next_on_failure": "review_loop",
+        "review_policy": {
+          "reviewer": {"profile": "P4", "model_family": "opus", "effort": "high", "agent": "reviewer"},
+          "fix": {"profile": "P2", "model_family": "sonnet", "effort": "medium"},
+          "max_fix_rounds": 2, "on_unresolved": "review_loop"
+        }
+      }
+    },
+    {
+      "name": "a large block at depth 0 is decomposed by a Sonnet / medium coordinator",
+      "covers": ["decompose"],
+      "changes": {"independent_seams": 3},
+      "expect": {
+        "pattern": "decompose", "profile": "P2", "model_family": "sonnet", "effort": "medium", "rule": "R2",
+        "unit": "child_session", "pr_target": "integration", "next_on_failure": "P3"
+      }
+    },
+    {
+      "name": "a block over 150K context at depth 1 needs a better spec, not a nested coordinator",
+      "covers": ["refine_spec"],
+      "changes": {"est_context_tokens": 200000, "depth": 1},
+      "expect": {"pattern": "refine_spec", "profile": null, "model_family": null, "rule": "R2b", "unit": null, "execution_location": null}
+    },
+    {
+      "name": "an ambiguous spec is refined, never handed to a bigger model",
+      "covers": ["refine_spec"],
+      "changes": {"spec_precision": "ambiguous"},
+      "expect": {"pattern": "refine_spec", "profile": null, "rule": "R1", "next_on_failure": null}
+    },
+    {
+      "name": "debugging with a failing-test repro runs on Sonnet / high",
+      "covers": ["P3"],
+      "changes": {"work_kind": "debug", "verifier": "failing_test_repro"},
+      "expect": {"profile": "P3", "model_family": "sonnet", "effort": "high", "rule": "R6.1"}
+    },
+    {
+      "name": "debugging code without a repro goes through the review loop",
+      "covers": ["review_loop"],
+      "changes": {"work_kind": "debug"},
+      "expect": {"pattern": "review_loop", "rule": "R6.2", "coordinator": {"model_family": "sonnet", "effort": "medium"}}
+    },
+    {
+      "name": "read-only debugging without a repro runs on Opus / high",
+      "covers": ["P4"],
+      "changes": {"work_kind": "debug", "writes_code": false, "verifier": "none"},
+      "expect": {"pattern": "single", "profile": "P4", "model_family": "opus", "effort": "high", "rule": "R6.2"}
+    },
+    {
+      "name": "opting out of local-only lets a Sonnet build run in the cloud",
+      "covers": ["P2"],
+      "changes": {"local_only": false, "integration_branch": "feature/export"},
+      "expect": {"profile": "P2", "execution_location": "cloud", "pr_target": "feature/export"}
+    },
+    {
+      "name": "a retry steps one profile up the ladder",
+      "covers": ["escalation"],
+      "changes": {"attempt": 1, "prior_failure": "validation_failed"},
+      "expect": {"pattern": "single", "profile": "P3", "model_family": "sonnet", "effort": "high", "rule": "R0", "next_on_failure": "review_loop"},
+      "rationale_includes": ["escalated 1 step(s) after failure"]
+    },
+    {
+      "name": "a non-code retry steps from Haiku to Sonnet",
+      "covers": ["escalation"],
+      "changes": {"work_kind": "explore", "writes_code": false, "verifier": "none", "attempt": 1},
+      "expect": {"profile": "P2L", "model_family": "sonnet", "effort": "low", "rule": "R0"}
+    },
+    {
+      "name": "a second retry of code that reaches Opus / high becomes a review loop",
+      "covers": ["escalation", "review_loop"],
+      "changes": {"attempt": 2},
+      "expect": {"pattern": "review_loop", "rule": "R0", "requires_independent_review": true, "next_on_failure": "human"},
+      "rationale_includes": ["escalated 2 step(s) after failure into the review loop"]
+    },
+    {
+      "name": "the next failure after the second attempt goes to a human",
+      "covers": ["escalation"],
+      "changes": {"work_kind": "explore", "writes_code": false, "verifier": "none", "attempt": 2},
+      "expect": {"profile": "P2", "rule": "R0", "next_on_failure": "human"}
+    },
+    {
+      "name": "the third retry goes to a human",
+      "covers": ["human"],
+      "changes": {"attempt": 3},
+      "expect": {"pattern": "human", "profile": null, "rule": "R0", "unit": null, "execution_location": null},
+      "rationale_includes": ["ladder exhausted"]
+    },
+    {
+      "name": "a retry past Opus / high goes to a human",
+      "covers": ["human"],
+      "changes": {"work_kind": "security_review", "writes_code": false, "verifier": "none", "attempt": 1},
+      "expect": {"pattern": "human", "rule": "R0"}
+    },
+    {
+      "name": "an exhausted review loop is never retried as another loop",
+      "covers": ["human"],
+      "changes": {"risk_domains": ["auth"], "attempt": 1, "prior_failure": "loop_cap_hit"},
+      "expect": {"pattern": "human", "rule": "R0"},
+      "rationale_includes": ["never retried as another loop"]
+    },
+    {
+      "name": "a worker that escalates ambiguity sends the spec back for refinement",
+      "covers": ["refine_spec"],
+      "changes": {"attempt": 1, "prior_failure": "worker_escalated_ambiguity"},
+      "expect": {"pattern": "refine_spec", "rule": "R0"}
+    },
+    {
+      "name": "a retry after an off-ladder effort override goes to a human",
+      "covers": ["human"],
+      "changes": {"attempt": 1, "user_override": {"effort": "xhigh"}},
+      "expect": {"pattern": "human", "rule": "R0"},
+      "rationale_includes": ["off-ladder user override"]
+    },
+    {
+      "name": "an off-ladder effort override on the first attempt sends the next failure to a human",
+      "covers": ["override"],
+      "changes": {"user_override": {"effort": "max"}},
+      "expect": {"profile": "P2", "model_family": "sonnet", "effort": "max", "rule": "U0(R8.2)", "next_on_failure": "human"}
+    },
+    {
+      "name": "a profile override pins Opus / high and keeps the code review",
+      "covers": ["override"],
+      "changes": {"user_override": {"profile": "P4"}},
+      "expect": {"pattern": "single", "profile": "P4", "model_family": "opus", "effort": "high", "rule": "U0(R8.2)", "requires_independent_review": true, "next_on_failure": "human"}
+    },
+    {
+      "name": "an effort override changes only the effort",
+      "covers": ["override"],
+      "changes": {"user_override": {"effort": "high"}},
+      "expect": {"profile": "P2", "model_family": "sonnet", "effort": "high", "rule": "U0(R8.2)"}
+    },
+    {
+      "name": "an effort override equal to the ladder effort leaves the rule alone",
+      "covers": ["override"],
+      "changes": {"user_override": {"effort": "medium"}},
+      "expect": {"profile": "P2", "effort": "medium", "rule": "R8.2"}
+    },
+    {
+      "name": "a forced decompose uses the Sonnet coordinator",
+      "covers": ["decompose", "override"],
+      "changes": {"user_override": {"pattern": "decompose"}},
+      "expect": {"pattern": "decompose", "profile": "P2", "model_family": "sonnet", "rule": "U0(R2)"},
+      "rationale_includes": ["decomposition explicitly requested"]
+    },
+    {
+      "name": "a forced decompose at depth 1 is ignored",
+      "covers": ["override"],
+      "changes": {"depth": 1, "user_override": {"pattern": "decompose"}},
+      "expect": {"pattern": "single", "profile": "P2", "rule": "R8.2"}
+    },
+    {
+      "name": "forcing a single session skips decomposition",
+      "covers": ["override"],
+      "changes": {"independent_seams": 4, "user_override": {"pattern": "single"}},
+      "expect": {"pattern": "single", "profile": "P2", "rule": "U0(R8.2)"}
+    },
+    {
+      "name": "a profile override on a large block skips decomposition and notes the override",
+      "covers": ["override"],
+      "changes": {"independent_seams": 4, "user_override": {"profile": "P1"}},
+      "expect": {"pattern": "single", "profile": "P1", "model_family": "haiku", "effort": "medium", "rule": "U0(R8.2)"},
+      "rationale_includes": ["user override set profile P1"]
+    },
+    {
+      "name": "a profile override still steps up on retry and records the starting profile",
+      "covers": ["override", "escalation"],
+      "changes": {"attempt": 1, "user_override": {"profile": "P1"}},
+      "expect": {"pattern": "single", "profile": "P2L", "model_family": "sonnet", "rule": "R0"},
+      "rationale_includes": ["user override set starting profile P1"]
+    },
+    {
+      "name": "a profile override turns a review loop into a reviewed single session",
+      "covers": ["override"],
+      "changes": {"risk_domains": ["crypto"], "user_override": {"profile": "P3"}},
+      "expect": {"pattern": "single", "profile": "P3", "model_family": "sonnet", "rule": "U0(R4a)", "requires_independent_review": true}
+    },
+    {
+      "name": "the attempt cap wins over a profile override",
+      "covers": ["override"],
+      "changes": {"attempt": 3, "user_override": {"profile": "P0"}},
+      "expect": {"pattern": "human"}
+    },
+    {
+      "name": "a request that is not an object",
+      "rejection": "type",
+      "descriptor": [],
+      "error": "$: expected object, got list"
+    },
+    {
+      "name": "a boolean field given a string",
+      "rejection": "type",
+      "changes": {"writes_code": "yes"},
+      "error": "$.writes_code: expected boolean, got str"
+    },
+    {
+      "name": "an integer field given a fraction",
+      "rejection": "type",
+      "changes": {"independent_seams": 1.5},
+      "error": "$.independent_seams: expected integer, got float"
+    },
+    {
+      "name": "a string field given null",
+      "rejection": "type",
+      "changes": {"id": null},
+      "error": "$.id: expected string, got NoneType"
+    },
+    {
+      "name": "a missing required field",
+      "rejection": "missing_required",
+      "omit": ["attempt"],
+      "error": "$: missing required field 'attempt'"
+    },
+    {
+      "name": "an unknown top-level field",
+      "rejection": "unexpected_field",
+      "changes": {"colour": "red"},
+      "error": "$: unexpected field 'colour'; allowed fields: id, work_kind, writes_code, needs_code_understanding, verifier, spec_precision, novelty, risk_domains, independent_seams, est_context_tokens, depth, attempt, local_only, integration_branch, title, depends_on, parent, branch, prior_failure, user_override"
+    },
+    {
+      "name": "an unknown override field",
+      "rejection": "unexpected_field",
+      "changes": {"user_override": {"model": "opus"}},
+      "error": "$.user_override: unexpected field 'model'; allowed fields: pattern, profile, effort"
+    },
+    {
+      "name": "a value outside an enum",
+      "rejection": "enum",
+      "changes": {"spec_precision": "vague"},
+      "error": "$.spec_precision: \"vague\" not in [\"exact\",\"clear\",\"partial\",\"ambiguous\"]"
+    },
+    {
+      "name": "an unknown profile in an override",
+      "rejection": "enum",
+      "changes": {"user_override": {"profile": "P5"}},
+      "error": "$.user_override.profile: \"P5\" not in [\"P0\",\"P1\",\"P2L\",\"P2\",\"P3\",\"P3b\",\"P4M\",\"P4\"]"
+    },
+    {
+      "name": "an unknown risk domain",
+      "rejection": "enum",
+      "changes": {"risk_domains": ["weather"]},
+      "error": "$.risk_domains[0]: \"weather\" not in [\"security\",\"auth\",\"crypto\",\"secrets\",\"data_migration\",\"public_api\",\"concurrency\",\"infra_deploy\",\"billing\"]"
+    },
+    {
+      "name": "a negative attempt",
+      "rejection": "below_minimum",
+      "changes": {"attempt": -1},
+      "error": "$.attempt: -1 is below minimum 0"
+    },
+    {
+      "name": "a depth beyond one level of sub-coordination",
+      "rejection": "above_maximum",
+      "changes": {"depth": 2},
+      "error": "$.depth: 2 is above maximum 1"
+    },
+    {
+      "name": "a repeated risk domain",
+      "rejection": "unique_items",
+      "changes": {"risk_domains": ["auth", "auth"]},
+      "error": "$.risk_domains: items must be unique"
+    },
+    {
+      "name": "a forced decompose combined with a profile",
+      "rejection": "combined_override",
+      "changes": {"user_override": {"pattern": "decompose", "profile": "P2"}},
+      "error": "$.user_override: pattern=decompose cannot be combined with profile/effort"
+    },
+    {
+      "name": "a planner that writes code",
+      "rejection": "plan_writes_code",
+      "changes": {"work_kind": "plan"},
+      "error": "$.writes_code: work_kind=plan cannot write code (the planner is read-only and never opens a PR)"
+    },
+    {
+      "name": "a planner asked to decompose",
+      "rejection": "plan_decompose",
+      "changes": {"work_kind": "plan", "writes_code": false, "user_override": {"pattern": "decompose"}},
+      "error": "$.user_override: work_kind=plan cannot be combined with pattern=decompose (there are no nested planners)"
+    }
+  ]
+}
