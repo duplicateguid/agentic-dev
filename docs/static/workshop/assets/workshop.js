@@ -28,6 +28,7 @@
   var SMOOTH = global.matchMedia && global.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth";
   var ANCHOR_CLASS = "ws-anchor";
   var TITLE_ATTR = "data-ws-title";
+  var OVERVIEW_LABEL = "Overview";
 
   var acts = [];
   var state = { filter: ALL, beat: -1, showOptional: true, font: 1 };
@@ -267,14 +268,17 @@
       .reduce(function (sum, a) { return sum + (Number(a.minutes) || 0); }, 0);
   }
 
+  /* Number tile, title and minutes are separate boxes so the rail can lay them out as a vertical bar. */
+  function railItem(a) {
+    return '<li data-order="' + a.order + '"><a href="#' + a.id + '"><b>' + pad(a.order) + '</b> <span class="ws-rail-t">' +
+      (a.title || "") + "</span> <em>" + (a.minutes ? a.minutes + "m" : "") + "</em></a></li>";
+  }
+
   function buildRail() {
     var rail = $("#ws-rail");
     if (!rail) { return; }
     rail.innerHTML = TRACKS.map(function (t) {
-      var items = acts.filter(function (a) { return a.track === t.id; }).map(function (a) {
-        return '<li data-order="' + a.order + '"><a href="#' + a.id + '"><span><b>' + pad(a.order) + "</b> " + (a.title || "") + "</span><em>" +
-          (a.minutes ? a.minutes + "m" : "") + "</em></a></li>";
-      }).join("");
+      var items = acts.filter(function (a) { return a.track === t.id; }).map(railItem).join("");
       var cls = trackClass(t.id);
       return '<div class="ws-trk ' + cls + '" data-track="' + t.id + '"><h4><span>' + t.name + "</span><span>" +
         minutesFor(t.id) + "m</span></h4><small>Exit goal: " + t.goal + '</small></div><ul class="' + cls + '" data-track="' + t.id + '">' + items + "</ul>";
@@ -410,7 +414,7 @@
     markActive(order);
   }
 
-  /* ---------- "On this page" right-hand navigation ---------- */
+  /* ---------- Overview: right-hand navigation of the section in view ---------- */
   var TOC_HEAD_SEL = "h3, h4";
   var tocAct = null, tocLinks = [], tocQueued = false, tocPinned = null, tocSig = "";
 
@@ -430,7 +434,7 @@
 
   /* Gives every heading a deterministic id (NN-slug), computed from the full content before any hiding,
      so deep links survive track filters, the optional-beats toggle and stepper state. Stepper-step
-     titles are transient and get no anchor, matching the "On this page" nav. */
+     titles are transient and get no anchor, matching the Overview panel. */
   function assignIds(act) {
     var prefix = pad(Number(act.getAttribute("data-order"))) + "-", used = {};
     $all(ANCHOR_SEL, act).forEach(function (h) {
@@ -681,7 +685,7 @@
     var items = visibleHeads(act).map(function (h) {
       return '<li class="lv-' + h.tagName.toLowerCase() + '"><a href="#' + h.id + '">' + esc(headText(h)) + "</a></li>";
     }).join("");
-    host.innerHTML = '<div class="ws-toc-k">On this page</div><a class="ws-toc-sec" href="#' + act.id + '" aria-current="location">' +
+    host.innerHTML = '<div class="ws-toc-k">' + OVERVIEW_LABEL + '</div><a class="ws-toc-sec" href="#' + act.id + '" aria-current="location">' +
       pad(Number(act.getAttribute("data-order"))) + " · " + esc(h2 ? headText(h2) : "") + "</a><ul>" + items + "</ul>";
     tocLinks = $all("a", host);
     tocLinks.forEach(function (a) { a.addEventListener("click", tocJump); });

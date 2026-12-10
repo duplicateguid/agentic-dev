@@ -47,7 +47,7 @@ The top-bar pills (`All`, `Pilot`, `Fleet Commander`) filter the sections shown 
 active track's exit goal. Minute estimates in the rail are static orientation, not a timer. Each
 track ends with an exit-goal banner on its last section (04 and 08).
 
-On viewports 1440px and wider, an **On this page** panel on the right lists the sub-titles
+On viewports 1440px and wider, an **Overview** panel on the right lists the sub-titles
 (`h3`/`h4`) of the section currently in view, excluding the transient step titles inside a stepper
 (`data-ws-step`), highlights the one you are reading, and jumps to it on click. It is built from
 the rendered DOM, so act files need no changes, and it follows the track filter and the
@@ -61,10 +61,10 @@ lower-cased, with apostrophes dropped and other non-alphanumerics collapsed to `
 `02-the-four-primitives`). Slugs longer than 60 characters are cut at the last word boundary.
 Duplicates within a section get `-2`, `-3`, … suffixes. Ids are computed once from the full
 rendered content, so they do not depend on the track filter, the optional-beats toggle or stepper
-state; stepper-step titles get no id, matching the **On this page** panel. A heading that an act
+state; stepper-step titles get no id, matching the **Overview** panel. A heading that an act
 already gives an explicit `id` keeps it.
 
-- The URL hash follows your position once you start moving: rail and **On this page** clicks,
+- The URL hash follows your position once you start moving: rail and **Overview** clicks,
   number-key jumps, beat navigation and scrolling all update it with `history.replaceState`, so
   browser history is not flooded. A plain load without a hash leaves the URL alone until you
   scroll or navigate.
@@ -82,7 +82,7 @@ already gives an explicit `id` keeps it.
 - Hovering or focusing a heading shows a `#` link (`aria-label` "Copy link to …"; always faintly
   visible on touch screens); activating it updates the URL and copies the full URL including the
   hash without moving the page, and briefly shows "Copied".
-- The **On this page** panel is rebuilt whenever a tab, stepper or reveal inside the current
+- The **Overview** panel is rebuilt whenever a tab, stepper or reveal inside the current
   section changes which sub-titles are visible.
 - On the docs site, `/docs/workshop/#<id>` forwards the hash into the embedded iframe (with
   `location.replace`, so Back takes one press), the iframe writes its hash back to the docs page
