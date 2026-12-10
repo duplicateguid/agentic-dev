@@ -1,0 +1,44 @@
+{{ define "main" }}
+{{/* Render the page body content above the embedded workshop */}}
+{{ with .Content }}
+<div data-prismjs-copy="" data-prismjs-copy-success="" data-prismjs-copy-error="">
+    {{ . }}
+</div>
+{{ end }}
+
+{{ $workshopURL := relURL (default "workshop/index.html" .Params.workshopPath) }}
+<div class="workshop-embed-actions">
+    <a id="workshop-fullscreen" class="btn btn-sm btn-primary" href="{{ $workshopURL }}" target="_blank" rel="noopener">
+        <i class="material-icons align-middle">open_in_new</i>
+        <span class="align-middle">Open full screen</span>
+    </a>
+</div>
+
+<iframe id="workshop-embed" class="workshop-embed" src="{{ $workshopURL }}" title="{{ .Title }}"></iframe>
+<script>
+/* Deep links: forward this page's #hash into the workshop; the workshop writes its hash back here. */
+(function () {
+    var frame = document.getElementById("workshop-embed");
+    var full = document.getElementById("workshop-fullscreen");
+    var base = {{ $workshopURL }};
+    function forward() {
+        var hash = window.location.hash;
+        try {
+            var inner = frame.contentWindow.location;
+            var innerBase = inner.href.split("#")[0];
+            if (innerBase !== "about:blank") {
+                /* replace(), not hash =, so the iframe adds no history entry of its own and Back stays one step. */
+                if (inner.hash !== hash) { inner.replace(innerBase + (hash || "#")); }
+                return;
+            }
+        } catch (e) { /* not loaded yet or cross-origin: fall back to src */ }
+        frame.setAttribute("src", base + hash);
+    }
+    /* The workshop updates this page's hash with replaceState (no hashchange), so read it when used. */
+    function syncFull() { full.setAttribute("href", base + window.location.hash); }
+    forward();
+    window.addEventListener("hashchange", forward);
+    ["mousedown", "focus", "click", "touchstart"].forEach(function (t) { full.addEventListener(t, syncFull, { passive: true }); });
+}());
+</script>
+{{ end }}

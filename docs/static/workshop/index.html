@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Leveling Up: Agentic Software Engineering — Workshop</title>
+<link rel="stylesheet" href="assets/workshop.css">
+</head>
+<body>
+<header class="ws-top">
+  <h1>Leveling Up: Agentic Software Engineering</h1>
+  <div class="ws-tracks" id="ws-tracks" role="group" aria-label="Track filter (K cycles)"></div>
+  <div class="ws-goal" id="ws-goal" aria-live="polite"></div>
+  <button type="button" id="ws-font-down" title="Smaller text (−)">A−</button>
+  <button type="button" id="ws-font-up" title="Larger text (+)">A+</button>
+  <button type="button" id="ws-theme" title="Toggle light/dark theme (T)">Theme (T)</button>
+</header>
+<div class="ws-layout">
+  <nav class="ws-rail" id="ws-rail" aria-label="Sections"></nav>
+  <main class="ws-main" id="ws-main">
+    <section class="ws-act" id="act-00" data-order="0"></section>
+    <section class="ws-act" id="act-01" data-order="1"></section>
+    <section class="ws-act" id="act-02" data-order="2"></section>
+    <section class="ws-act" id="act-03" data-order="3"></section>
+    <section class="ws-act" id="act-04" data-order="4"></section>
+    <section class="ws-act" id="act-05" data-order="5"></section>
+    <section class="ws-act" id="act-06" data-order="6"></section>
+    <section class="ws-act" id="act-07" data-order="7"></section>
+    <section class="ws-act" id="act-08" data-order="8"></section>
+  </main>
+  <aside class="ws-toc" id="ws-toc" aria-label="On this page"></aside>
+</div>
+<footer class="ws-foot">
+  <kbd>→</kbd>/<kbd>Space</kbd> next · <kbd>←</kbd> back · <kbd>0</kbd>–<kbd>8</kbd> section · <kbd>K</kbd> track · <kbd>+</kbd>/<kbd>−</kbd> text size · <kbd>T</kbd> theme · <kbd>O</kbd> optional beats <span id="ws-optional-state"></span>
+</footer>
+<script src="data/rules.js"></script>
+<script src="data/schema.js"></script>
+<script src="assets/selector.js"></script>
+<script src="assets/workshop.js"></script>
+<script src="acts/00-opening.js"></script>
+<script src="acts/01-why-agents.js"></script>
+<script src="acts/02-primitives.js"></script>
+<script src="acts/03-tool-integrations.js"></script>
+<script src="acts/04-coordinated-sessions.js"></script>
+<script src="acts/05-shared-standards.js"></script>
+<script src="acts/06-economics-and-selection.js"></script>
+<script src="acts/07-coordinated-fleets.js"></script>
+<script src="acts/08-capstone-and-adoption.js"></script>
+</body>
+</html>

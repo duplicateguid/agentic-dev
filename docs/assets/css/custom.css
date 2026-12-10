@@ -275,3 +275,36 @@
 :root:not([data-dark-mode]) .adr-superseded-group {
     border-top-color: #d0d7de;
 }
+
+/* ---------------------------------------------------------------
+   Agentic dev workshop embed (layouts/docs/workshop.html)
+   --------------------------------------------------------------- */
+.workshop-embed-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 0.75rem;
+}
+
+.workshop-embed-actions .material-icons {
+    font-size: 1rem;
+    margin-right: 0.25rem;
+}
+
+.workshop-embed {
+    display: block;
+    width: 100%;
+    height: calc(100vh - 12rem);
+    min-height: 32rem;
+    border: 0;
+    border-radius: 0.5rem;
+    background: #FAF7F2;
+    color-scheme: light;
+}
+
+@media (max-width: 767.98px) {
+    .workshop-embed {
+        height: calc(100vh - 8rem);
+        min-height: 24rem;
+        border-radius: 0.375rem;
+    }
+}
