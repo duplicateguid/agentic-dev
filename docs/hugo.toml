@@ -1,13 +1,13 @@
 baseURL = '/'
 locale = 'en-us'
-title = 'Project Documentation'
+title = 'Agentic Dev'
 contentDir = 'content'
 enableEmoji = true
 
 [module]
 [module.hugoVersion]
 extended = true
-min = "0.140.0"
+min = "0.158.0"
 [[module.imports]]
 path = "github.com/colinwilson/lotusdocs"
 disable = false
@@ -16,19 +16,15 @@ path = "github.com/gohugoio/hugo-mod-bootstrap-scss/v5"
 disable = false
 
 [params]
-google_fonts = [["Inter", "300, 400, 600, 700"], ["Fira Code", "500, 700"]]
-sans_serif_font = "Inter"
-secondary_font = "Inter"
-mono_font = "Fira Code"
+description = "Documentation for Agentic Dev, a hands-on workshop on agentic software engineering."
 
 [params.footer]
 copyright = "© :YEAR: Built with [**Lotus Docs**](https://github.com/colinwilson/lotusdocs)"
 
 [params.social]
-# github = "your-org/your-repo"
 
 [params.docs]
-title = "Docs"
+title = "Agentic Dev"
 pathName = "docs"
 themeColor = "cyan"
 darkMode = true
@@ -45,10 +41,6 @@ navDesc = true
 navDescTrunc = 30
 listDescTrunc = 100
 lastMod = false
-# editPage = true
-# repoURL = "https://github.com/your-org/your-repo"
-# repoBranch = "main"
-logoLinkURL = "/"
 
 [params.flexsearch]
 enabled = true

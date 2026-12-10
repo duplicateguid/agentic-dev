@@ -1,49 +1,21 @@
 +++
 title = "Contributing"
-description = "How to contribute to the project."
+description = "How to change the site and the workshop."
 icon = "handshake"
 draft = false
 toc = true
 weight = 300
 +++
 
-Thank you for your interest in contributing! This guide covers the development workflow and conventions.
+This section covers the development workflow and the authoring guides for the workshop.
 
-## Development Setup
+## Making a change
 
-<!-- Describe how to set up a development environment -->
+1. Create a branch from `main`.
+2. Make the change, with tests for new or changed code and any documentation it affects.
+3. Run `mise exec -- task check` from the repository root. It must pass.
+4. Commit in logical steps using [Conventional Commits](https://www.conventionalcommits.org/).
 
-1. Fork and clone the repository
-2. Install dependencies
-3. Create a feature branch
+See [Getting Started](../getting-started/) for the prerequisites.
 
-```bash
-git clone https://github.com/your-org/your-repo.git
-cd your-repo
-git checkout -b feature/my-change
-```
-
-## Submitting Changes
-
-<!-- Describe your PR / review process -->
-
-1. Make your changes on a feature branch
-2. Write or update tests as needed
-3. Commit with a clear, descriptive message
-4. Open a pull request against the `main` branch
-
-## Code Standards
-
-<!-- Describe coding conventions, linting, formatting expectations -->
-
-- Follow existing code style and conventions
-- Run linters before committing
-- Keep commits focused and atomic
-
-## Reporting Issues
-
-If you find a bug or have a feature request, please open an issue with:
-
-- A clear description of the problem or suggestion
-- Steps to reproduce (for bugs)
-- Expected vs. actual behaviour
+## Guides

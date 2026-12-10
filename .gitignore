@@ -1,11 +1,13 @@
-
-# vesper:generated gitignore-entries 5
 artifacts/
 logs/
 docs/public/
 docs/resources/_gen/
 docs/.hugo_build.lock
-# vesper:generated-end gitignore-entries
+# Hugo regenerates these on every build; only go.mod is checked in.
+docs/go.sum
+docs/assets/jsconfig.json
 
-# TODO: Remove this after handoff is complete and the file is deleted
+# Agent worktrees
+.claude/worktrees/
+
 HANDOFF.md

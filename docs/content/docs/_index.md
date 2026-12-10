@@ -1,20 +1,21 @@
 +++
 title = "Documentation"
-description = "Browse the project documentation."
+description = "The Agentic Dev workshop and how to work on it."
 icon = "home"
 draft = false
 toc = false
 weight = 1
 +++
 
-Welcome to the project documentation. Choose a topic from the sidebar to get started.
+Agentic Dev is a hands-on workshop on agentic software engineering. Start with the
+[workshop](workshop/), or use the pages below to run and change it.
 
 ## Overview
 
-This documentation covers everything you need to know about installing, configuring, and contributing to the project.
-
 | Section | Description |
 |---------|-------------|
-| [Getting Started](getting-started/) | Installation, prerequisites, and first steps |
-| [Configuration](configuration/) | Configuration files and available options |
-| [Contributing](contributing/) | Development setup and contribution guidelines |
+| [Workshop](workshop/) | The two-track workshop: Pilot and Fleet Commander |
+| [Getting Started](getting-started/) | Prerequisites and running the site locally |
+| [Configuration](configuration/) | The files that configure the site and its checks |
+| [Contributing](contributing/) | Development workflow and authoring guides |
+| [Architecture Decision Records](adrs/) | Recorded design decisions |

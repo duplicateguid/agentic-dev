@@ -20,7 +20,7 @@
     <meta name="robots" content="noindex">
     {{- end }}
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    {{- with .Description | default ($.Param "description") }}
+    {{- with .Description | default site.Params.description }}
     <meta name="description" content="{{ . }}">
     {{- end }}
     {{- with $.Param "author" }}
@@ -61,9 +61,9 @@
     <!-- Google Fonts -->
     {{- partialCached "google-fonts" . }}
     <!-- Theme SCSS -->
-    {{- $options := dict "enableSourceMap" true }}
+    {{- $options := dict "transpiler" "dartsass" "enableSourceMap" true }}
     {{- if hugo.IsProduction}}
-    {{- $options = dict "enableSourceMap" false "outputStyle" "compressed" }}
+    {{- $options = dict "transpiler" "dartsass" "enableSourceMap" false "outputStyle" "compressed" }}
     {{- end }}
     {{- $style := resources.Get (printf "/%s/%s" ($.Scratch.Get "pathName") "scss/style.scss") }}
     {{- $style = $style | resources.ExecuteAsTemplate (printf "/%s/%s" ($.Scratch.Get "pathName") "scss/style.scss") . |
@@ -84,9 +84,9 @@
     {{- end }}
     <!-- Katex CSS -->
     {{- if .Params.katex -}}
-    {{- $options := dict "enableSourceMap" true }}
+    {{- $options := dict "transpiler" "dartsass" "enableSourceMap" true }}
     {{- if hugo.IsProduction}}
-    {{- $options = dict "enableSourceMap" false "outputStyle" "compressed" }}
+    {{- $options = dict "transpiler" "dartsass" "enableSourceMap" false "outputStyle" "compressed" }}
     {{- end -}}
     {{- $katexCSS := resources.Get (printf "/%s/%s" ($.Scratch.Get "pathName") "scss/katex.scss") }}
     {{- $katexCSS = $katexCSS | resources.ExecuteAsTemplate (printf "/%s/%s" ($.Scratch.Get "pathName")

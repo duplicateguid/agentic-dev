@@ -1,14 +1,16 @@
 +++
-title = "Home"
-description = "Welcome to the project documentation."
+title = "Agentic Dev"
+description = "A hands-on workshop on agentic software engineering."
 draft = false
 toc = false
 +++
 
-Welcome to the project documentation. Use the sidebar to navigate through the available sections.
+Agentic Dev is a hands-on workshop on agentic software engineering, with two tracks: **Pilot**
+and **Fleet Commander**.
 
 ## Sections
 
-- [Getting Started](docs/getting-started/) — Install and set up the project
-- [Configuration](docs/configuration/) — Configuration files and options
-- [Contributing](docs/contributing/) — How to contribute to the project
+- [Workshop](docs/workshop/): read or present the workshop
+- [Getting Started](docs/getting-started/): run the site and the checks locally
+- [Configuration](docs/configuration/): the files that configure the project
+- [Contributing](docs/contributing/): how to change the site and the workshop

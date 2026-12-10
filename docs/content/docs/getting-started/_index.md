@@ -1,41 +1,44 @@
 +++
 title = "Getting Started"
-description = "Install and set up the project."
+description = "Run the workshop site and its checks locally."
 icon = "rocket_launch"
 draft = false
 toc = true
 weight = 100
 +++
 
-This guide walks you through installing and running the project for the first time.
+You can read the workshop without installing anything: open `docs/static/workshop/index.html`
+in a browser. The tools below are needed to build the documentation site and run the checks.
 
 ## Prerequisites
 
-<!-- List any tools, runtimes, or system requirements here -->
+- [Hugo](https://gohugo.io/installation/), extended edition, 0.158.0 or later
+- [Dart Sass](https://sass-lang.com/dart-sass/), with `sass` on your `PATH`
+- [Go](https://go.dev/doc/install), used by Hugo to fetch the theme modules
+- [Task](https://taskfile.dev/installation/)
+- Python 3
+- [mise](https://mise.jdx.dev/), which provides the Node version pinned in `mise.toml`
 
-- Go 1.25+ (or your language runtime)
-- Git
+## Run the site
 
-## Installation
-
-<!-- Add installation instructions here -->
-
-```bash
-# Example: install from source
-git clone https://github.com/your-org/your-repo.git
-cd your-repo
-```
-
-## Quick Start
-
-<!-- Add a minimal usage example here -->
+From the repository root:
 
 ```bash
-# Example: run the project
-make build
-./your-binary --help
+hugo server --source docs
 ```
 
-## Next Steps
+Then open `http://localhost:1313/`. The first run downloads the theme modules, so it needs
+network access.
 
-Once you have the project running, explore the [Configuration](../configuration/) section to customize your setup.
+## Run the checks
+
+```bash
+mise exec -- task check
+```
+
+This runs the tests, builds the site and verifies the practice repository.
+
+## Next steps
+
+See [Configuration](../configuration/) for the settings you can change, or
+[Contributing](../contributing/) before you edit anything.

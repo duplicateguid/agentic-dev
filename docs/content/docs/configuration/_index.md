@@ -1,41 +1,34 @@
 +++
 title = "Configuration"
-description = "Configuration files and options."
+description = "The files that configure the site and its checks."
 icon = "settings"
 draft = false
 toc = true
 weight = 200
 +++
 
-This section describes the available configuration files and options.
+## Configuration files
 
-## Configuration Files
+| File | Purpose |
+|------|---------|
+| `docs/hugo.toml` | Site title, theme settings, menu and minimum Hugo version |
+| `docs/go.mod` | Versions of the Hugo theme modules |
+| `Taskfile.yml` | The `test`, `docs:build` and `check` tasks |
+| `practice/Taskfile.yml` | The `practice:` tasks for the practice repository |
+| `mise.toml` | The Node version used by the tests |
 
-<!-- List your configuration files here -->
+## Publishing under a subpath
 
-| File | Location | Purpose |
-|------|----------|---------|
-| `config.yaml` | Project root | Main project configuration |
+Set `baseURL` to the published address, including the path, either in `docs/hugo.toml` or on
+the command line:
 
-## Options Reference
-
-<!-- Document individual configuration options here -->
-
-### Example Option
-
-```yaml
-# config.yaml
-option_name: value
+```bash
+hugo --source docs --minify --baseURL https://example.org/agentic-dev/
 ```
 
-| Field | Type | Default | Description |
-|-------|------|---------|-------------|
-| `option_name` | string | `"value"` | Description of this option |
+## Workshop page options
 
-## Environment Variables
-
-<!-- Document any environment variable overrides here -->
-
-| Variable | Description | Default |
-|----------|-------------|---------|
-| `PROJECT_ENV` | Sets the runtime environment | `development` |
+The workshop page embeds `workshop/index.html` by default. A page that uses
+`layout = "workshop"` can embed a different app by setting the `workshopPath` front matter field
+to a path relative to the site root, with no leading slash (a leading slash drops the `baseURL`
+subpath).
