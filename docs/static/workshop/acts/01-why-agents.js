@@ -179,7 +179,7 @@ Workshop.registerAct({
 <pre data-ws-copy>claude --permission-mode plan</pre>
 <pre data-ws-copy="A test for practice/easy/ fails. Run task practice:test, find the cause and propose a fix. Do not edit the tests.">&gt; A test for practice/easy/ fails. Run task practice:test, find the
   cause and propose a fix. Do not edit the tests.</pre>
-  <p>Approve with manual edit review, check <code>/context</code>, read the diff, and run <code>task practice:test</code> again. You are done when the failure for <code>practice/easy/</code> is gone. Failures for <code>practice/hard/</code> stay: that is Section 04's job.</p>
+  <p>Approve with manual edit review, check <code>/context</code>, read the diff, and run <code>task practice:test</code> again. You are done when the failure for <code>practice/easy/</code> is gone. Failures for <code>practice/hard/</code> and <code>practice/story/</code> stay: those are the work of Sections 04 and 08.</p>
 </div>
 
 <div data-ws-beat data-ws-poll>

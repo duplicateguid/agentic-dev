@@ -6,7 +6,7 @@ These read the act files. The act-local logic (act 05 tabs, act 07 star map) is 
 import re
 import unittest
 
-from _shared import TRACK_FLEET, act_path, act_registration, has_track_goal, read
+from _shared import PRACTICE, TRACK_FLEET, act_path, act_registration, has_track_goal, read
 from test_workshop_engine import AA_NON_TEXT, AA_TEXT, PANEL2, colour, contrast, mix, themes
 
 OWNED_ACTS = (5, 7, 8)
@@ -19,6 +19,8 @@ OPUS_HIGH = "Opus / high"
 DOCS = "https://code.claude.com/docs/en/"
 COPY_BLOCK = "<pre data-ws-copy>"
 SWITCH_BLOCK_BRANCH = "git switch -c block/"
+STORY_BRANCH = "story/coupons"
+CAPSTONE_STEPS = 7
 TEAMS_HEADING = "Optional and experimental: agent teams"
 
 MINUTES_RE = re.compile(r"^\s*minutes:\s*(\d+),", re.MULTILINE)
@@ -253,27 +255,67 @@ class CapstoneTests(unittest.TestCase):
     def setUp(self):
         self.text = act_text(CAPSTONE)
 
-    def test_capstone_runs_on_the_practice_repository(self):
-        for needle in ("practice/hard/", "task practice:test", "story/practice-hard", "claude --agent coordinator"):
+    def step(self, number):
+        """Return the body of the capstone step with this number."""
+        start = self.text.index(f"<h4>{number} · ")
+        end = self.text.find("<h4>", start + 1)
+        return self.text[start:end if end > 0 else len(self.text)]
+
+    def test_capstone_runs_on_the_practice_story(self):
+        for needle in ("practice/story/", "task practice:test-story", STORY_BRANCH, "claude --agent coordinator"):
             with self.subTest(needle=needle):
                 self.assertIn(needle, self.text)
+        self.assertNotIn("practice/hard/", self.text)
+        self.assertNotIn("too big for one context", self.text)
 
-    def test_easy_bug_is_fixed_before_the_fleet_starts(self):
+    def test_steps_run_in_order(self):
         steps = STEP_TITLE_RE.findall(self.text)
-        self.assertEqual(steps[0], ("0", "Clear the easy bug first"))
-        setup = self.text[self.text.index("Clear the easy bug first"):self.text.index("1 · Baseline")]
-        for needle in ("practice/easy/", "<b>both</b>", "git add practice/easy"):
+        self.assertEqual([number for number, _ in steps], [str(number) for number in range(len(steps))])
+        self.assertEqual(len(steps), CAPSTONE_STEPS)
+
+    def test_story_paths_the_act_names_exist_or_are_the_deliverables_of_t3(self):
+        story = PRACTICE / "story"
+        for name in ("README.md", "offers.py", "till.py", "test_till.py", "test_coupons.py"):
+            with self.subTest(name=name):
+                self.assertTrue((story / name).is_file())
+        for name in ("LABELS.md", "test_label_edges.py"):
+            with self.subTest(name=name):
+                self.assertFalse((story / name).exists())
+                self.assertIn(name, self.step(3))
+
+    def test_the_coordinator_is_sonnet_and_the_planner_is_a_separate_opus(self):
+        kickoff = self.step(2)
+        for needle in (SONNET_MEDIUM, OPUS_MEDIUM, "separate planner"):
             with self.subTest(needle=needle):
-                self.assertIn(needle, setup)
+                self.assertIn(needle, kickoff)
 
-    def test_easy_bug_step_can_be_skipped_without_losing_the_branch(self):
-        setup = self.text[self.text.index("Clear the easy bug first"):self.text.index("1 · Baseline")]
-        skip = setup[:setup.index("</p>", setup.index("Skip this step"))]
-        self.assertIn("Already fixed and committed the easy bug?", skip)
-        self.assertIn("git switch -c story/practice-hard", skip)
+    def test_wave_one_runs_two_workers_on_separate_branches(self):
+        wave = self.step(3)
+        self.assertIn("delegates both in one turn", wave)
+        for block in ("t1", "t3"):
+            with self.subTest(block=block):
+                self.assertIn(f"{SWITCH_BLOCK_BRANCH}{block} {STORY_BRANCH}", wave)
 
-    def test_worker_brief_cuts_its_block_branch(self):
-        self.assertIn(SWITCH_BLOCK_BRANCH + "t2 story/practice-hard", self.text)
+    def test_the_second_block_is_rebased_before_it_fast_forwards(self):
+        gate = self.step(4)
+        steps = ("git merge --ff-only block/t1", f"rebase {STORY_BRANCH}", "git merge --ff-only block/t3")
+        positions = [gate.index(step) for step in steps]
+        self.assertEqual(positions, sorted(positions))
+
+    def test_the_dependent_block_checks_its_base_after_wave_one(self):
+        brief = self.step(5)
+        for needle in (f"{SWITCH_BLOCK_BRANCH}t2 {STORY_BRANCH}", "git merge-base --is-ancestor block/t1 HEAD",
+                       "remote's default branch", "stale base"):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, brief)
+        self.assertIn('"baseRef": "head"', self.step(1))
+
+    def test_close_out_integrates_audits_and_cleans_up(self):
+        close = self.step(6)
+        for needle in ("git merge --ff-only block/t2", "task practice:test-story", "model and effort",
+                       "git worktree remove"):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, close)
 
     def test_cheat_sheet_has_two_track_columns(self):
         headers = [TH_RE.findall(row) for row in HEADER_ROW_RE.findall(self.text)]

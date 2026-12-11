@@ -311,7 +311,7 @@ It must run the repository's own test task.</pre>
   <div data-ws-step>
     <p><b>6 · Fix and finish.</b> Send blocking findings back to the implementer, then check the result yourself and commit.</p>
 <pre data-ws-copy>Send the blocking findings to the implementer, then show me the final diff.</pre>
-    <p>Then commit only the fix and switch back to the branch you started from (<code>my-practice</code> from Section 00), so the hard bug is there again for the capstone in Section 08:</p>
+    <p>Then commit only the fix and switch back to the branch you started from (<code>my-practice</code> from Section 00):</p>
 <pre data-ws-copy>git add practice/hard
 git commit -m "fix: practice hard bug"
 git switch my-practice</pre>

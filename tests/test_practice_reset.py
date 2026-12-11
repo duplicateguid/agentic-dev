@@ -10,7 +10,7 @@ import unittest
 from _shared import ENCODING, PRACTICE
 
 TASKFILE = "Taskfile.yml"
-EXERCISE_FILES = ("easy/work.txt", "hard/work.txt")
+EXERCISE_FILES = ("easy/work.txt", "hard/work.txt", "story/work.txt")
 TASK_MISSING = "task is not on PATH: run the suite as `mise exec -- task test`"
 # The PID sits before the fixed-width time, so one label is never a substring of another.
 LABEL_RE = re.compile(r"practice reset trunk pid (\d+) \d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$")

@@ -10,6 +10,11 @@ tasks:
     cmds:
       - python3 -m unittest discover -s . -t .
 
+  test-story:
+    desc: Run only the capstone story's tests (add -- -k NAME to narrow them)
+    cmds:
+      - python3 -m unittest discover -s story -t . {{.CLI_ARGS}}
+
   verify:
     desc: Pass only when exactly the seeded practice tests fail (for maintainers)
     cmds:
@@ -22,6 +27,6 @@ tasks:
       - |
         branch="$(git branch --show-current)"
         label="practice reset ${branch:-detached} pid $$ $(date +%Y-%m-%dT%H:%M:%S)"
-        git stash push --include-untracked --message "$label" -- easy hard
+        git stash push --include-untracked --message "$label" -- easy hard story
         entry="$(git stash list --format='%gd: %gs' | grep -F "$label" || true)"
         if [ -n "$entry" ]; then echo "Your stash entry: $entry"; fi

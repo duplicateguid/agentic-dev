@@ -16,6 +16,16 @@ SEEDED_FAILURES = frozenset({
     "easy.test_shipping.ShippingTests.test_order_reaching_the_threshold_ships_free",
     "hard.test_checkout.CheckoutTests."
     "test_guest_pays_list_price_after_a_member_bought_the_same_item",
+    "story.test_till.TillTests.test_total_for_a_single_gift_wrap",
+    *(
+        f"story.test_coupons.CouponTests.{name}"
+        for name in (
+            "test_welcome_coupon_takes_ten_percent_off_before_tax",
+            "test_staff_coupon_takes_a_quarter_off_before_tax",
+            "test_receipt_shows_the_coupon_only_when_one_is_used",
+            "test_an_unknown_code_is_rejected",
+        )
+    ),
 })
 # A row of `python3 -m trace --summary`: line count, percentage, module name, (path).
 SUMMARY_ROW = re.compile(r"^\s*\d+\s+(\d+)(?:\.\d+)?%\s+\S+\s+\((.+)\)\s*$", re.MULTILINE)

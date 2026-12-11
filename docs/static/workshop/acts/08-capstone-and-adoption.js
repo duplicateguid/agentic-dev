@@ -1,4 +1,4 @@
-/* Section 08 (fleet) — capstone on practice/hard/, adoption, and the Fleet Commander exit goal. */
+/* Section 08 (fleet) — capstone on practice/story/, adoption, and the Fleet Commander exit goal. */
 Workshop.registerAct({
   id: "act-08",
   order: 8,
@@ -10,59 +10,102 @@ Workshop.registerAct({
   optional: false,
   html: String.raw`
 <div data-ws-beat data-ws-stepper>
-  <h3>Capstone: a story fleet on practice/hard/</h3>
-  <p><code>practice/hard/</code> holds a bug that is too big for one context (see <code>practice/README.md</code>). Treat fixing it as a small story: a planner, a coordinator, one or two workers and a reviewer. Done means <code>task practice:test</code> passes on the integration branch, with evidence for every block.</p>
+  <h3>Capstone: a story fleet on practice/story/</h3>
+  <p><code>practice/story/</code> holds a three-task story for a gift counter (read its <code>README.md</code>). No task is hard on its own. What you practise is the shape: two tasks run side by side, the third has to wait until one of them is in its base tree, and the results are integrated and proved. Run it with a planner, a coordinator, up to two workers and a reviewer. Done means <code>task practice:test-story</code> passes on the integration branch, with evidence for every block.</p>
   <div data-ws-step>
-    <h4>0 · Clear the easy bug first</h4>
-    <p><b>Already fixed and committed the easy bug?</b> Skip this step, but still create the integration branch: from the branch that holds that commit, run <code>git switch -c story/practice-hard</code>.</p>
-    <p><code>task practice:test</code> passes only when <b>both</b> seeded bugs are fixed: the one in <code>practice/easy/</code> and the one in <code>practice/hard/</code>. The fleet owns only <code>practice/hard/</code>, so fix the easy bug yourself first, in one ordinary session in this checkout, as in Pilot. Commit it before the fleet starts, so the only failing tests left belong to the story.</p>
-<pre data-ws-copy>git switch -c story/practice-hard
-claude</pre>
-<pre data-ws-copy>Fix the seeded bug in practice/easy/ at its root cause and change nothing else.
-Then run task practice:test: only tests under practice/hard/ may still fail.</pre>
-<pre data-ws-copy>git add practice/easy
-git commit -m "fix: practice easy bug"</pre>
+    <h4>0 · Cut the integration branch</h4>
+    <p>The story has its own test task, so it does not matter whether the Pilot bugs are fixed. From your practice branch, create the integration branch and see what fails: one till total and the coupon tests.</p>
+<pre data-ws-copy>git switch -c story/coupons
+task practice:test-story</pre>
   </div>
   <div data-ws-step>
     <h4>1 · Baseline and authority</h4>
-    <p>Stay on <code>story/practice-hard</code>, the integration branch: this is the coordinator's checkout. Add the <code>CLAUDE.md</code> and testing rule from section 05 (validation <code>task practice:test</code>, rule <code>paths</code> set to <code>practice/hard/**/*.py</code>), the four role definitions from section 07, and <code>"worktree": {"baseRef": "head"}</code> in <code>.claude/settings.json</code>. Commit them, and add <code>.claude/worktrees/</code> to <code>.gitignore</code> so worker checkouts never show up as untracked files. Leave agent teams off: with them on, a worker can launch as a teammate in this checkout instead of its worktree.</p>
-<pre data-ws-copy>git add .gitignore CLAUDE.md .claude/rules .claude/agents .claude/settings.json
+    <p>Stay on <code>story/coupons</code>: this is the coordinator's checkout. Add the <code>CLAUDE.md</code> and testing rule from section 05 (validation <code>task practice:test-story</code>, rule <code>paths</code> set to <code>practice/story/**/*.py</code>; change the command in a <code>CLAUDE.md</code> you kept from section 02), the four role definitions from section 07, and <code>"worktree": {"baseRef": "head"}</code> in <code>.claude/settings.json</code>. Commit them; this repository already ignores <code>.claude/worktrees/</code>. Leave agent teams off: with them on, a worker can launch as a teammate in this checkout instead of its worktree.</p>
+<pre data-ws-copy>git add CLAUDE.md .claude/rules .claude/agents .claude/settings.json
 git commit -m "chore: add fleet baseline and roles"</pre>
     <p>Start a fresh session and run <code>/context all</code>: <code>CLAUDE.md</code> must be under Memory files before anything is delegated.</p>
   </div>
   <div data-ws-step>
     <h4>2 · Kick off the coordinator</h4>
+    <p>The coordinator runs on Sonnet / medium and does not plan. It hands that to a separate planner on Opus / medium, then follows the plan.</p>
 <pre data-ws-copy>claude --agent coordinator</pre>
-<pre data-ws-copy>Story: make task practice:test pass by fixing the bug in practice/hard/ at its root cause.
-Integration branch: story/practice-hard, checked out here. Never merge into main.
-Done: task practice:test passes on story/practice-hard, and every block has its
-validation result and, where the plan asks, a reviewer verdict of "ready".
-First delegate planning to the planner; it writes ../practice-hard-plan.md.
+<pre data-ws-copy>Story: the three tasks in practice/story/README.md.
+Integration branch: story/coupons, checked out here. Never merge into any other branch.
+Done: task practice:test-story passes on story/coupons, and every block has its
+validation result and a reviewer verdict of "ready".
+First delegate planning to the planner; it writes ../coupons-plan.md.
 Then run the plan: at most two workers at once, model and effort as the plan says.</pre>
-    <p>Expect a plan shaped like: reproduce and locate (read-only), fix with a regression test (worker in a worktree), independent review. Push back on a plan with one giant block or a chain where blocks could run in parallel.</p>
+    <p>Expect this shape. The planner has to find where the till total goes wrong before it can name T1's paths.</p>
+    <div class="ws-tablewrap"><table>
+      <thead><tr><th>Block</th><th>Owned paths in practice/story/</th><th>Depends on</th></tr></thead>
+      <tbody>
+        <tr><td><b>T1</b> · till total</td><td>The module at fault and its test file</td><td>Nothing</td></tr>
+        <tr><td><b>T2</b> · coupons</td><td><code>offers.py</code>, <code>till.py</code></td><td>T1</td></tr>
+        <tr><td><b>T3</b> · shelf labels</td><td><code>LABELS.md</code>, <code>test_label_edges.py</code></td><td>Nothing</td></tr>
+      </tbody>
+    </table></div>
+    <p>Push back if T2 runs beside T1, if T3 waits for anything, or if one block does it all.</p>
   </div>
   <div data-ws-step>
-    <h4>3 · Delegate with self-contained briefs</h4>
-<pre data-ws-copy>Block T2: fix the root cause in practice/hard/ and add a regression test.
-Integration branch: story/practice-hard. Before any edit, cut your branch from it
+    <h4>3 · Wave one: T1 and T3 at once</h4>
+    <p>They change different files and neither needs the other, so the coordinator delegates both in one turn. T2 stays pending.</p>
+<pre data-ws-copy>Block T1: fix the cause of the failing test in practice/story/test_till.py
+and add a regression test.
+Integration branch: story/coupons. Before any edit, cut your branch from it
 and check the base:
-  git switch -c block/t2 story/practice-hard
-  git merge-base --is-ancestor story/practice-hard HEAD
-Owned paths: practice/hard/. Do not edit anything else.
-Verifier: task practice:test passes, and the new test fails without the fix.
+  git switch -c block/t1 story/coupons
+  git merge-base --is-ancestor story/coupons HEAD
+Owned paths: the module the plan names and its test file. Edit no existing test.
+Verifier: task practice:test-story, where only tests in test_coupons.py may
+still fail, and the new test fails without the fix.
 Model and effort: from the plan. Hand back: commits, exact task output, anything unverified.</pre>
-    <p>Watch for <code>git switch -c block/t2</code> and the base check as the worker's first commands, and for the coordinator ending its turn instead of waiting.</p>
+<pre data-ws-copy>Block T3: do task T3 in practice/story/README.md.
+Integration branch: story/coupons. Before any edit, cut your branch from it
+and check the base:
+  git switch -c block/t3 story/coupons
+  git merge-base --is-ancestor story/coupons HEAD
+Owned paths: practice/story/LABELS.md and practice/story/test_label_edges.py.
+Verifier: task practice:test-story -- -k label passes.
+Model and effort: from the plan. Hand back: commits, exact task output, anything unverified.</pre>
+    <p>Watch for the branch and base check as each worker's first commands, and for the coordinator ending its turn instead of waiting.</p>
   </div>
   <div data-ws-step>
-    <h4>4 · Review and integrate with evidence</h4>
+    <h4>4 · Gate and integrate wave one</h4>
     <p>The reviewer sees only the brief and the diff, and ends with "ready" or "changes needed". On "ready", the coordinator gates and integrates in its own checkout:</p>
-<pre data-ws-copy>git diff --name-only story/practice-hard...block/t2
-git merge --ff-only block/t2
-task practice:test</pre>
+<pre data-ws-copy>git diff --name-only story/coupons...block/t1
+git merge --ff-only block/t1</pre>
+    <p>The integration branch has now moved, so the second block no longer fast-forwards. Rebase it in its own worktree, run its verifier there again, then integrate. Here T3 finished second:</p>
+<pre data-ws-copy>git worktree list
+git -C &lt;path-of-t3-worktree&gt; rebase story/coupons
+task --dir &lt;path-of-t3-worktree&gt; practice:test-story -- -k label
+git diff --name-only story/coupons...block/t3
+git merge --ff-only block/t3
+task practice:test-story</pre>
+    <p>Only the coupon tests should fail now. T2 can start as soon as T1 is in, whether or not T3 has finished.</p>
   </div>
   <div data-ws-step>
-    <h4>5 · Audit, report, clean up</h4>
-    <p>Compare each block's planned model and effort with what was delegated, and list anything without validation or review evidence. Then remove finished worktrees and report anything unverified as unverified.</p>
+    <h4>5 · Wave two: T2 on a base that holds T1</h4>
+    <p>A dependency is present when it is in the base <i>tree</i>. By default, with a remote, an isolated worktree starts from the remote's default branch, which has none of this story's work (section 07). <code>baseRef</code> fixes where it starts; the brief proves it.</p>
+<pre data-ws-copy>Block T2: add the coupons described under T2 in practice/story/README.md.
+Integration branch: story/coupons. Before any edit, cut your branch from it
+and check that T1 is in your base:
+  git switch -c block/t2 story/coupons
+  git merge-base --is-ancestor block/t1 HEAD
+  task practice:test-story
+Only tests in test_coupons.py may fail. Anything else means T1 is missing:
+stop and report "stale base".
+Owned paths: practice/story/offers.py and practice/story/till.py. Edit no test.
+Verifier: task practice:test-story passes.
+Model and effort: from the plan. Hand back: commits, exact task output, anything unverified.</pre>
+    <p>Without T1, the only ways to a passing run are to copy or work around the code T1 owns. If a T2 diff does that, the base was wrong and review must say so.</p>
+  </div>
+  <div data-ws-step>
+    <h4>6 · Integrate, audit, clean up</h4>
+    <p>Review T2, then gate and integrate it the same way, and prove the whole story on the integration branch:</p>
+<pre data-ws-copy>git diff --name-only story/coupons...block/t2
+git merge --ff-only block/t2
+task practice:test-story</pre>
+    <p>Compare each block's planned model and effort with what was delegated, and list anything without validation or review evidence. Then remove finished worktrees and report anything unverified as unverified. Merging <code>story/coupons</code> anywhere else is your call, not the coordinator's.</p>
 <pre data-ws-copy>git worktree list
 git worktree remove &lt;path-of-finished-worktree&gt;</pre>
     <p>If you add guardrail hooks, test both sides: a dangerous command must be denied and a harmless one must still run. A hook complements the baseline; it does not replace tests or review.</p>

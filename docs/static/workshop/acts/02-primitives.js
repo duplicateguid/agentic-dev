@@ -53,8 +53,8 @@ Workshop.registerAct({
   <p class="a2-file">File: <code>CLAUDE.md</code></p>
 <pre data-ws-copy data-a2-example="claude-md"># Project instructions
 
-- Run &#96;task practice:test&#96; before you say a fix is done. It covers both
-  exercises: a failure in the one you are not working on is expected.
+- Run &#96;task practice:test&#96; before you say a fix is done. It covers every
+  exercise: failures in the ones you are not working on are expected.
 - Fix the code, not the tests.</pre>
   <p>A file in <code>.claude/rules/</code> with <code>paths</code> frontmatter loads only when Claude reads or edits a matching file:</p>
   <p class="a2-file">File: <code>.claude/rules/practice-python.md</code></p>
@@ -79,8 +79,8 @@ name: check-fix
 description: Checks a bug fix before it is called done. Use after changing code to fix a bug.
 ---
 
-1. Run &#96;task practice:test&#96; and report the result. A failure in the practice
-   exercise you are not working on is expected; do not try to fix it.
+1. Run &#96;task practice:test&#96; and report the result. Failures in practice
+   exercises you are not working on are expected; do not try to fix them.
 2. Run &#96;git status --short&#96; and &#96;git diff&#96;. List every changed file.
 3. Name any change that the fix does not need.</pre>
   <p>Invoke it yourself, or let Claude load it when your request matches:</p>

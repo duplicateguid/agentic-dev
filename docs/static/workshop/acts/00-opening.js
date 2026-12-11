@@ -45,7 +45,7 @@ Workshop.registerAct({
 
 <div data-ws-beat>
   <h3>How to use the practice exercises</h3>
-  <p>The workshop repository carries a small practice project with seeded bugs. <code>practice/easy/</code> is for your first single session (Section 01). <code>practice/hard/</code> is for the multi-agent exercise (Section 04) and the capstone. <code>practice/README.md</code> describes the layout.</p>
+  <p>The workshop repository carries a small practice project with seeded bugs. <code>practice/easy/</code> is for your first single session (Section 01). <code>practice/hard/</code> is for the multi-agent exercise (Section 04) and <code>practice/story/</code> for the capstone (Section 08). <code>practice/README.md</code> describes the layout.</p>
   <p>You need <a href="https://code.claude.com/docs/en/quickstart" target="_blank" rel="noopener noreferrer">Claude Code installed and signed in</a>, git, Python 3 and <a href="https://taskfile.dev" target="_blank" rel="noopener noreferrer">Task</a>. From the root of your clone, work on your own branch, look at the starting state, then start the agent:</p>
 <pre data-ws-copy>git switch -c my-practice</pre>
 <pre data-ws-copy>task practice:test</pre>

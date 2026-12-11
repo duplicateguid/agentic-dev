@@ -6,7 +6,8 @@ A small Python project with seeded bugs for the workshop's hands-on steps. It ne
 | Path | Used in | What it holds |
 | --- | --- | --- |
 | `practice/easy/` | Pilot, single session | Shipping charges, with one bug to fix in a single Claude Code session. |
-| `practice/hard/` | Pilot coordination and Fleet Commander capstone | A shop checkout, with a harder bug for separate research, plan, build and review agents. |
+| `practice/hard/` | Pilot coordination | A shop checkout, with a harder bug for separate research, plan, build and review agents. |
+| `practice/story/` | Fleet Commander capstone | A three-task story for a fleet: a bug, a feature that depends on it and independent label work. See its `README.md`. |
 
 `practice/tools/` is for maintainers; the exercises do not need it.
 
@@ -18,8 +19,13 @@ From the repository root:
 task practice:test
 ```
 
-One test fails in each exercise until you fix its bug. The command runs both, so it passes only
-when both are fixed: if you start with the hard exercise, fix the easy one first.
+The command runs every exercise, so tests fail until all of them are done. One test fails in
+`easy/` and one in `hard/` until you fix its bug; failures elsewhere are expected while you work on
+one of them. The capstone has its own task, which runs only `story/`:
+
+```bash
+task practice:test-story
+```
 
 Fix the cause in the code rather than editing the failing test.
 
@@ -29,7 +35,7 @@ Fix the cause in the code rather than editing the failing test.
 task practice:reset
 ```
 
-This restores `easy/` and `hard/` to your last commit. Your uncommitted work, including new files,
+This restores `easy/`, `hard/` and `story/` to your last commit. Your uncommitted work, including new files,
 goes into a git stash rather than being deleted. If you committed your fix, switch back to the
 branch you started from, for example `git switch main`.
 
