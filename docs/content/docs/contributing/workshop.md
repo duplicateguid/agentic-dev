@@ -16,7 +16,7 @@ Related contributor pages:
 
 - [Workshop theme]({{< relref "workshop-theme" >}}): the visual theme and its tokens.
 - [Workshop model selector]({{< relref "workshop-selector" >}}): the model selector behind section 06.
-- [Workshop practice repository]({{< relref "workshop-practice" >}}): the bugs learners fix in `practice/`.
+- [Workshop practice repository]({{< relref "workshop-practice" >}}): the exercises in `practice/` and how they are verified; the answers are in the repository's `answers/` folder.
 
 ## Running it locally
 

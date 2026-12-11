@@ -39,6 +39,7 @@ You don't need to install anything to read the workshop: open
 | `docs/static/workshop/` | The workshop app: the engine, the model selector, the acts and their data, in plain JavaScript |
 | `docs/content/docs/` | Site pages: getting started, configuration, contributing guides and ADRs |
 | `practice/` | The practice repository (Python standard library only): `easy/`, `hard/` and the capstone `story/` |
+| `answers/` | Spoilers: the facilitators' answers to the practice exercises, kept out of the docs site |
 | `tests/` | Python `unittest` and Node built-in test-runner suites for the workshop, selector and tooling |
 | `.github/` | CI, GitHub Pages publishing and release workflows |
 | `Taskfile.yml` | The validation tasks; `practice/Taskfile.yml` adds the `practice:` tasks |

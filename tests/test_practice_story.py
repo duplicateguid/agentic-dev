@@ -1,6 +1,6 @@
 """The capstone story's dependency structure, proved with the reference solutions.
 
-The solutions are the diffs on the contributor page. Each case applies some of them to a throwaway
+The solutions are the diffs in ``answers/story.md``. Each case applies some of them to a throwaway
 copy of ``practice/`` and checks which story tests still fail.
 """
 import itertools
@@ -12,13 +12,13 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from _shared import CONTRIBUTING, ENCODING, PRACTICE, read
+from _shared import ANSWERS, ENCODING, PRACTICE, read
 from test_practice_reset import isolated_env
 
-SOLUTIONS = CONTRIBUTING / "workshop-practice.md"
+SOLUTIONS = ANSWERS / "story.md"
 STORY = "story"
 T1, T2, T3 = TASKS = ("T1", "T2", "T3")
-BLOCK_RE = r"^### {task}:.*?^```diff\n(.*?)^```$"
+BLOCK_RE = r"^## {task}:.*?^```diff\n(.*?)^```$"
 PATCHED_RE = re.compile(r"^\+\+\+ b/practice/(\S+)$", re.MULTILINE)
 FAILED_RE = re.compile(r"^(?:FAIL|ERROR): \S+ \(story\.(\w+)\.\w+\.(\w+)\)", re.MULTILINE)
 TILL_TEST = ("test_till", "test_total_for_a_single_gift_wrap")

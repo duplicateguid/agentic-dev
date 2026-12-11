@@ -14,6 +14,7 @@ LAYOUT = DOCS / "layouts" / "docs" / "workshop.html"
 CUSTOM_CSS = DOCS / "assets" / "css" / "custom.css"
 CONTRIBUTING = DOCS / "content" / "docs" / "contributing"
 PRACTICE = ROOT / "practice"
+ANSWERS = ROOT / "answers"
 
 ENCODING = "utf-8"
 TRACK_PILOT = "pilot"

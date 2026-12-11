@@ -6,6 +6,7 @@ import unittest
 from _shared import (
     ACT_FILES,
     ACTS,
+    ANSWERS,
     CONTRIBUTING,
     CUSTOM_CSS,
     DOCS,
@@ -67,6 +68,7 @@ def scanned_paths():
     yield PAGE
     yield LAYOUT
     yield from sorted(CONTRIBUTING.glob("workshop*.md"))
+    yield from sorted(ANSWERS.glob("*.md"))
 
 
 class HugoPageTests(unittest.TestCase):
