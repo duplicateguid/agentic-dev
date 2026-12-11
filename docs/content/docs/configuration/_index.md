@@ -16,7 +16,6 @@ weight = 200
 | `Taskfile.yml` | The `test`, `docs:build` and `check` tasks |
 | `practice/Taskfile.yml` | The `practice:` tasks for the practice repository |
 | `mise.toml` | The Node version used by the tests |
-| `.commitlintrc.yml` | The Conventional Commits rules checked in CI |
 | `.github/workflows/` | CI, GitHub Pages publishing and releases (see below) |
 | `.github/actions/setup-toolchain/` | The Hugo, Dart Sass, Go, Task, Node and Python versions CI installs |
 
@@ -38,7 +37,7 @@ from the theme, override its template under `docs/layouts/` (as
 | Workflow | Runs on | Does |
 |----------|---------|------|
 | `ci.yaml` | Pull requests to `main` and pushes to `main` | Lints the commits, runs `task check`, then on `main` publishes the site and a release |
-| `commitlint.yaml` | Called by CI | Checks the pushed or pull request commits against Conventional Commits |
+| `commitlint.yaml` | Called by CI | Checks the pushed or pull request commits against Conventional Commits with `.github/scripts/lint_commits.py`; after a force-push it checks every commit since the last release |
 | `pages.yaml` | Called by CI on `main`, or run by hand | Builds the site for the GitHub Pages URL and deploys it |
 | `release.yaml` | Called by CI after the site is deployed | Tags and publishes a GitHub release |
 

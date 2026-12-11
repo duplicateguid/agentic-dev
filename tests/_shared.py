@@ -15,6 +15,7 @@ CUSTOM_CSS = DOCS / "assets" / "css" / "custom.css"
 CONTRIBUTING = DOCS / "content" / "docs" / "contributing"
 PRACTICE = ROOT / "practice"
 ANSWERS = ROOT / "answers"
+SCRIPTS = ROOT / ".github" / "scripts"
 
 ENCODING = "utf-8"
 TRACK_PILOT = "pilot"
