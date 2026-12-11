@@ -49,7 +49,8 @@ You don't need to install anything to read the workshop: open
 Prerequisites:
 
 - [Hugo](https://gohugo.io/installation/), extended edition, 0.158.0 or later
-- [Dart Sass](https://sass-lang.com/dart-sass/), with `sass` on your `PATH`
+- [Dart Sass](https://sass-lang.com/dart-sass/) earlier than 1.80 (CI uses 1.77.5), with `sass` on
+  your `PATH`: later versions warn about the theme's `@import` rules, which fails the build
 - [Go](https://go.dev/doc/install), which Hugo uses to fetch the theme modules
 - [Task](https://taskfile.dev/installation/)
 - Python 3

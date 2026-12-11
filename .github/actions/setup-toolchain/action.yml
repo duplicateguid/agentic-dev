@@ -6,8 +6,11 @@ inputs:
     description: Hugo extended version (keep at or above module.hugoVersion.min in docs/hugo.toml)
     default: "0.172.0"
   dart-sass-version:
-    description: Dart Sass version (the docs layouts use the dartsass transpiler)
-    default: "1.109.0"
+    description: >-
+      Dart Sass version (the docs layouts use the dartsass transpiler). Dart Sass 1.80 and later
+      warn that the theme's Sass @import rules are deprecated, which fails the warnings-as-errors
+      build, so stay below 1.80 until the theme moves to @use.
+    default: "1.77.5"
   task-version:
     description: Task version
     default: "3.55.0"
