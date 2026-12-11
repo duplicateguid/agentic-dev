@@ -1,0 +1,51 @@
+name: release
+on:
+  workflow_call:
+    inputs:
+      page_url:
+        description: URL of the docs site that was just deployed
+        type: string
+        default: ""
+
+jobs:
+  release:
+    name: Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Install Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.x"
+      - name: Work out the next version from Conventional Commits
+        id: next
+        env:
+          PAGE_URL: ${{ inputs.page_url }}
+        run: python3 .github/scripts/next_version.py --notes-file "${RUNNER_TEMP}/notes.md" --page-url "${PAGE_URL}"
+      - name: Reject an existing release
+        if: steps.next.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.next.outputs.tag }}
+        run: |
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            echo "Release ${TAG} already exists; refusing to overwrite it."
+            exit 1
+          fi
+      - name: Publish release
+        if: steps.next.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.next.outputs.tag }}
+        run: >-
+          gh release create "${TAG}"
+          --target "${GITHUB_SHA}"
+          --title "${TAG}"
+          --notes-file "${RUNNER_TEMP}/notes.md"
+          --latest

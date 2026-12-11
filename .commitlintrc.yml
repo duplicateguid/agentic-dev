@@ -1,0 +1,7 @@
+# Conventional Commits, checked in CI by .github/workflows/commitlint.yaml.
+extends:
+  - "@commitlint/config-conventional"
+rules:
+  # Bodies are written as unwrapped paragraphs; only the header length is limited.
+  body-max-line-length: [0]
+  footer-max-line-length: [0]

@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# Main-branch runs queue rather than cancel, so each push is deployed and released in order.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  commitlint:
+    name: Conventional commits
+    uses: ./.github/workflows/commitlint.yaml
+    permissions:
+      contents: read
+      pull-requests: read
+
+  check:
+    name: Tests, docs build and practice
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up toolchain
+        uses: ./.github/actions/setup-toolchain
+      - name: Run every validation (the docs build fails on any Hugo warning)
+        run: task check
+
+  pages:
+    name: Publish docs
+    needs: [commitlint, check]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/pages.yaml
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+
+  release:
+    name: Publish release
+    needs: pages
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/release.yaml
+    with:
+      page_url: ${{ needs.pages.outputs.page_url }}
+    permissions:
+      contents: write

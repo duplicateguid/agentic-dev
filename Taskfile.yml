@@ -19,9 +19,9 @@ tasks:
       - node --test --experimental-test-coverage "tests/js/**/*.test.js"
 
   docs:build:
-    desc: Build the Hugo docs site into docs/public
+    desc: Build the Hugo docs site into docs/public, failing on any warning (add -- --baseURL URL to override)
     cmds:
-      - hugo --source docs --minify
+      - hugo --source docs --minify --panicOnWarning --printPathWarnings --printI18nWarnings {{.CLI_ARGS}}
 
   check:
     desc: Run every validation (tests, docs build, practice verification)

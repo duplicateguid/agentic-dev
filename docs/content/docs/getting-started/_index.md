@@ -36,7 +36,8 @@ network access.
 mise exec -- task check
 ```
 
-This runs the tests, builds the site and verifies the practice repository.
+This runs the tests, builds the site and verifies the practice repository. The site build fails on
+any Hugo warning, as it does in CI.
 
 ## Next steps
 

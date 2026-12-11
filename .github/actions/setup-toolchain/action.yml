@@ -1,0 +1,48 @@
+name: Set up toolchain
+description: Install the pinned Hugo, Dart Sass, Go, Task, Node and Python used by the Taskfile.
+
+inputs:
+  hugo-version:
+    description: Hugo extended version (keep at or above module.hugoVersion.min in docs/hugo.toml)
+    default: "0.172.0"
+  dart-sass-version:
+    description: Dart Sass version (the docs layouts use the dartsass transpiler)
+    default: "1.109.0"
+  task-version:
+    description: Task version
+    default: "3.55.0"
+
+runs:
+  using: composite
+  steps:
+    - name: Install Go (Hugo modules fetch the theme with it)
+      uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      with:
+        go-version: stable
+        cache: false
+    - name: Install Hugo
+      uses: peaceiris/actions-hugo@d1c81a15d4e6dca7086a17b9c2565cb70fd576bf # v3.3.0
+      with:
+        hugo-version: ${{ inputs.hugo-version }}
+        extended: true
+    - name: Install Dart Sass
+      shell: bash
+      env:
+        SASS_VERSION: ${{ inputs.dart-sass-version }}
+      run: |
+        dest="${RUNNER_TEMP}/dart-sass"
+        curl -fsSL "https://github.com/sass/dart-sass/releases/download/${SASS_VERSION}/dart-sass-${SASS_VERSION}-linux-x64.tar.gz" \
+          | tar -xz -C "${RUNNER_TEMP}"
+        echo "${dest}" >> "${GITHUB_PATH}"
+    - name: Install Task
+      uses: go-task/setup-task@a00fbb05ce67b35648be3c78cbc9fd85354c757e # v2.2.0
+      with:
+        version: ${{ inputs.task-version }}
+    - name: Install Node (matches node = "lts" in mise.toml)
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: lts/*
+    - name: Install Python
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: "3.x"
