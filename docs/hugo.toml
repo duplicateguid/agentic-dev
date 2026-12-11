@@ -17,6 +17,9 @@ disable = false
 
 [params]
 description = "Documentation for Agentic Dev, a hands-on workshop on agentic software engineering."
+# The theme's default stacks name no generic family, which falls back to serif.
+sans_serif_font = "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Ubuntu', sans-serif"
+secondary_font = "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Ubuntu', sans-serif"
 
 [params.footer]
 copyright = "© :YEAR: Built with [**Lotus Docs**](https://github.com/colinwilson/lotusdocs)"

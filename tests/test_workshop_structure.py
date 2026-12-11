@@ -1,5 +1,6 @@
 """Structure contract for the workshop (block B0): wiring, act registration, files and wording."""
 import re
+import tomllib
 import unittest
 
 from _shared import (
@@ -7,6 +8,7 @@ from _shared import (
     ACTS,
     CONTRIBUTING,
     CUSTOM_CSS,
+    DOCS,
     INDEX,
     LAYOUT,
     PAGE,
@@ -25,6 +27,9 @@ PILOT_ACTS = 5
 FLEET_ACTS = 4
 TRACK_GOAL_ACTS = {4, 8}
 STYLESHEET = "assets/workshop.css"
+HUGO_CONFIG = DOCS / "hugo.toml"
+FONT_KEYS = ("sans_serif_font", "secondary_font")
+EMBED_RULE_RE = re.compile(r"^\.workshop-embed \{([^}]*)\}", re.MULTILINE)
 EXPECTED_FILES = {
     "index.html",
     STYLESHEET,
@@ -76,6 +81,27 @@ class HugoPageTests(unittest.TestCase):
         for selector in (".workshop-embed", ".workshop-embed-actions"):
             with self.subTest(selector=selector):
                 self.assertIn(selector, css)
+
+    def test_embed_does_not_force_a_light_frame(self):
+        rule = EMBED_RULE_RE.search(read(CUSTOM_CSS)).group(1)
+        self.assertIn("background: transparent;", rule)
+        self.assertNotIn("color-scheme", rule)
+
+
+class FontStackTests(unittest.TestCase):
+    """The docs theme's default sans stacks name no generic family, so the site overrides them."""
+
+    def setUp(self):
+        self.params = tomllib.loads(read(HUGO_CONFIG))["params"]
+
+    def test_sans_stacks_keep_the_theme_families_and_end_generic(self):
+        for key in FONT_KEYS:
+            with self.subTest(key=key):
+                self.assertTrue(self.params[key].startswith("-apple-system, "), self.params[key])
+                self.assertTrue(self.params[key].endswith(", sans-serif"), self.params[key])
+
+    def test_no_web_fonts_are_requested(self):
+        self.assertNotIn("google_fonts", self.params)
 
 
 class IndexWiringTests(unittest.TestCase):

@@ -14,6 +14,7 @@ Workshop.registerAct({
   <p><code>practice/hard/</code> holds a bug that is too big for one context (see <code>practice/README.md</code>). Treat fixing it as a small story: a planner, a coordinator, one or two workers and a reviewer. Done means <code>task practice:test</code> passes on the integration branch, with evidence for every block.</p>
   <div data-ws-step>
     <h4>0 · Clear the easy bug first</h4>
+    <p><b>Already fixed and committed the easy bug?</b> Skip this step, but still create the integration branch: from the branch that holds that commit, run <code>git switch -c story/practice-hard</code>.</p>
     <p><code>task practice:test</code> passes only when <b>both</b> seeded bugs are fixed: the one in <code>practice/easy/</code> and the one in <code>practice/hard/</code>. The fleet owns only <code>practice/hard/</code>, so fix the easy bug yourself first, in one ordinary session in this checkout, as in Pilot. Commit it before the fleet starts, so the only failing tests left belong to the story.</p>
 <pre data-ws-copy>git switch -c story/practice-hard
 claude</pre>

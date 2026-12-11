@@ -30,7 +30,7 @@ Run these from the repository root.
 | --- | --- |
 | `task practice:test` | What learners run. Fails on exactly the two seeded tests until the bugs are fixed. |
 | `task practice:verify` | Passes only on an unfixed tree: the seeded tests fail, nothing else fails or is skipped, and every practice module has at least 85% line coverage. |
-| `task practice:reset` | Stashes uncommitted changes under `practice/easy/` and `practice/hard/`, including new files, under a message with the branch and time, and prints the entry. The stash list is shared between worktrees: restore with `git stash apply --index` on that entry as `practice/README.md` describes, never a bare `git stash pop`. |
+| `task practice:reset` | Stashes uncommitted changes under `practice/easy/` and `practice/hard/`, including new files, under a message with the branch, process id and time, and prints the entry. The stash list is shared between worktrees: restore with `git stash apply --index` on that entry as `practice/README.md` describes, never a bare `git stash pop`. |
 
 Coverage comes from the standard library's `trace` module. `verify` fails on a fixed tree, so do
 not commit a learner's fix to the branch that others start from.

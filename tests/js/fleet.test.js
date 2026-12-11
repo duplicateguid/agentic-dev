@@ -14,6 +14,13 @@ const ROUTE = "data-f7-route";
 const CARD_COUNT = 7;
 const STAGE_COUNT = 9;
 const SONNET_MEDIUM = "Sonnet / medium";
+const LAYOUTS = ["wide", "tall"];
+/* The beat's content box on a 390px phone, in CSS pixels. */
+const PHONE_CONTENT_WIDTH = 335;
+const LABEL_SIZE = 14;
+const SUB_SIZE = 12;
+/* Average glyph width as a share of the font size, for the estimated text boxes. */
+const GLYPH_WIDTH = 0.55;
 
 const registered = {};
 const windowHandlers = {};
@@ -78,6 +85,31 @@ function mountStarMap() {
   return { parts, snapshot, press: (k, times) => { for (let i = 0; i < times; i++) { parts["[data-f7-" + k + "]"].click(); } } };
 }
 
+/* Each <svg> of the rendered map with its layout name and viewBox size. */
+function layoutsOf(html) {
+  const found = html.matchAll(/<svg class="f7-map f7-([a-z]+)" viewBox="0 0 (\d+) (\d+)".*?<\/svg>/g);
+  return Array.from(found, (m) => ({ svg: m[0], name: m[1], width: Number(m[2]), height: Number(m[3]) }));
+}
+
+function textBox(x, baseline, size, text) {
+  const half = (text.length * size * GLYPH_WIDTH) / 2;
+  return { text, left: x - half, right: x + half, top: baseline - size, bottom: baseline };
+}
+
+/* The estimated box of every star's label and sub-label. */
+function textBoxes(svg) {
+  const stars = svg.matchAll(/translate\((\d+) (\d+)\)"><circle r="9"><\/circle><text y="(-?\d+)">([^<]*)<\/text><text class="f7-sub" y="(\d+)">([^<]*)<\/text>/g);
+  return Array.from(stars).flatMap(([, x, y, labelY, label, subY, sub]) => [
+    textBox(Number(x), Number(y) + Number(labelY), LABEL_SIZE, label),
+    textBox(Number(x), Number(y) + Number(subY), SUB_SIZE, sub)
+  ]);
+}
+
+function overlaps(boxes) {
+  const hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+  return boxes.flatMap((a, i) => boxes.slice(i + 1).filter((b) => hit(a, b)).map((b) => a.text + " / " + b.text));
+}
+
 test("act 05 init ignores a root without the practice tabs", () => {
   assert.doesNotThrow(() => standards.init({ querySelector: () => null }));
 });
@@ -137,13 +169,39 @@ test("stageState lights exactly the stage's stars and routes", () => {
   assert.equal(map.stageState(data, 99).index, STAGE_COUNT - 1);
 });
 
-test("render draws every star and route and escapes text", () => {
-  const svg = map.render(data);
-  assert.match(svg, /^<svg class="f7-map"/);
-  data.nodes.forEach((n) => assert.ok(svg.includes(NODE + '="' + n.id + '"'), n.id));
-  data.routes.forEach((r) => assert.ok(svg.includes(ROUTE + '="' + map.routeKey(r) + '"'), map.routeKey(r)));
-  assert.ok(svg.includes(SONNET_MEDIUM));
+test("render draws every star and route in both layouts and escapes text", () => {
+  const layouts = layoutsOf(map.render(data));
+  assert.deepEqual(layouts.map((l) => l.name), LAYOUTS);
+  for (const layout of layouts) {
+    data.nodes.forEach((n) => assert.ok(layout.svg.includes(NODE + '="' + n.id + '"'), layout.name + " " + n.id));
+    data.routes.forEach((r) => assert.ok(layout.svg.includes(ROUTE + '="' + map.routeKey(r) + '"'), layout.name + " " + map.routeKey(r)));
+    assert.ok(layout.svg.includes(SONNET_MEDIUM), layout.name);
+  }
   assert.equal(map.escapeText("<a & b>"), "&lt;a &amp; b&gt;");
+});
+
+test("the portrait layout is narrow enough to keep its text size on a 390px phone", () => {
+  const [wide, tall] = layoutsOf(map.render(data));
+  assert.ok(tall.width <= PHONE_CONTENT_WIDTH, "portrait width " + tall.width);
+  assert.ok(tall.height > tall.width, "portrait is taller than wide");
+  assert.ok(wide.width > wide.height, "landscape is wider than tall");
+});
+
+test("labels stay inside each layout and never overlap one another", () => {
+  for (const layout of layoutsOf(map.render(data))) {
+    const boxes = textBoxes(layout.svg);
+    assert.equal(boxes.length, data.nodes.length * 2, layout.name);
+    for (const box of boxes) {
+      assert.ok(box.left >= 0 && box.right <= layout.width && box.top >= 0 && box.bottom <= layout.height,
+        layout.name + " clips " + box.text);
+    }
+    assert.deepEqual(overlaps(boxes), [], layout.name);
+  }
+});
+
+test("a narrow beat swaps the landscape map for the portrait one", () => {
+  assert.match(fleets.html, /\.f7-map\.f7-tall\{display:none\}/);
+  assert.match(fleets.html, /@container \(max-width:34rem\)\{\.f7-map\.f7-wide\{display:none\}\.f7-map\.f7-tall\{display:block;/);
 });
 
 test("act 07 init ignores a root without the star map", () => {

@@ -4,18 +4,41 @@
 (function () {
   var ON = "on";
   var STAGE_PREFIX = "Stage ";
+  var MAP_LABEL = "Star map of the story fleet: you, coordinator, planner, workers, queue, reviewer, integration branch and main, joined by jump routes";
 
+  /* Two layouts of the same stars: landscape, and portrait for a narrow beat. CSS shows one of them.
+     The portrait viewBox is no wider than the beat's content box on a 390px phone, so text keeps its size. */
   var STAR_MAP = {
+    layouts: {
+      wide: {
+        width: 720,
+        height: 380,
+        at: {
+          user: [70, 200], coord: [220, 200], plan: [220, 70], w1: [380, 70], w2: [530, 70],
+          int: [440, 200], q: [330, 320], rev: [560, 320], main: [650, 200]
+        },
+        dust: [[30, 40], [120, 120], [300, 150], [470, 140], [610, 110], [690, 40], [100, 330], [250, 280], [450, 360], [690, 330]]
+      },
+      tall: {
+        width: 320,
+        height: 510,
+        at: {
+          user: [80, 40], plan: [240, 40], coord: [80, 140], q: [240, 140], w1: [80, 250], w2: [240, 250],
+          int: [160, 360], rev: [70, 460], main: [240, 460]
+        },
+        dust: [[20, 90], [165, 70], [300, 100], [160, 200], [20, 310], [295, 320], [160, 440], [300, 500], [20, 505]]
+      }
+    },
     nodes: [
-      { id: "user", x: 70, y: 200, label: "You", sub: "story + authority" },
-      { id: "coord", x: 220, y: 200, label: "Coordinator", sub: "Sonnet / medium" },
-      { id: "plan", x: 220, y: 70, label: "Planner", sub: "Opus / medium" },
-      { id: "w1", x: 380, y: 70, label: "Worker A", sub: "block T1 · worktree" },
-      { id: "w2", x: 530, y: 70, label: "Worker B", sub: "block T2 · worktree" },
-      { id: "int", x: 440, y: 200, label: "Integration branch", sub: "story/42" },
-      { id: "q", x: 330, y: 320, label: "Queue", sub: "T3, T4 pending" },
-      { id: "rev", x: 560, y: 320, label: "Reviewer", sub: "Opus / high" },
-      { id: "main", x: 650, y: 200, label: "main", sub: "one integrated change" }
+      { id: "user", label: "You", sub: "story + authority" },
+      { id: "coord", label: "Coordinator", sub: "Sonnet / medium" },
+      { id: "plan", label: "Planner", sub: "Opus / medium" },
+      { id: "w1", label: "Worker A", sub: "block T1 · worktree" },
+      { id: "w2", label: "Worker B", sub: "block T2 · worktree" },
+      { id: "int", label: "Integration branch", sub: "story/42" },
+      { id: "q", label: "Queue", sub: "T3, T4 pending" },
+      { id: "rev", label: "Reviewer", sub: "Opus / high" },
+      { id: "main", label: "main", sub: "one integrated change" }
     ],
     routes: [
       ["user", "coord"], ["coord", "plan"], ["coord", "int"], ["coord", "w1"], ["coord", "w2"],
@@ -73,29 +96,29 @@
     return String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   }
 
-  function nodeById(map, id) {
-    return map.nodes.filter(function (n) { return n.id === id; })[0];
+  function routeSvg(at, route) {
+    var a = at[route[0]], b = at[route[1]];
+    return '<line class="f7-route" data-f7-route="' + routeKey(route) + '" x1="' + a[0] + '" y1="' + a[1] +
+      '" x2="' + b[0] + '" y2="' + b[1] + '"></line>';
   }
 
-  function routeSvg(map, route) {
-    var a = nodeById(map, route[0]), b = nodeById(map, route[1]);
-    return '<line class="f7-route" data-f7-route="' + routeKey(route) + '" x1="' + a.x + '" y1="' + a.y +
-      '" x2="' + b.x + '" y2="' + b.y + '"></line>';
-  }
-
-  function starSvg(node) {
-    return '<g class="f7-star" data-f7-node="' + node.id + '" transform="translate(' + node.x + " " + node.y + ')">' +
+  function starSvg(node, point) {
+    return '<g class="f7-star" data-f7-node="' + node.id + '" transform="translate(' + point[0] + " " + point[1] + ')">' +
       '<circle r="9"></circle><text y="-17">' + escapeText(node.label) + '</text>' +
       '<text class="f7-sub" y="29">' + escapeText(node.sub) + "</text></g>";
   }
 
-  var DUST = [[30, 40], [120, 120], [300, 150], [470, 140], [610, 110], [690, 40], [100, 330], [250, 280], [450, 360], [690, 330]];
+  function layoutSvg(map, name) {
+    var layout = map.layouts[name];
+    var dust = layout.dust.map(function (p) { return '<circle class="f7-dust" cx="' + p[0] + '" cy="' + p[1] + '" r="1.6"></circle>'; });
+    var routes = map.routes.map(function (r) { return routeSvg(layout.at, r); });
+    var stars = map.nodes.map(function (n) { return starSvg(n, layout.at[n.id]); });
+    return '<svg class="f7-map f7-' + name + '" viewBox="0 0 ' + layout.width + " " + layout.height +
+      '" role="img" aria-label="' + MAP_LABEL + '">' + dust.join("") + routes.join("") + stars.join("") + "</svg>";
+  }
 
   function renderStarMap(map) {
-    var dust = DUST.map(function (p) { return '<circle class="f7-dust" cx="' + p[0] + '" cy="' + p[1] + '" r="1.6"></circle>'; });
-    return '<svg class="f7-map" viewBox="0 0 720 380" role="img" aria-label="Star map of the story fleet: you, coordinator, planner, workers, queue, reviewer, integration branch and main, joined by jump routes">' +
-      dust.join("") + map.routes.map(function (r) { return routeSvg(map, r); }).join("") +
-      map.nodes.map(starSvg).join("") + "</svg>";
+    return Object.keys(map.layouts).map(function (name) { return layoutSvg(map, name); }).join("");
   }
 
   function paint(box, state) {
@@ -131,12 +154,14 @@
   .f7-dust{fill:var(--mute);opacity:.5}
   .f7-route{stroke:var(--line);stroke-width:2;stroke-dasharray:4 6;transition:stroke .2s}
   .f7-route.on{stroke:var(--ws-track-fleet);stroke-width:3;stroke-dasharray:none}
-  .f7-star{opacity:.45;transition:opacity .2s}
-  .f7-star.on{opacity:1}
-  .f7-star circle{fill:var(--panel);stroke:var(--mute);stroke-width:2}
+  .f7-star circle{fill:var(--panel);stroke:var(--mute);stroke-width:2;transition:fill .2s,stroke .2s,opacity .2s}
+  .f7-star:not(.on) circle{opacity:.75}
   .f7-star.on circle{fill:var(--ws-track-fleet);stroke:var(--ws-track-fleet)}
-  .f7-star text{fill:var(--ink);font-size:14px;font-weight:600;text-anchor:middle}
+  .f7-star text{fill:var(--mute);font-size:14px;font-weight:600;text-anchor:middle;paint-order:stroke;stroke:var(--panel2);stroke-width:3px;stroke-linejoin:round}
+  .f7-star.on text{fill:var(--ink)}
   .f7-star text.f7-sub{fill:var(--mute);font-size:12px;font-weight:400}
+  .f7-map.f7-tall{display:none}
+  @container (max-width:34rem){.f7-map.f7-wide{display:none}.f7-map.f7-tall{display:block;max-width:22rem;margin-inline:auto}}
   .f7-src{font-size:.8rem;color:var(--mute)}
 </style>
 

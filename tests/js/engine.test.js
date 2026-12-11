@@ -1,112 +1,792 @@
 "use strict";
-/* Rendered chrome (block B1): the Neocom-style rail items and the Overview panel. Runs the real
-   start-up against a minimal fake DOM, so no npm dependency is needed. */
+/* Workshop engine (block B1 chrome, plus navigation and components). Runs the real start-up once against
+   the fake DOM in helpers/fake-dom.js, so no npm dependency is needed. Tests share that one page, so each
+   one resets what it depends on. */
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
+const { Document, Element, Target } = require("./helpers/fake-dom");
 
 const ENGINE = path.join(__dirname, "..", "..", "docs", "static", "workshop", "assets", "workshop.js");
 const PILOT = "pilot";
 const FLEET = "fleet";
-const SUB_SELECTOR = "h3, h4";
-const SUB_ID = "00-a-sub-title";
+const ALL = "all";
 const START_EVENT = "DOMContentLoaded";
-const FIRST_ACT = "act-00";
-const FLEET_ACT = "act-05";
-const SECTION_SELECTOR = ".ws-act";
+const CLICK = "click";
+const KEYDOWN = "keydown";
+const STORE = "agentic-workshop:";
+const CURRENT = "ws-current";
+const OUT = "ws-out";
+const COPIED = "Copied";
+const COPY = "Copy";
+const COPY_FAILED = "Copy failed — select manually";
+const PAGE_URL = "file:///workshop/index.html";
+const PARENT_URL = "https://example.test/docs/workshop/";
 const SUB_TITLE = "A sub-title";
+const SUB_ID = "00-a-sub-title";
+const ANSWER_ID = "00-hidden-answer";
+const OPTIONAL_ID = "00-optional-beat";
+const PANEL_TWO_ID = "00-panel-two";
+const LATE_ID = "08-late-heading";
+const FIRST_ACT = "act-00";
+const BARE_ACT = "act-05";
+const FLEET_ACT = "act-06";
+const TITLE = "Opening &lt;ship&gt; &amp; crew";
+const LONG_PATH = "docs/static/workshop/assets/workshop.js";
 
-function fakeElement(overrides) {
-  const attributes = {};
-  return Object.assign({
-    innerHTML: "",
-    className: "",
-    textContent: "",
-    offsetParent: {},
-    style: { setProperty() {} },
-    classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
-    getAttribute: (name) => (name in attributes ? attributes[name] : null),
-    setAttribute(name, value) { attributes[name] = String(value); },
-    removeAttribute(name) { delete attributes[name]; },
-    hasAttribute: (name) => name in attributes,
-    addEventListener() {},
-    appendChild() {},
-    closest: () => null,
-    getBoundingClientRect: () => ({ top: 0 }),
-    querySelector: () => null,
-    querySelectorAll: () => []
-  }, overrides);
+const PAGE = `
+<header class="ws-top"><div id="ws-tracks"></div><div id="ws-goal"></div>
+<button id="ws-font-down"></button><button id="ws-font-up"></button><button id="ws-theme"></button></header>
+<nav id="ws-rail"></nav>
+<main id="ws-main"><section class="ws-act" id="act-00" data-order="0"></section>
+<section class="ws-act" id="act-05" data-order="5"></section>
+<section class="ws-act" id="act-06" data-order="6"></section>
+<section class="ws-act" id="act-07" data-order="7"></section></main>
+<aside id="ws-toc"></aside><span id="ws-optional-state"></span>`;
+
+const OPENING = `
+<div data-ws-beat id="intro"><h3>${SUB_TITLE}</h3><p><code id="long">${LONG_PATH}</code> <code id="short">a/b</code></p></div>
+<div data-ws-beat data-ws-poll id="poll"><button data-ws-option>Alpha</button><button data-ws-option>Beta</button></div>
+<div data-ws-beat data-ws-poll id="poll-own"><button data-ws-option>Yes</button><button data-ws-poll-reveal>Show</button></div>
+<div data-ws-beat data-ws-reveal id="reveal"><button>Reveal</button><div data-ws-answer><h3>Hidden answer</h3></div></div>
+<div data-ws-beat data-ws-reveal id="no-answer"><button>Nothing to show</button></div>
+<div data-ws-beat data-ws-quiz id="quiz"><button data-correct="false" data-feedback="Try again.">A</button><button data-correct="true">B</button><button data-correct="false">C</button></div>
+<pre data-ws-copy id="plain">task check
+</pre><pre data-ws-copy="explicit text" id="explicit">shown</pre>
+<div data-ws-beat data-ws-stepper id="stepper"><h3>Steps</h3><div data-ws-step><h4>Step one</h4></div><div data-ws-step><h4>Step two</h4></div></div>
+<div data-ws-stepper id="no-steps"></div>
+<div data-ws-beat id="tables"><h3>Why can't a heading be very long and still get a short, readable link for people</h3>
+<table id="wide"><tr><th>A</th><th>B</th><th>C</th><th>D</th></tr><tr><td id="prose">a long cell of prose that has to wrap onto lines</td><td>x</td><td>y</td><td>z</td></tr></table>
+<table id="narrow"><tr><td>only</td></tr></table></div>
+<div data-ws-beat data-ws-optional id="optional"><h3>Optional beat</h3></div>
+<div data-ws-beat id="tabs"><div role="tablist"><button role="tab" id="tab-one">One</button><button role="tab" aria-controls="panel-two" id="tab-two">Two</button></div>
+<div role="tabpanel" id="panel-one"><h3>Panel one</h3></div><div role="tabpanel" id="panel-two" hidden><h3>Panel two</h3></div></div>
+<div data-ws-beat id="indexed"><div role="tablist"><button role="tab" id="tab-first">First</button><button role="tab" id="tab-second">Second</button></div>
+<div role="tabpanel"><h3>First pane</h3></div><div role="tabpanel" id="pane-b" hidden><h3>Second pane</h3></div></div>
+<div data-ws-beat id="orphan"><div role="tabpanel" hidden><h3>Orphan pane</h3></div></div>
+<div data-ws-beat id="stuck"><div role="tablist"><button role="tab" aria-controls="panel-stuck">Stuck</button></div><div role="tabpanel" id="panel-stuck" hidden><h3>Stuck pane</h3></div></div>
+<div data-ws-beat id="repeat"><h3>${SUB_TITLE}</h3></div>`;
+
+const FLEET_HTML = `
+<div data-ws-beat id="fleet-one"><h3>Fleet one</h3></div>
+<div data-ws-beat id="fleet-two"><h3>Fleet two</h3></div>`;
+
+/* ---------- the fake window ---------- */
+
+const timers = new Map();
+const observers = {};
+const history = [];
+const errors = [];
+let nextTimer = 0;
+let document;
+let windowTarget;
+
+function flush() {
+  while (timers.size) {
+    const [id, callback] = timers.entries().next().value;
+    timers.delete(id);
+    callback();
+  }
 }
 
-/* Starts the engine over one section that has a title and one sub-title. */
-function startEngine() {
-  const heading = fakeElement({ textContent: "Opening <ship> & crew" });
-  const sub = fakeElement({ id: SUB_ID, tagName: "H3", textContent: SUB_TITLE });
-  const section = fakeElement({
-    id: FIRST_ACT,
-    querySelector: (selector) => (selector === "h2" ? heading : null),
-    querySelectorAll: (selector) => (selector === SUB_SELECTOR ? [sub] : [])
-  });
-  const rail = fakeElement();
-  const overview = fakeElement();
-  const byId = { [FIRST_ACT]: section };
-  const bySelector = { "#ws-rail": rail, "#ws-toc": overview, [SECTION_SELECTOR]: section };
-  const handlers = {};
-
-  globalThis.window = globalThis;
-  globalThis.document = {
-    readyState: "loading",
-    addEventListener(type, handler) { handlers[type] = handler; },
-    documentElement: fakeElement(),
-    body: fakeElement(),
-    getElementById: (id) => byId[id] || null,
-    querySelector: (selector) => bySelector[selector] || null,
-    querySelectorAll: (selector) => (selector === SECTION_SELECTOR ? [section] : [])
+function observerClass(name) {
+  return class {
+    constructor(callback) { observers[name] = { callback, targets: [] }; }
+    observe(target) { observers[name].targets.push(target); }
   };
-  globalThis.location = { hash: "" };
-  globalThis.addEventListener = () => {};
-  globalThis.getComputedStyle = () => ({ scrollMarginTop: "68px" });
-  Object.defineProperty(globalThis, "localStorage", {
-    configurable: true,
-    value: { getItem: () => null, setItem() {} }
-  });
+}
 
+function define(name, value) {
+  Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
+}
+
+function installWindow(stored) {
+  windowTarget = new Target();
+  const globals = {
+    window: globalThis,
+    document,
+    Node: { DOCUMENT_POSITION_FOLLOWING: 4 },
+    location: { hash: "#" + LATE_ID, href: PAGE_URL },
+    history: { state: null, replaceState(state, title, url) { history.push(url); } },
+    localStorage: {
+      getItem: (key) => (stored.has(key) ? stored.get(key) : null),
+      setItem: (key, value) => { stored.set(key, value); }
+    },
+    navigator: undefined,
+    isSecureContext: true,
+    parent: globalThis,
+    scrollY: 0,
+    innerHeight: 800,
+    CustomEvent: class { constructor(type, options) { Object.assign(this, { type }, options); } },
+    ResizeObserver: observerClass("resize"),
+    IntersectionObserver: observerClass("intersection"),
+    MutationObserver: observerClass("mutation"),
+    addEventListener: (type, handler) => windowTarget.addEventListener(type, handler),
+    getComputedStyle: () => ({ scrollMarginTop: "68px" }),
+    matchMedia: () => ({ matches: false }),
+    setTimeout: (callback) => { timers.set(++nextTimer, callback); return nextTimer; },
+    clearTimeout: (id) => { timers.delete(id); },
+    requestAnimationFrame: (callback) => { timers.set(++nextTimer, callback); },
+    console: Object.assign({}, console, { error: (message) => errors.push(message) })
+  };
+  Object.entries(globals).forEach(([name, value]) => define(name, value));
+}
+
+const stored = new Map([
+  [STORE + "filter", JSON.stringify("junior")],
+  [STORE + "font", "1.2"],
+  [STORE + "theme", JSON.stringify("light")],
+  [STORE + "optional", "false"]
+]);
+
+/* Mirrors the tab components acts build: selecting a tab shows its panel. */
+function wireTabs(root) {
+  const show = (tab, panel) => {
+    const button = root.querySelector(tab);
+    if (button) button.addEventListener(CLICK, () => { root.querySelector(panel).hidden = false; });
+  };
+  show("#tab-two", "#panel-two");
+  show("#tab-second", "#pane-b");
+}
+
+/* Puts one section at the top of the page and every other one below the fold. */
+function putInView(id) {
+  document.querySelectorAll(".ws-act").forEach((act) => { act.top = act.id === id ? 0 : 900; });
+}
+
+function lookAt(id) {
+  putInView(id);
+  windowTarget.fire("scroll");
+  flush();
+}
+
+function startEngine() {
+  document = new Document(PAGE);
+  document.documentElement.scrollHeight = 5000;
+  document.querySelector(".ws-top").offsetHeight = 52;
+  putInView(FIRST_ACT);
+  installWindow(stored);
   require(ENGINE);
   const ws = globalThis.Workshop;
-  ws.registerAct({ order: 0, track: PILOT, title: "Opening", minutes: 5 });
+  ws.registerAct({ order: 0, track: PILOT, title: TITLE, minutes: 5, kicker: "Start here", html: OPENING, init: wireTabs });
   ws.registerAct({ order: 5, track: FLEET });
-  byId[FLEET_ACT] = fakeElement({ id: FLEET_ACT });
-  handlers[START_EVENT]();
-  return { rail, overview };
+  ws.registerAct({ order: 6, track: FLEET, title: "Fleet", minutes: 7, trackGoal: true, html: FLEET_HTML });
+  ws.registerAct({ order: 7, track: FLEET, optional: true, init: () => { throw new Error("broken act"); } });
+  document.fire(START_EVENT);
+  return ws;
 }
 
-const dom = startEngine();
+const ws = startEngine();
+const $ = (selector) => document.querySelector(selector);
+const $all = (selector) => document.querySelectorAll(selector);
+const BOOT = { rail: $("#ws-rail").innerHTML, overview: $("#ws-toc").innerHTML, notice: $("#ws-notice").textContent };
+
+const rootStyle = (name) => document.documentElement.styles[name];
+const theme = () => document.documentElement.getAttribute("data-theme");
+const current = () => $all("." + CURRENT).map((el) => el.id);
+const outActs = () => $all(".ws-act").filter((el) => el.classList.contains(OUT)).map((el) => el.id);
+const pressedFilter = () => $all("#ws-tracks button").filter((b) => b.getAttribute("aria-pressed") === "true")
+  .map((b) => b.getAttribute("data-filter"));
+const tocTargets = () => $all("#ws-toc a").map((a) => a.getAttribute("href").slice(1));
+const spied = () => $all("#ws-toc li a").filter((a) => a.classList.contains("on")).map((a) => a.getAttribute("href"));
+const lastUrl = () => history[history.length - 1];
+const press = (key, extra) => document.fire(KEYDOWN, Object.assign({ key, target: new Element("div") }, extra));
+const clickOn = (selector) => $(selector).click();
+
+/* All tracks, optional beats shown, no current beat, no pinned or pending scroll state. */
+function reset() {
+  flush();
+  ws.setFilter(ALL);
+  if (document.body.classList.contains("ws-hide-optional")) press("o");
+  $all("." + CURRENT).forEach((el) => el.classList.remove(CURRENT));
+  $all("h2, h3, h4").forEach((el) => { el.top = 0; });
+  windowTarget.fire("wheel");
+  globalThis.scrollY = 0;
+  globalThis.parent = globalThis;
+  lookAt(FIRST_ACT);
+  history.length = 0;
+}
+
+function goTo(hash) {
+  globalThis.location.hash = "#" + hash;
+  windowTarget.fire("hashchange");
+}
+
+/* ---------- start-up and chrome ---------- */
 
 const railEntry = (order, id, number, title, minutes) =>
   `<li data-order="${order}"><a href="#${id}"><b>${number}</b> <span class="ws-rail-t">${title}</span> <em>${minutes}</em></a></li>`;
 
 test("each rail entry has a number tile, a title box and its minutes", () => {
   const cases = [
-    ["a titled, timed section", railEntry(0, FIRST_ACT, "00", "Opening", "5m")],
-    ["a section with no title or minutes", railEntry(5, FLEET_ACT, "05", "", "")]
+    ["a titled, timed section", railEntry(0, FIRST_ACT, "00", TITLE, "5m")],
+    ["a section with no title or minutes", railEntry(5, BARE_ACT, "05", "", "")]
   ];
   for (const [name, markup] of cases) {
-    assert.ok(dom.rail.innerHTML.includes(markup), `${name}: ${dom.rail.innerHTML}`);
+    assert.ok(BOOT.rail.includes(markup), `${name}: ${BOOT.rail}`);
   }
 });
 
 test("rail keeps one header and list per track, classed for the track colour", () => {
-  const cases = [[PILOT, "Track I · Pilot"], [FLEET, "Track II · Fleet Commander"]];
-  for (const [id, name] of cases) {
-    assert.ok(dom.rail.innerHTML.includes(`<div class="ws-trk ws-track-${id}" data-track="${id}"><h4><span>${name}</span>`), id);
-    assert.ok(dom.rail.innerHTML.includes(`<ul class="ws-track-${id}" data-track="${id}">`), id);
+  const cases = [[PILOT, "Track I · Pilot", "5m"], [FLEET, "Track II · Fleet Commander", "7m"]];
+  for (const [id, name, minutes] of cases) {
+    assert.ok(BOOT.rail.includes(`<div class="ws-trk ws-track-${id}" data-track="${id}"><h4><span>${name}</span><span>${minutes}</span>`), id);
+    assert.ok(BOOT.rail.includes(`<ul class="ws-track-${id}" data-track="${id}">`), id);
   }
 });
 
 test("the right-hand panel is headed Overview and lists the section's sub-titles", () => {
-  const html = dom.overview.innerHTML;
-  assert.ok(html.startsWith('<div class="ws-toc-k">Overview</div>'), html);
-  assert.ok(!html.includes("On this page"));
-  assert.ok(html.includes(`href="#${FIRST_ACT}" aria-current="location">00 · Opening &lt;ship&gt; &amp; crew</a>`), html);
-  assert.ok(html.includes(`<li class="lv-h3"><a href="#${SUB_ID}">${SUB_TITLE}</a></li>`), html);
+  assert.ok(BOOT.overview.startsWith('<div class="ws-toc-k">Overview</div>'), BOOT.overview);
+  assert.ok(!BOOT.overview.includes("On this page"));
+  assert.ok(BOOT.overview.includes(`href="#${FIRST_ACT}" aria-current="location">00 · Opening &lt;ship&gt; &amp; crew</a>`), BOOT.overview);
+  assert.ok(BOOT.overview.includes(`<li class="lv-h3"><a href="#${SUB_ID}">${SUB_TITLE}</a></li>`), BOOT.overview);
+});
+
+test("start-up restores stored settings and measures the header", () => {
+  assert.equal(theme(), "light");
+  assert.equal(rootStyle("--fs"), "1.2");
+  assert.equal(rootStyle("--ws-hdr"), "52px");
+  assert.ok(!BOOT.overview.includes(OPTIONAL_ID), "stored choice hides optional beats");
+  assert.deepEqual(pressedFilter(), [ALL]);
+  assert.equal(globalThis.history.scrollRestoration, "manual");
+});
+
+test("a section renders its kicker, goal banner and optional flag, and survives a failing init", () => {
+  assert.equal($("#act-00 .ws-kicker").textContent, "00 · Track I · Pilot · 5 min · Start here");
+  assert.equal($("#" + FLEET_ACT + " .ws-trackgoal").textContent, ws.tracks[1].goal);
+  assert.ok($("#act-07").hasAttribute("data-ws-optional"));
+  assert.deepEqual(errors, ["Workshop: init failed for act-07"]);
+});
+
+test("the header height follows the header", () => {
+  $(".ws-top").offsetHeight = 90;
+  observers.resize.callback();
+  assert.equal(rootStyle("--ws-hdr"), "90px");
+});
+
+/* ---------- filter, font, theme, optional ---------- */
+
+test("a filter hides the other track and states its goal", () => {
+  reset();
+  const cases = [
+    [PILOT, [BARE_ACT, FLEET_ACT, "act-07"], /^Track I · Pilot exit goal: /, "ws-goal ws-track-pilot"],
+    [FLEET, [FIRST_ACT], /^Track II · Fleet Commander exit goal: /, "ws-goal ws-track-fleet"],
+    [ALL, [], /^Two tracks/, "ws-goal"]
+  ];
+  for (const [filter, hidden, goal, classes] of cases) {
+    clickOn(`[data-filter="${filter}"]`);
+    assert.deepEqual(outActs(), hidden, filter);
+    assert.deepEqual(pressedFilter(), [filter]);
+    assert.match($("#ws-goal").textContent, goal);
+    assert.equal($("#ws-goal").className, classes);
+    assert.equal(stored.get(STORE + "filter"), JSON.stringify(filter));
+    const dimmed = $all("#ws-rail [data-track]").filter((el) => el.classList.contains("ws-dim"));
+    assert.equal(dimmed.length, filter === ALL ? 0 : 2, filter);
+  }
+});
+
+test("K cycles the filters and an unknown filter is ignored", () => {
+  reset();
+  for (const expected of [PILOT, FLEET, ALL]) {
+    press("K");
+    assert.deepEqual(pressedFilter(), [expected]);
+  }
+  ws.setFilter("advanced");
+  assert.deepEqual(pressedFilter(), [ALL]);
+});
+
+test("text size steps with buttons and keys and stays within its limits", () => {
+  const cases = [
+    ["larger button", () => clickOn("#ws-font-up"), 1, "1.3"],
+    ["smaller button", () => clickOn("#ws-font-down"), 1, "1.2"],
+    ["plus key", () => press("+"), 1, "1.3"],
+    ["equals key at the maximum", () => press("="), 20, "1.6"],
+    ["minus key", () => press("-"), 1, "1.5"],
+    ["underscore key at the minimum", () => press("_"), 20, "0.7"]
+  ];
+  for (const [name, act, times, expected] of cases) {
+    for (let i = 0; i < times; i++) act();
+    assert.equal(rootStyle("--fs"), expected, name);
+    assert.equal(stored.get(STORE + "font"), expected, name);
+  }
+});
+
+test("the theme button and T toggle between light and dark", () => {
+  const start = theme();
+  clickOn("#ws-theme");
+  assert.notEqual(theme(), start);
+  press("t");
+  assert.equal(theme(), start);
+  assert.equal(stored.get(STORE + "theme"), JSON.stringify(start));
+});
+
+test("O hides and shows optional beats and says which", () => {
+  reset();
+  for (const [state, hidden] of [["(hidden)", true], ["(showing)", false]]) {
+    press("o");
+    assert.equal($("#ws-optional-state").textContent, state);
+    assert.equal(document.body.classList.contains("ws-hide-optional"), hidden);
+    assert.equal(stored.get(STORE + "optional"), String(!hidden));
+  }
+});
+
+/* ---------- beats and sections ---------- */
+
+test("next and previous walk the visible beats, focusing each, and stop at the ends", () => {
+  reset();
+  ws.next();
+  assert.deepEqual(current(), ["intro"]);
+  ws.prev();
+  assert.deepEqual(current(), ["intro"], "stays on the first beat");
+  press("ArrowRight");
+  press(" ");
+  assert.deepEqual(current(), ["poll-own"]);
+  press("ArrowLeft");
+  assert.deepEqual(current(), ["poll"]);
+  assert.equal(Element.focused, $("#poll"));
+  assert.equal($("#poll").getAttribute("tabindex"), "-1");
+  assert.equal($('#ws-rail li[data-order="0"]').getAttribute("aria-current"), "true");
+  for (let i = 0; i < 40; i++) ws.next();
+  assert.deepEqual(current(), ["fleet-two"]);
+});
+
+test("stepping from a beat that was just hidden moves to its visible neighbour", () => {
+  const cases = [["forward", "ArrowRight", "tabs"], ["back", "ArrowLeft", "tables"]];
+  for (const [name, key, expected] of cases) {
+    reset();
+    for (let i = 0; i < 40 && !current().includes("optional"); i++) ws.next();
+    press("o");
+    press(key);
+    assert.deepEqual(current(), [expected], name);
+  }
+});
+
+test("stepping from a hidden first or last beat clamps to the visible range", () => {
+  reset();
+  ws.setFilter(PILOT);
+  const loose = (el) => { $all("." + CURRENT).forEach((b) => b.classList.remove(CURRENT)); el.classList.add(CURRENT); };
+  loose($("#fleet-two"));
+  ws.next();
+  assert.deepEqual(current(), ["repeat"], "nothing follows, so the last visible beat");
+  ws.setFilter(FLEET);
+  loose($("#intro"));
+  ws.prev();
+  assert.deepEqual(current(), ["fleet-one"], "nothing precedes, so the first visible beat");
+});
+
+test("number keys, the rail and jump go to a section, switching filter when needed", () => {
+  reset();
+  $("#fleet-one").scrolled = undefined;
+  press("6");
+  assert.deepEqual(current(), ["fleet-one"]);
+  assert.equal($("#fleet-one").scrolled, undefined, "the section is scrolled, so its title stays visible");
+  assert.ok($("#" + FLEET_ACT).scrolled);
+  assert.equal(lastUrl(), "#06-fleet");
+  ws.setFilter(PILOT);
+  const link = $('#ws-rail li[data-order="5"] a').fire(CLICK);
+  assert.ok(link.defaultPrevented);
+  assert.deepEqual(pressedFilter(), [FLEET]);
+  assert.deepEqual(current(), []);
+  assert.ok($("#" + BARE_ACT).scrolled, "a section without beats is scrolled to directly");
+});
+
+test("jumping to a section that does not exist changes nothing", () => {
+  reset();
+  ws.next();
+  ws.jump(3);
+  assert.deepEqual(current(), ["intro"]);
+  assert.deepEqual(history, []);
+});
+
+test("keys are left alone with modifiers, in form fields and on buttons for Space", () => {
+  const field = (tag) => ({ target: new Element(tag) });
+  const editable = new Element("div");
+  editable.isContentEditable = true;
+  const cases = [
+    ["ctrl", "t", { ctrlKey: true }], ["meta", "t", { metaKey: true }], ["alt", "t", { altKey: true }],
+    ["input", "t", field("input")], ["textarea", "t", field("textarea")], ["select", "t", field("select")],
+    ["editable", "t", { target: editable }], ["space on a button", " ", field("button")],
+    ["unbound key", "z", {}], ["unbound named key", "Escape", {}]
+  ];
+  reset();
+  const before = theme();
+  for (const [name, key, extra] of cases) {
+    assert.equal(press(key, extra).defaultPrevented, false, name);
+    assert.equal(theme(), before, name);
+    assert.deepEqual(current(), [], name);
+  }
+});
+
+test("a mouse click drops focus from controls but a keyboard activation keeps it", () => {
+  const cases = [["mouse", 1, true], ["keyboard", 0, undefined]];
+  for (const [name, detail, blurred] of cases) {
+    const button = new Element("button");
+    document.fire(CLICK, { detail, target: button });
+    assert.equal(button.blurred, blurred, name);
+  }
+  assert.doesNotThrow(() => document.fire(CLICK, { target: null }));
+});
+
+/* ---------- components ---------- */
+
+test("a poll counts clicks and reveals the tally", () => {
+  const options = $all("#poll button[data-ws-option]");
+  const bars = $("#poll .ws-bars");
+  options[0].click();
+  options[1].click();
+  options[1].click();
+  assert.ok(bars.classList.contains("ws-hidden"));
+  $("#poll p button").click();
+  assert.ok(!bars.classList.contains("ws-hidden"));
+  assert.deepEqual($all("#poll .ws-bar .t").map((el) => el.textContent), ["Alpha", "Beta"]);
+  assert.deepEqual($all("#poll .ws-bar .n").map((el) => el.textContent), ["1", "2"]);
+  assert.ok(options[1].classList.contains("picked"));
+});
+
+test("a poll with its own reveal button uses it", () => {
+  assert.equal($("#poll-own p"), null);
+  clickOn("[data-ws-poll-reveal]");
+  assert.deepEqual($all("#poll-own .ws-bar .n").map((el) => el.textContent), ["0"]);
+});
+
+test("a reveal button opens and closes its answer", () => {
+  const answer = $("#reveal [data-ws-answer]");
+  const button = $("#reveal button");
+  assert.equal(answer.hidden, true);
+  for (const expanded of ["true", "false"]) {
+    button.click();
+    assert.equal(button.getAttribute("aria-expanded"), expanded);
+    assert.equal(answer.hidden, expanded === "false");
+  }
+  clickOn("#no-answer button");
+  assert.equal($("#no-answer button").getAttribute("aria-expanded"), null);
+});
+
+test("a quiz marks the picked option and explains it", () => {
+  const options = $all("#quiz button[data-correct]");
+  const cases = [
+    [0, "wrong", "Try again.", true],
+    [1, "right", "Correct.", false],
+    [2, "wrong", "Not quite — try another option.", true]
+  ];
+  for (const [index, mark, feedback, bad] of cases) {
+    options[index].click();
+    assert.deepEqual(options.map((o) => o.className), options.map((o, i) => (i === index ? mark : "")));
+    assert.equal($("#quiz .ws-feedback").textContent, feedback);
+    assert.equal($("#quiz .ws-feedback").classList.contains("bad"), bad);
+  }
+});
+
+test("copy uses the clipboard, falls back, reports failure and then resets", async () => {
+  const written = [];
+  const clipboard = (result) => ({ clipboard: { writeText(text) { written.push(text); return result(); } } });
+  const button = $("#plain .ws-copy");
+  const cases = [
+    ["clipboard", clipboard(() => Promise.resolve()), false, COPIED],
+    ["clipboard refused, fallback works", clipboard(() => Promise.reject(new Error("denied"))), true, COPIED],
+    ["no clipboard, fallback works", undefined, true, COPIED],
+    ["fallback refused", undefined, false, COPY_FAILED],
+    ["fallback throws", undefined, null, COPY_FAILED]
+  ];
+  for (const [name, navigator, copyResult, label] of cases) {
+    globalThis.navigator = navigator;
+    document.copyResult = copyResult;
+    button.click();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(button.textContent, label, name);
+    flush();
+    assert.equal(button.textContent, COPY, name);
+  }
+  assert.equal(written[0], "task check", "the button's own label and trailing space are not copied");
+  assert.equal($("textarea"), null, "the fallback textarea is removed");
+});
+
+test("copy prefers the attribute's own text", () => {
+  globalThis.navigator = undefined;
+  document.copyResult = true;
+  clickOn("#explicit .ws-copy");
+  assert.equal(Element.selected.value, "explicit text");
+});
+
+test("a stepper shows one step at a time within its range", () => {
+  const steps = $all("#stepper [data-ws-step]");
+  const [back, forward] = $all("#stepper .ws-stepnav button");
+  const shown = () => steps.map((s) => s.classList.contains("on"));
+  assert.deepEqual(shown(), [true, false]);
+  back.click();
+  assert.equal($("#stepper .ws-steppos").textContent, "1 / 2");
+  forward.click();
+  forward.click();
+  assert.deepEqual(shown(), [false, true]);
+  assert.equal($("#stepper .ws-steppos").textContent, "2 / 2");
+  assert.equal($("#no-steps .ws-stepnav"), null);
+});
+
+test("tables scroll in their own box and keep short cells on one line", () => {
+  assert.equal($("#wide").parentElement.className, "ws-tablewrap");
+  assert.ok($("#wide").classList.contains("ws-wide"));
+  assert.ok(!$("#prose").classList.contains("ws-nw"));
+  assert.equal($all("#wide .ws-nw").length, 7);
+  assert.ok(!$("#narrow").classList.contains("ws-wide"));
+  assert.equal($all("#narrow .ws-nw").length, 0);
+});
+
+test("long inline paths may wrap after a slash without changing their text", () => {
+  assert.equal($("#long").textContent, LONG_PATH);
+  assert.equal($all("#long wbr").length, LONG_PATH.split("/").length - 1);
+  assert.equal($all("#short wbr").length, 0);
+});
+
+/* ---------- anchors and deep links ---------- */
+
+test("headings get unique, readable ids, except stepper step titles", () => {
+  const ids = $all("#act-00 h3").map((h) => h.id);
+  assert.ok(ids.includes(SUB_ID) && ids.includes(SUB_ID + "-2"), ids.join());
+  assert.ok(ids.includes("00-why-cant-a-heading-be-very-long-and-still-get-a-short"), ids.join());
+  assert.deepEqual($all("[data-ws-step] h4").map((h) => h.id), ["", ""]);
+  assert.equal($("#" + SUB_ID + " .ws-anchor").getAttribute("aria-label"), "Copy link to " + SUB_TITLE);
+});
+
+test("a heading anchor updates the address and copies a shareable link", () => {
+  reset();
+  globalThis.navigator = undefined;
+  const anchor = $("#" + SUB_ID + " .ws-anchor");
+  for (const [copyResult, state] of [[true, COPIED], [false, "Copy failed"]]) {
+    document.copyResult = copyResult;
+    const event = anchor.fire(CLICK);
+    assert.ok(event.defaultPrevented);
+    assert.equal(anchor.getAttribute("data-ws-state"), state);
+    assert.equal(Element.selected.value, PAGE_URL + "#" + SUB_ID);
+    assert.equal(lastUrl(), "#" + SUB_ID);
+    assert.ok(anchor.classList.contains("ws-copied"));
+    flush();
+    assert.ok(!anchor.classList.contains("ws-copied"));
+  }
+});
+
+test("inside the docs frame the parent address and shared link follow", () => {
+  reset();
+  const parentUrls = [];
+  globalThis.parent = {
+    location: { href: PARENT_URL + "#old" },
+    history: { state: null, replaceState(state, title, url) { parentUrls.push(url); } }
+  };
+  globalThis.navigator = undefined;
+  clickOn("#" + SUB_ID + " .ws-anchor");
+  assert.deepEqual(parentUrls, [PARENT_URL + "#" + SUB_ID]);
+  assert.equal(Element.selected.value, PARENT_URL + "#" + SUB_ID);
+});
+
+test("an unreachable or refusing parent is ignored", () => {
+  const refuse = () => { throw new Error("cross-origin"); };
+  const cases = [
+    ["unreachable", { get location() { return refuse(); } }],
+    ["refuses history", { location: { href: PARENT_URL }, history: { replaceState: refuse } }]
+  ];
+  for (const [name, parent] of cases) {
+    reset();
+    globalThis.parent = parent;
+    goTo(OPTIONAL_ID);
+    assert.equal(lastUrl(), "#" + OPTIONAL_ID, name);
+  }
+});
+
+test("a link opens whatever hides its target", () => {
+  const cases = [
+    ["a filtered-out section", ANSWER_ID, () => ws.setFilter(FLEET), () => assert.deepEqual(pressedFilter(), [ALL])],
+    ["optional beats", OPTIONAL_ID, () => press("o"), () => assert.equal($("#ws-optional-state").textContent, "(showing)")],
+    ["a closed answer", ANSWER_ID, () => { $("#reveal [data-ws-answer]").hidden = true; },
+      () => assert.equal($("#reveal [data-ws-answer]").hidden, false)],
+    ["a tab named by aria-controls", PANEL_TWO_ID, () => {}, () => assert.equal($("#panel-two").hidden, false)],
+    ["a tab found by position", "00-second-pane", () => {}, () => assert.equal($("#pane-b").hidden, false)]
+  ];
+  for (const [name, id, hide, check] of cases) {
+    reset();
+    hide();
+    goTo(id);
+    check();
+    assert.equal(lastUrl(), "#" + id, name);
+    assert.equal(Element.focused.closest("[data-ws-beat]") !== null, true, name);
+  }
+});
+
+test("a link to a section or its title jumps to the section", () => {
+  for (const id of [FLEET_ACT, "06-fleet"]) {
+    reset();
+    goTo(id);
+    assert.deepEqual(current(), ["fleet-one"], id);
+    assert.equal(lastUrl(), "#06-fleet", id);
+    goTo(SUB_ID);
+  }
+});
+
+test("an unknown or unrevealable link says so and shows its section", () => {
+  const cases = [
+    ["unknown, with a section number", "06-gone", /showing section 06/, ["fleet-one"]],
+    ["unknown, no section", "nowhere", /was not found\.$/, []],
+    ["malformed escape", "%E0%A4%A", /“#%E0%A4%A” was not found/, []],
+    ["in a pane with no tabs", "00-orphan-pane", /showing section 00/, ["intro"]],
+    ["in a pane its tab will not open", "00-stuck-pane", /showing section 00/, ["intro"]]
+  ];
+  for (const [name, id, notice, beats] of cases) {
+    reset();
+    goTo(id);
+    assert.match($("#ws-notice").textContent, notice, name);
+    assert.deepEqual(current(), beats, name);
+    assert.ok($("#ws-notice").classList.contains("on"), name);
+  }
+  flush();
+  assert.ok(!$("#ws-notice").classList.contains("on"), "the notice clears itself");
+  assert.equal($all("#ws-notice").length, 1);
+});
+
+test("an unknown link under a filter shows its hidden section", () => {
+  reset();
+  ws.setFilter(PILOT);
+  goTo("06-missing");
+  assert.deepEqual(current(), ["fleet-one"]);
+});
+
+test("a repeat or empty hash change does nothing", () => {
+  reset();
+  goTo(OPTIONAL_ID);
+  history.length = 0;
+  goTo(OPTIONAL_ID);
+  goTo("");
+  assert.deepEqual(history, []);
+});
+
+/* ---------- Overview and scroll spy ---------- */
+
+test("an Overview link goes to its heading or section", () => {
+  reset();
+  const link = (id) => $(`#ws-toc a[href="#${id}"]`);
+  assert.ok(link(SUB_ID).fire(CLICK).defaultPrevented);
+  assert.deepEqual(current(), ["intro"]);
+  assert.equal(lastUrl(), "#" + SUB_ID);
+  link(FIRST_ACT).fire(CLICK);
+  assert.equal(lastUrl(), "#00-opening-ship-crew");
+});
+
+test("an Overview link whose heading has gone is left to the browser", () => {
+  reset();
+  const link = $(`#ws-toc a[href="#${SUB_ID}"]`);
+  link.setAttribute("href", "#missing");
+  assert.equal(link.fire(CLICK).defaultPrevented, false);
+});
+
+test("a heading outside any beat takes focus and anchors the next step", () => {
+  reset();
+  const loose = $("#panel-one h3");
+  const beat = loose.closest("[data-ws-beat]");
+  beat.removeAttribute("data-ws-beat");
+  try {
+    goTo(loose.id);
+    assert.equal(Element.focused, loose);
+    assert.deepEqual(current(), []);
+    ws.next();
+    assert.deepEqual(current(), ["indexed"]);
+  } finally {
+    beat.setAttribute("data-ws-beat", "");
+  }
+});
+
+test("scrolling marks the section in view and the last heading above the line", () => {
+  reset();
+  $all("#act-00 h3").forEach((h) => { h.top = 400; });
+  $("#" + SUB_ID).top = 60;
+  windowTarget.fire("scroll");
+  windowTarget.fire("scroll");
+  flush();
+  assert.deepEqual(spied(), ["#" + SUB_ID]);
+  assert.equal(lastUrl(), "#" + SUB_ID);
+  putInView(FLEET_ACT);
+  observers.intersection.callback();
+  flush();
+  assert.ok(tocTargets().includes("06-fleet-one"));
+  assert.ok($('#ws-rail li[data-order="6"]').classList.contains("active"));
+});
+
+test("at the bottom of the page the jumped-to or last on-screen heading is marked", () => {
+  const atBottom = () => {
+    globalThis.scrollY = 4200;
+    windowTarget.fire("scroll");
+    flush();
+    return spied();
+  };
+  reset();
+  goTo(SUB_ID);
+  flush();
+  $all("#act-00 h3").forEach((h) => { h.top = 500; });
+  $("#" + SUB_ID).top = 300;
+  assert.deepEqual(atBottom(), ["#" + SUB_ID], "the jumped-to heading is still on screen");
+  windowTarget.fire("wheel");
+  assert.deepEqual(atBottom(), ["#" + SUB_ID + "-2"], "after the reader scrolls, the last heading on screen");
+});
+
+test("the spy leaves the address alone until a programmatic scroll ends", () => {
+  reset();
+  goTo(OPTIONAL_ID);
+  history.length = 0;
+  press("o");
+  press("o");
+  assert.deepEqual(history, [], "held while the page scrolls itself");
+  windowTarget.fire("scrollend");
+  flush();
+  assert.deepEqual(history, ["#" + SUB_ID + "-2"]);
+});
+
+test("the Overview is rebuilt only when the visible headings change", () => {
+  reset();
+  const panel = $("#ws-toc");
+  const first = panel.querySelector("ul");
+  observers.mutation.callback();
+  observers.mutation.callback();
+  flush();
+  assert.equal(panel.querySelector("ul"), first, "unchanged headings keep the list");
+  $("#intro").hidden = true;
+  observers.mutation.callback();
+  flush();
+  assert.ok(!tocTargets().includes(SUB_ID));
+  $("#intro").hidden = false;
+  assert.deepEqual(observers.mutation.targets, [$("#ws-main")]);
+});
+
+test("with no section visible the Overview is empty", () => {
+  reset();
+  const sections = $all(".ws-act");
+  sections.forEach((a) => { a.hidden = true; });
+  try {
+    press("o");
+    assert.equal($("#ws-toc").innerHTML, "");
+  } finally {
+    sections.forEach((a) => { a.hidden = false; });
+  }
+});
+
+/* ---------- API ---------- */
+
+test("the selector is offered only when its code and data are loaded", () => {
+  assert.equal(ws.selector(), null);
+  assert.equal(ws.select({}), null);
+  globalThis.WorkshopSelector = {
+    select(descriptor) {
+      if (!descriptor.ok) throw new Error("bad descriptor");
+      return { profile: "P2" };
+    }
+  };
+  globalThis.WORKSHOP_RULES = {};
+  assert.deepEqual(ws.select({ ok: true }), { profile: "P2" });
+  assert.deepEqual(ws.select({}), { error: "bad descriptor" });
+  delete globalThis.WorkshopSelector;
+});
+
+test("a section registered after start-up renders and honours a pending link", () => {
+  reset();
+  assert.match(BOOT.notice, /08-late-heading/, "the link the page opened with had no target yet");
+  goTo(LATE_ID);
+  ws.registerAct({ order: 8, track: FLEET, title: "Late", html: "<div data-ws-beat><h3>Late heading</h3></div>" });
+  assert.equal($("#act-08").parentElement, $("#ws-main"));
+  assert.equal(lastUrl(), "#" + LATE_ID);
+  assert.ok($("#ws-rail").innerHTML.includes('href="#act-08"'));
 });

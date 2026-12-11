@@ -82,6 +82,26 @@ for (const vector of VECTORS.vectors) {
 
 /* ---------- selector edges ---------- */
 
+/* Every rationale string in the rules data: the "why" and "*_why" values at any depth. */
+function rationales(node) {
+  if (node === null || typeof node !== "object") return [];
+  return Object.entries(node).flatMap(([key, value]) =>
+    /(^|_)why$/.test(key) ? [value] : rationales(value));
+}
+
+test("no rationale says the coordinator splits or plans the work", () => {
+  const found = rationales(RULES);
+  assert.ok(found.length > 0);
+  found.forEach((why) => assert.doesNotMatch(why, /coordinator\s+(?:only\s+)?(?:decomposes|splits|plans)\b/i));
+});
+
+test("a decomposed block is split by a separate planner and run by the coordinator", () => {
+  const large = RULES.rules.find((r) => r.id === RULES.override.decompose_rule);
+  for (const why of [RULES.patterns.decompose.why, large.why]) {
+    assert.match(why, /a separate (Opus )?planner splits .*Sonnet \/ medium coordinator only runs the plan/);
+  }
+});
+
 test("rules and schema fall back to the window globals", () => {
   const result = selector.select(Object.assign({}, VECTORS.base));
   assert.equal(result.model_family, SONNET);

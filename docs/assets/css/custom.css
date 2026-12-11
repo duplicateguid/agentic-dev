@@ -297,8 +297,7 @@
     min-height: 32rem;
     border: 0;
     border-radius: 0.5rem;
-    background: #FAF7F2;
-    color-scheme: light;
+    background: transparent;
 }
 
 @media (max-width: 767.98px) {

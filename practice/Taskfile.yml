@@ -21,7 +21,7 @@ tasks:
     cmds:
       - |
         branch="$(git branch --show-current)"
-        label="practice reset ${branch:-detached} $(date +%Y-%m-%dT%H:%M:%S)"
+        label="practice reset ${branch:-detached} pid $$ $(date +%Y-%m-%dT%H:%M:%S)"
         git stash push --include-untracked --message "$label" -- easy hard
         entry="$(git stash list --format='%gd: %gs' | grep -F "$label" || true)"
         if [ -n "$entry" ]; then echo "Your stash entry: $entry"; fi

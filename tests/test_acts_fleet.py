@@ -7,6 +7,7 @@ import re
 import unittest
 
 from _shared import TRACK_FLEET, act_path, act_registration, has_track_goal, read
+from test_workshop_engine import AA_NON_TEXT, AA_TEXT, PANEL2, colour, contrast, mix, themes
 
 OWNED_ACTS = (5, 7, 8)
 STANDARDS, FLEETS, CAPSTONE = OWNED_ACTS
@@ -40,6 +41,15 @@ H3_RE = re.compile(r"<h3>(.+?)</h3>")
 CORRECT_OPTION_RE = re.compile(r'data-correct="true"[^>]*>([^<]+)<')
 NODE_SUB_RE = re.compile(r'\{ id: "([a-z0-9]+)",[^}]*sub: "([^"]+)" \}')
 STEP_TITLE_RE = re.compile(r"<h4>(\d) · ([^<]+)</h4>")
+STAR_RULE_RE = re.compile(r"^\s*(\.f7-star[^{]*)\{([^}]*)\}", re.MULTILINE)
+MAP_TINT_RE = re.compile(r"color-mix\(in srgb,var\((--[\w-]+)\) (\d+)%,var\(--panel2\)\)")
+TOKEN_VALUE_RE = re.compile(r"var\((--[\w-]+)\)")
+UNLIT_LABEL = ".f7-star text"
+UNLIT_SUB_LABEL = ".f7-star text.f7-sub"
+LIT_LABEL = ".f7-star.on text"
+UNLIT_STAR = ".f7-star circle"
+UNLIT_DIMMING = ".f7-star:not(.on) circle"
+LIT_STAR = ".f7-star.on circle"
 
 
 def act_text(order):
@@ -193,6 +203,52 @@ class CoordinatedFleetTests(unittest.TestCase):
                 self.assertIn(DOCS + page, self.text)
 
 
+def declarations(body):
+    """``{property: value}`` of a CSS rule body."""
+    return dict(item.split(":", 1) for item in body.split(";") if item)
+
+
+class StarMapContrastTests(unittest.TestCase):
+    """Unlit and lit stars against the map's gradient, which runs from a track tint to ``--panel2``."""
+
+    def setUp(self):
+        text = act_text(FLEETS)
+        self.rules = {selector.strip(): declarations(body) for selector, body in STAR_RULE_RE.findall(text)}
+        tint, percent = MAP_TINT_RE.search(text).groups()
+        self.tint, self.percent = tint, int(percent)
+
+    def token(self, selector, name):
+        return TOKEN_VALUE_RE.fullmatch(self.rules[selector][name]).group(1)
+
+    def backgrounds(self, tokens):
+        panel = colour(tokens, PANEL2)
+        return (panel, mix(colour(tokens, self.tint), self.percent, panel))
+
+    def assert_visible(self, selector, name, minimum, opacity=1.0):
+        """Check the colour as drawn: ``opacity`` below 1 blends it into the background first."""
+        for theme, tokens in themes().items():
+            for background in self.backgrounds(tokens):
+                with self.subTest(theme=theme, selector=selector, background=background):
+                    drawn = mix(colour(tokens, self.token(selector, name)), round(opacity * 100), background)
+                    ratio = contrast(drawn, background)
+                    self.assertGreaterEqual(ratio, minimum, f"{theme}: {selector} is {ratio:.2f}:1")
+
+    def test_unlit_and_lit_labels_meet_aa(self):
+        for selector in (UNLIT_LABEL, UNLIT_SUB_LABEL, LIT_LABEL):
+            self.assert_visible(selector, "fill", AA_TEXT)
+
+    def test_unlit_and_lit_star_outlines_are_visible(self):
+        dimmed = float(self.rules[UNLIT_DIMMING]["opacity"])
+        self.assert_visible(UNLIT_STAR, "stroke", AA_NON_TEXT, dimmed)
+        self.assert_visible(LIT_STAR, "stroke", AA_NON_TEXT)
+
+    def test_only_the_unlit_circle_is_dimmed(self):
+        self.assertEqual(self.rules[UNLIT_LABEL]["fill"], "var(--mute)")
+        self.assertLess(float(self.rules[UNLIT_DIMMING]["opacity"]), 1)
+        faded = [selector for selector, rule in self.rules.items() if "opacity" in rule]
+        self.assertEqual(faded, [UNLIT_DIMMING])
+
+
 class CapstoneTests(unittest.TestCase):
     def setUp(self):
         self.text = act_text(CAPSTONE)
@@ -209,6 +265,12 @@ class CapstoneTests(unittest.TestCase):
         for needle in ("practice/easy/", "<b>both</b>", "git add practice/easy"):
             with self.subTest(needle=needle):
                 self.assertIn(needle, setup)
+
+    def test_easy_bug_step_can_be_skipped_without_losing_the_branch(self):
+        setup = self.text[self.text.index("Clear the easy bug first"):self.text.index("1 · Baseline")]
+        skip = setup[:setup.index("</p>", setup.index("Skip this step"))]
+        self.assertIn("Already fixed and committed the easy bug?", skip)
+        self.assertIn("git switch -c story/practice-hard", skip)
 
     def test_worker_brief_cuts_its_block_branch(self):
         self.assertIn(SWITCH_BLOCK_BRANCH + "t2 story/practice-hard", self.text)

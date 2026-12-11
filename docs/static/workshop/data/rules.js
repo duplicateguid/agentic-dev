@@ -136,7 +136,7 @@ window.WORKSHOP_RULES = {
     "decompose": {
       "persona": "coordinator",
       "coordinator_profile": "P2",
-      "why": "a Sonnet coordinator decomposes and delegates; planning and review are separate Opus blocks"
+      "why": "a separate Opus planner splits the block and the Sonnet / medium coordinator only runs the plan; review is a separate Opus block"
     },
     "review_loop": {
       "persona": "sub-coordinator",
@@ -257,7 +257,7 @@ window.WORKSHOP_RULES = {
       "then": {
         "pattern": "decompose"
       },
-      "why": "block is large or has 3+ independent seams at depth 0, so a coordinator decomposes it"
+      "why": "block is large or has 3+ independent seams at depth 0, so a separate planner splits it and the Sonnet / medium coordinator only runs the plan"
     },
     {
       "id": "R2b",

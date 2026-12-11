@@ -64,7 +64,8 @@ test("registerAct keeps known tracks and maps unknown ones to the first track", 
   ws.registerAct({ order: 1, track: FLEET });
   ws.registerAct({ order: 0, track: "junior" });
   ws.registerAct({ order: 2 });
-  const acts = ws.acts();
+  /* Only the orders registered here: other tests share the registry. */
+  const acts = ws.acts().filter((a) => a.order <= 2);
   assert.deepEqual(acts.map((a) => [a.id, a.track]), [["act-00", PILOT], ["act-01", FLEET], ["act-02", PILOT]]);
 });
 
