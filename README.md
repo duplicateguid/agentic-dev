@@ -40,6 +40,8 @@ You don't need to install anything to read the workshop: open
 | `docs/content/docs/` | Site pages: getting started, configuration, contributing guides and ADRs |
 | `practice/` | The practice repository (Python standard library only): `easy/`, `hard/` and the capstone `story/` |
 | `answers/` | Spoilers: the facilitators' answers to the practice exercises, kept out of the docs site |
+| `playbook/` | Shareable Claude Code rules, agents and skills, with their installer |
+| `.claude/` | This repository's Claude Code configuration: links to `playbook/`, so sessions here run under it |
 | `tests/` | Python `unittest` and Node built-in test-runner suites for the workshop, selector and tooling |
 | `.github/` | CI, GitHub Pages publishing and release workflows |
 | `Taskfile.yml` | The validation tasks; `practice/Taskfile.yml` adds the `practice:` tasks |
@@ -78,6 +80,36 @@ mise exec -- task check
 | `task practice:test-story` | Runs only the capstone story |
 | `task practice:verify` | For maintainers: passes only when exactly the seeded tests fail |
 | `task practice:reset` | Stashes your practice work and restores the exercises |
+
+## Install the playbook
+
+`playbook/` holds rules, agents and skills for planning work as blocks and running those blocks
+with a fleet of agents. You can install it into your `~/.claude`.
+
+Prerequisites:
+
+- `rung` 0.4.0 or later on your `PATH` (`rung update` upgrades an installed copy)
+- the `rung` skill, which ships with `rung`: run `rung skill install`
+- [Task](https://taskfile.dev/installation/) and Python 3.9 or later
+
+Preview the changes first:
+
+```bash
+task playbook:install
+```
+
+Then install:
+
+```bash
+task playbook:install APPLY=1
+```
+
+Both commands check for `rung` and its skill, and stop with the fix if either is missing.
+Installer options go after `--`, for example `task playbook:install -- --target /path/to/config`.
+
+The installed items are links into this checkout, so your sessions load whatever branch is checked
+out. See [`playbook/README.md`](playbook/README.md) for the options, uninstalling and personal
+overlays.
 
 ## CI, publishing and releases
 
