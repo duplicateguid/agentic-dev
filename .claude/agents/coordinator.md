@@ -1,0 +1,1 @@
+../../playbook/agents/coordinator.md
