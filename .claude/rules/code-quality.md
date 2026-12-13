@@ -1,0 +1,1 @@
+../../playbook/rules/code-quality.md
