@@ -23,6 +23,11 @@ tasks:
     cmds:
       - hugo --source docs --minify --panicOnWarning --printPathWarnings --printI18nWarnings {{.CLI_ARGS}}
 
+  playbook:install:
+    desc: Preview installing the playbook into ~/.claude (APPLY=1 to install; add -- args for install.py)
+    cmds:
+      - python3 playbook/install.py {{if ne .APPLY "1"}}--dry-run{{end}} {{.CLI_ARGS}}
+
   check:
     desc: Run every validation (tests, docs build, practice verification)
     cmds:
