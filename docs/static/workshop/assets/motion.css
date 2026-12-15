@@ -1,42 +1,48 @@
 /* Motion layer and flow diagram: documented in docs/content/docs/contributing/workshop-motion.md.
-   Only transform, opacity and stroke-dashoffset animate; tests/test_workshop_motion.py pins that. */
-:root{--ws-t:220ms;--ws-t-pulse:300ms;--ws-t-march:1.2s;--ws-ease:ease-out;--ws-rise:.4rem;--ws-slide:1.5rem;--ws-dash:4;--ws-gap:4;--ws-pulse-low:.45}
+   Keyframes move only transform, opacity and stroke-dashoffset; colours may transition once on a change of
+   state; no layout property animates. tests/test_workshop_motion.py pins that. */
+:root{--ws-leave:100ms;--ws-t:200ms;--ws-colour:160ms;--ws-ease:cubic-bezier(.2,0,0,1);--ws-ease-leave:cubic-bezier(.4,0,1,1);--ws-t-march:1.2s;--ws-rise:.25rem;--ws-slide:.5rem;--ws-dash:4;--ws-gap:4;--ws-ring-from:.8;--ws-ring-grow:1.6}
 
 @keyframes ws-enter{from{opacity:0;transform:translateY(var(--ws-rise))}}
-@keyframes ws-pulse{40%{opacity:var(--ws-pulse-low)}}
+@keyframes ws-ring{from{opacity:var(--ws-ring-from);transform:scale(1)}to{opacity:0;transform:scale(var(--ws-ring-grow))}}
 @keyframes ws-march{to{stroke-dashoffset:calc(-1 * (var(--ws-dash) + var(--ws-gap)))}}
 @keyframes ws-slide-in{from{opacity:0;transform:translateX(var(--ws-from))}}
 
 /* Entrances. composition:add keeps an SVG element's own transform. */
 .ws-enter,[data-ws-answer]:not([hidden]),.ws-feedback:not(:empty),.ws-takeaway:not([hidden]){animation:ws-enter var(--ws-t) var(--ws-ease);animation-composition:add}
-/* One pulse each time the element gains .on. Opacity only, so it is safe on positioned SVG groups. */
-.ws-pulse.on{animation:ws-pulse var(--ws-t-pulse) var(--ws-ease)}
 
-/* Flow strokes: dashed while on, marching only inside the current beat. */
-.ws-flow.on,.ws-flow-rev.on{stroke-dasharray:var(--ws-dash) var(--ws-gap)}
-.ws-current .ws-flow.on,.ws-current .ws-flow-rev.on{stroke-dasharray:var(--ws-dash) var(--ws-gap);animation:ws-march var(--ws-t-march) linear infinite}
-.ws-current .ws-flow-rev.on{animation-direction:reverse}
+/* One ring each time the element gains .on: a pseudo-element on HTML, a .ws-ring path (added by motion.js)
+   inside an SVG group, so the group's own transform is left alone. */
+:where(.ws-pulse){position:relative}
+.ws-pulse.on::after{content:"";position:absolute;inset:0;border:2px solid var(--accent);border-radius:inherit;pointer-events:none;opacity:0;animation:ws-ring var(--ws-t) var(--ws-ease)}
+.ws-ring{fill:none;stroke:var(--accent);stroke-width:2;pointer-events:none;opacity:0;transform-box:fill-box;transform-origin:center}
+.ws-pulse.on > .ws-ring{animation:ws-ring var(--ws-t) var(--ws-ease)}
+
+/* Flow strokes: dashed while on, marching only inside the current beat. The animation stays on the stroke and is
+   only paused elsewhere, so it does not restart when the beat's classes change. */
+.ws-flow.on,.ws-flow-rev.on{stroke-dasharray:var(--ws-dash) var(--ws-gap);animation:ws-march var(--ws-t-march) linear infinite paused}
+.ws-flow-rev.on{animation-direction:reverse}
+.ws-current .ws-flow.on,.ws-current .ws-flow-rev.on{animation-play-state:running}
 :root[data-ws-hidden] .ws-flow,:root[data-ws-hidden] .ws-flow-rev{animation-play-state:paused!important}
 
-/* Stepper transition: the incoming step slides in from the side it comes from, the outgoing one leaves by the other. */
-[data-ws-stepper]{position:relative}
+/* Stepper fade through: the outgoing step fades out where it is, then the incoming one fades in with a small
+   shift from the side it comes from. */
 [data-ws-stepper][data-ws-dir=forward]{--ws-from:var(--ws-slide)}
 [data-ws-stepper][data-ws-dir=back]{--ws-from:calc(-1 * var(--ws-slide))}
 @media screen{
-  [data-ws-stepper] [data-ws-step]{transition:opacity var(--ws-t) var(--ws-ease),transform var(--ws-t) var(--ws-ease)}
-  [data-ws-stepper][data-ws-dir] [data-ws-step].on:not(.ws-leaving){animation:ws-slide-in var(--ws-t) var(--ws-ease)}
-  [data-ws-stepper] [data-ws-step].ws-leaving{display:block;position:absolute;top:var(--ws-step-top);left:var(--ws-step-left);width:var(--ws-step-width);margin:0;pointer-events:none;opacity:0;transform:translateX(calc(-1 * var(--ws-from,0px)))}
+  [data-ws-stepper][data-ws-dir] .ws-steps > [data-ws-step].on{animation:ws-slide-in var(--ws-t) var(--ws-ease) var(--ws-leave) backwards}
+  [data-ws-stepper] .ws-steps > [data-ws-step].ws-leaving{visibility:visible;transition:opacity var(--ws-leave) var(--ws-ease-leave)}
 }
 
 /* Flow diagram: a wrapping chain of nodes, vertical in a narrow beat. */
 ol[data-ws-flow]{display:flex;flex-wrap:wrap;align-items:stretch;gap:.6rem 0;list-style:none;margin:.8rem 0;padding:0;position:relative}
 .ws-flow-node{display:flex;align-items:center;min-width:0}
-.ws-flow-box{display:block;align-self:stretch;max-width:14rem;padding:.45rem .7rem;font-size:.85rem;background:var(--panel2);border:1px solid var(--ctl);border-radius:4px}
+.ws-flow-box{display:block;transition:background-color var(--ws-colour) var(--ws-ease),border-color var(--ws-colour) var(--ws-ease),box-shadow var(--ws-colour) var(--ws-ease);align-self:stretch;max-width:14rem;padding:.45rem .7rem;font-size:.85rem;background:var(--panel2);border:1px solid var(--ctl);border-radius:4px}
 .ws-flow-node.on .ws-flow-box{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);background:color-mix(in srgb,var(--accent) 16%,var(--panel2))}
 .ws-flow-link{display:block;flex:none;width:1.6rem;height:1.6rem}
 .ws-flow-link svg{display:block;width:100%;height:100%}
-.ws-flow-line{fill:none;stroke:var(--ctl);stroke-width:2}
-.ws-flow-head{fill:var(--ctl);stroke:none}
+.ws-flow-line{fill:none;stroke:var(--ctl);stroke-width:2;stroke-dasharray:var(--ws-dash) var(--ws-gap);transition:stroke var(--ws-colour) var(--ws-ease)}
+.ws-flow-head{fill:var(--ctl);stroke:none;transition:fill var(--ws-colour) var(--ws-ease)}
 .ws-flow-line.on{stroke:var(--accent)}
 .ws-flow-line.on + .ws-flow-head{fill:var(--accent)}
 /* The return connector runs under the chain and up a left gutter, so it never crosses a node. */

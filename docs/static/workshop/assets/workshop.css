@@ -25,7 +25,7 @@ html{font-size:calc(clamp(17px, .45vw + 10px, 20px)*var(--fs));scroll-behavior:s
 body{margin:0;background:var(--bg);color:var(--ink);font-family:"Segoe UI",system-ui,-apple-system,sans-serif;line-height:1.55}
 code,pre,kbd,.mono{font-family:var(--mono);font-size:.9em}
 a{color:var(--blue)}
-button{font:inherit;font-size:.85rem;background:var(--panel2);color:var(--ink);border:1px solid var(--ctl);border-radius:2px;padding:.3rem .6rem;cursor:pointer;transition:border-color .15s,background-color .15s}
+button{font:inherit;font-size:.85rem;background:var(--panel2);color:var(--ink);border:1px solid var(--ctl);border-radius:2px;padding:.3rem .6rem;cursor:pointer;transition:border-color var(--ws-colour) var(--ws-ease),background-color var(--ws-colour) var(--ws-ease)}
 button:hover:not(:disabled){border-color:var(--teal)}
 button:disabled{opacity:.45;cursor:not-allowed;border-color:var(--line)}
 button:focus-visible,.ws-rail a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -42,12 +42,12 @@ kbd{border:1px solid var(--line);border-radius:2px;padding:0 .3rem;background:va
 
 .ws-layout{display:grid;grid-template-columns:minmax(15rem,17rem) minmax(0,1fr);min-height:calc(100vh - var(--ws-hdr))}
 .ws-rail{border-right:1px solid var(--line);padding:.6rem .5rem .6rem .7rem;background:linear-gradient(180deg,var(--panel2),var(--panel) 14rem);box-shadow:inset 3px 0 0 var(--line);position:sticky;top:var(--ws-hdr);align-self:start;min-height:calc(100vh - var(--ws-hdr));max-height:calc(100vh - var(--ws-hdr));overflow:auto}
-.ws-trk{--cut:8px;margin:.6rem 0 .3rem;padding:.4rem .5rem;background-color:var(--panel2);border-top:2px solid var(--ws-track);transition:opacity .2s}
+.ws-trk{--cut:8px;margin:.6rem 0 .3rem;padding:.4rem .5rem;background-color:var(--panel2);border-top:2px solid var(--ws-track);transition:opacity var(--ws-t) var(--ws-ease)}
 .ws-trk h4{margin:0;font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;display:flex;justify-content:space-between;gap:.4rem}
 .ws-trk small{color:var(--mute);font-size:.8rem;display:block}
 .ws-trk:is(.ws-track-pilot,.ws-track-fleet) h4{color:var(--ws-track)}
 .ws-rail ul{list-style:none;padding:0;margin:.2rem 0}
-.ws-rail li{font-size:.85rem;border-bottom:1px solid var(--line);transition:opacity .2s}
+.ws-rail li{font-size:.85rem;border-bottom:1px solid var(--line);transition:opacity var(--ws-t) var(--ws-ease)}
 .ws-rail a{padding:.35rem;display:grid;grid-template-columns:2rem minmax(0,1fr) auto;align-items:center;gap:.5rem;color:inherit;text-decoration:none}
 .ws-rail a > b{display:grid;place-items:center;width:2rem;height:2rem;font:600 .78rem/1 var(--mono);background:var(--bg);border:1px solid var(--line);box-shadow:inset 0 -2px 0 var(--line)}
 .ws-rail li:hover{background:var(--panel2)}
@@ -96,18 +96,18 @@ kbd{border:1px solid var(--line);border-radius:2px;padding:0 .3rem;background:va
 .ws-act[data-order="8"]{--ws-n:"08"}
 .ws-act h2::before{content:var(--ws-n,none);display:inline-grid;place-items:center;width:2.4rem;height:2.4rem;margin-right:.6rem;vertical-align:middle;font:600 .9rem/1 var(--mono);color:var(--ws-track,var(--ink));background:var(--panel2);border:1px solid var(--line);box-shadow:inset 0 -3px 0 var(--ws-track,var(--line))}
 .ws-act :is(h2,h3,h4){scroll-margin-top:calc(var(--ws-hdr) + 1rem);position:relative}
-.ws-anchor{position:absolute;right:100%;top:0;padding-right:.25em;color:var(--mute);text-decoration:none;font-weight:400;opacity:0;transition:opacity .15s}
+.ws-anchor{position:absolute;right:100%;top:0;padding-right:.25em;color:var(--mute);text-decoration:none;font-weight:400;opacity:0;transition:opacity var(--ws-t) var(--ws-ease)}
 .ws-act :is(h2,h3,h4):hover .ws-anchor,.ws-anchor:focus-visible,.ws-anchor.ws-copied{opacity:1}
 .ws-anchor:hover,.ws-anchor:focus-visible{color:var(--accent)}
 .ws-anchor:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 @media (hover:none){.ws-anchor{opacity:.8}}
-.ws-notice{position:fixed;left:50%;bottom:1rem;transform:translateX(-50%);z-index:30;max-width:min(36rem,calc(100vw - 2rem));background:var(--panel2);color:var(--ink);border:1px solid var(--accent);padding:.5rem .9rem;font:500 .85rem/1.4 "Segoe UI",system-ui,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:opacity .2s}
+.ws-notice{position:fixed;left:50%;bottom:1rem;transform:translateX(-50%);z-index:30;max-width:min(36rem,calc(100vw - 2rem));background:var(--panel2);color:var(--ink);border:1px solid var(--accent);padding:.5rem .9rem;font:500 .85rem/1.4 "Segoe UI",system-ui,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:opacity var(--ws-t) var(--ws-ease)}
 .ws-notice.on{opacity:1}
 .ws-anchor.ws-copied::after{content:attr(data-ws-state);position:absolute;left:0;top:-1.6em;white-space:nowrap;font:600 .7rem/1.4 "Segoe UI",system-ui,sans-serif;background:var(--panel2);color:var(--ink);border:1px solid var(--line);padding:0 .35rem}
 .ws-trackgoal{--edge:var(--green);padding:.7rem 1rem;margin-top:1rem;background-color:color-mix(in srgb,var(--green) 10%,var(--panel))}
 .ws-trackgoal::before{content:"TRACK EXIT GOAL";display:block;font-size:.8rem;letter-spacing:.12em;color:var(--green);font-weight:700}
 
-[data-ws-beat]{--cut:16px;background-color:var(--panel);padding:1.2rem 1.4rem;margin:1rem 0;scroll-margin-top:calc(var(--ws-hdr) + 1rem);box-shadow:var(--lift);transition:border-color .2s,box-shadow .2s,background-color .2s}
+[data-ws-beat]{--cut:16px;background-color:var(--panel);padding:1.2rem 1.4rem;margin:1rem 0;scroll-margin-top:calc(var(--ws-hdr) + 1rem);box-shadow:var(--lift);transition:border-color var(--ws-colour) var(--ws-ease),box-shadow var(--ws-colour) var(--ws-ease),background-color var(--ws-colour) var(--ws-ease)}
 /* box-shadow is clipped by clip-path, so the light theme widens the polygon on the right and bottom and keeps the two cuts. */
 [data-theme=light] [data-ws-beat]{clip-path:polygon(var(--cut) 0,100% 0,calc(100% + 20px) 0,calc(100% + 20px) calc(100% - var(--cut)),100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,calc(100% - var(--cut)) calc(100% + 20px),0 calc(100% + 20px),0 var(--cut))}
 /* The current beat is a lifted panel with a neutral bar, so amber keeps meaning Fleet Commander and selection. */
@@ -122,7 +122,7 @@ body.ws-hide-optional [data-ws-optional]{display:none}
 
 /* Column count follows the card count (and the beat's width), so no grid ends on a lone card. */
 [data-ws-beat]{container-type:inline-size}
-.ws-grid{display:grid;gap:.8rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr))}
+.ws-grid{display:grid;align-items:stretch;gap:.8rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr))}
 .ws-grid:has(> :nth-child(2):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}
 .ws-grid:is(:has(> :nth-child(3):last-child),:has(> :nth-child(5):last-child),:has(> :nth-child(6):last-child),:has(> :nth-child(9):last-child)){grid-template-columns:repeat(3,minmax(0,1fr))}
 .ws-grid:is(:has(> :nth-child(4):last-child),:has(> :nth-child(8):last-child)){grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -174,7 +174,7 @@ button.ws-show-answer{align-self:flex-start;min-height:44px}
 .ws-bars{margin-top:.6rem}
 .ws-bar{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.35rem .8rem}
 .ws-bar .f{grid-column:1/-1;height:12px;background:var(--line);overflow:hidden}
-.ws-bar .f i{display:block;height:100%;background:var(--teal);transform-origin:left;transform:scaleX(var(--p,0));transition:transform .3s}
+.ws-bar .f i{display:block;height:100%;background:var(--teal);transform-origin:left;transform:scaleX(var(--p,0));transition:transform var(--ws-t) var(--ws-ease)}
 .ws-tally{display:flex;align-items:center;justify-content:flex-end;gap:.4rem}
 .ws-tally button{min-width:44px;min-height:44px;font-size:1.3rem;line-height:1}
 .ws-tally .n{min-width:2.5ch;text-align:center;font-size:1.5rem;font-weight:700;font-variant-numeric:tabular-nums}
@@ -216,9 +216,14 @@ button code:not(pre code){background:none;border:0;padding:0}
 details.ws-drawer{margin-top:1rem;border:1px dashed var(--line);padding:.6rem}
 details.ws-drawer summary{cursor:pointer;color:var(--mute);letter-spacing:.04em}
 
-[data-ws-stepper] .ws-stepnav{display:flex;gap:.4rem;align-items:center;margin-top:.5rem}
+/* Stepper: the controls sit above the steps, and on screen every step shares one grid cell, so the stepper is
+   as tall as its tallest step and nothing moves when the step changes. */
+.ws-stepbar{display:flex;flex-wrap:wrap;gap:.5rem 1rem;align-items:center;margin:.8rem 0 .5rem}
+[data-ws-stepper] .ws-stepnav{display:flex;gap:.4rem;align-items:center}
 [data-ws-step]{display:none}[data-ws-step].on{display:block}
-.ws-stepmarks{display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.8rem}
+.ws-steps{display:grid;grid-template-columns:minmax(0,1fr)}
+@media screen{.ws-steps > [data-ws-step]{display:block;grid-area:1/1;min-width:0;visibility:hidden;opacity:0}.ws-steps > [data-ws-step].on{visibility:visible;opacity:1}}
+.ws-stepmarks{display:flex;flex-wrap:wrap;gap:.3rem}
 .ws-stepmarks button{min-width:44px;min-height:44px;font-family:var(--mono);border-radius:4px}
 
 .ws-tablewrap{overflow-x:auto;max-width:100%}

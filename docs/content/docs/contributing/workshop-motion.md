@@ -37,8 +37,8 @@ stays real text for screen readers and print.
 | --- | --- | --- |
 | `ws-flow` | SVG `<line>` or `<path>` | While it also has `on`, the stroke is dashed and the dashes march from its start to its end |
 | `ws-flow-rev` | The same | As `ws-flow`, marching from end to start |
-| `ws-pulse` | Any element | One soft opacity pulse each time it gains `on` |
-| `ws-enter` | Any element | Fades and rises once when it appears |
+| `ws-pulse` | An HTML element, or an SVG group with a `circle` | A ring grows and fades once each time it gains `on`; the element itself stays opaque |
+| `ws-enter` | Any element | Fades and rises 0.25rem once when it appears |
 
 Do not set `stroke-dasharray` on a flow stroke in section CSS, or the dashes are lost. Draw your
 own arrowhead on every flow stroke, because direction must still read with motion off.
@@ -46,20 +46,40 @@ own arrowhead on every flow stroke, because direction must still read with motio
 Reveal answers, quiz feedback and poll takeaways (`.ws-takeaway`) enter the same way without
 carrying `ws-enter`.
 
-Steppers need no markup. The outgoing step fades and slides out, the incoming one slides in from
-the side it comes from, and the stepper's height eases between the two.
+The ring is a `::after` pseudo-element on HTML, so `.ws-pulse` gives the element
+`position: relative` unless a rule of yours positions it. An SVG group has no pseudo-element, so
+`motion.js` appends a `path.ws-ring` around its first direct `circle` when the page starts.
+
+## Steppers
+
+Steppers need no markup.
+
+- The step markers and Prev / Next sit in one row (`.ws-stepbar`) above the steps.
+- The engine wraps the steps in `.ws-steps`, where they share one grid cell. The stepper is as
+  tall as its tallest step, so nothing moves when the step changes, and a short step leaves blank
+  space below it. The other steps are invisible and `inert`. Print shows every step in order.
+- A step change fades through: the outgoing step fades out where it is (`--ws-leave`), then the
+  incoming one fades in from the side it comes from (`--ws-t`, `--ws-slide`).
+- A click during a change ends it at once and starts the new one. `ws-leaving` is removed on
+  `transitionend`, or by a timer when none fires.
 
 ## Custom properties
 
+Every transition and animation in `motion.css` and `workshop.css` takes its timing from these.
+Section styles use them too, with no durations or curves of their own.
+
 | Property | Value | Use |
 | --- | --- | --- |
-| `--ws-t` | `220ms` | Entrances and the step transition |
-| `--ws-t-pulse` | `300ms` | Pulse |
+| `--ws-leave` | `100ms` | A step fading out |
+| `--ws-t` | `200ms` | Entrances, the incoming step, the pulse ring and other `transform` or `opacity` changes |
+| `--ws-colour` | `160ms` | Colour changes |
+| `--ws-ease` | `cubic-bezier(.2,0,0,1)` | Entering and colour changes (decelerating) |
+| `--ws-ease-leave` | `cubic-bezier(.4,0,1,1)` | Leaving (accelerating) |
 | `--ws-t-march` | `1.2s` | One cycle of marching dashes |
-| `--ws-rise` | `.4rem` | Entrance distance |
-| `--ws-slide` | `1.5rem` | Step slide distance |
+| `--ws-rise` | `.25rem` | Entrance distance |
+| `--ws-slide` | `.5rem` | Incoming step's shift |
 | `--ws-dash`, `--ws-gap` | `4` | Dash pattern, in the stroke's own units |
-| `--ws-pulse-low` | `.45` | Lowest opacity of a pulse |
+| `--ws-ring-from`, `--ws-ring-grow` | `.8`, `1.6` | Pulse ring's starting opacity and final scale |
 
 ## Motion switch
 
@@ -69,11 +89,14 @@ same result without the key. Scripts read the combined state from `WorkshopMotio
 
 ## Limits
 
-- Only `transform`, `opacity` and `stroke-dashoffset` animate. The one exception is the stepper's
-  height, which `motion.js` animates so that a step change does not jump.
-- Transitions take 150 to 300ms. A repeating cycle takes 1.2s or longer and moves one dash period.
-- Repeating motion runs only inside the current beat (`.ws-current`) and pauses while the tab is
+- `transform`, `opacity` and `stroke-dashoffset` may animate.
+- Colour properties (`color`, `background-color`, `border-color`, `fill`, `stroke`,
+  `box-shadow`) may transition once on a change of state.
+- No layout property animates.
+- Nothing in the motion layer repeats but the flow strokes (the page's backdrop starfield drifts
+  separately). They march only inside the current beat (`.ws-current`) and pause while the tab is
   hidden.
-- With motion off nothing moves, and arrowheads still show direction.
+- With motion off nothing moves, steps swap at once, and arrowheads still show direction.
 
-`tests/test_workshop_motion.py` and `tests/js/motion.test.js` pin these.
+`tests/test_workshop_motion.py`, `tests/js/motion.test.js` and `tests/js/engine.test.js` pin
+these.

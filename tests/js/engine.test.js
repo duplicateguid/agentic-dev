@@ -746,6 +746,34 @@ test("the outgoing step keeps ws-leaving until its own transition ends, only wit
   }
 });
 
+test("the controls sit in one row above the steps, after any diagram", () => {
+  const walk = $("#walk");
+  assert.deepEqual(walk.childNodes.filter((n) => n.tagName).map((n) => n.className), ["ws-stepbar", "ws-steps"]);
+  assert.deepEqual(walk.childNodes[0].childNodes.map((n) => n.className), ["ws-stepmarks", "ws-stepnav"]);
+  assert.equal($all("#walk .ws-steps [data-ws-step]").length, 3);
+  const own = $("#stepper").childNodes.filter((n) => n.tagName).map((n) => n.tagName);
+  assert.deepEqual(own.slice(-3), ["H3", "DIV", "DIV"]);
+});
+
+test("after fast clicks one step shows, the rest are inert and none is left leaving", () => {
+  const steps = $all("#walk [data-ws-step]");
+  const marks = $all("#walk .ws-stepmark");
+  globalThis.WorkshopMotion = { enabled: () => true };
+  flush();
+  try {
+    for (const k of [1, 2, 0, 2, 1]) marks[k].click();
+    assert.deepEqual(steps.map((s) => s.classList.contains("on")), [false, true, false]);
+    assert.deepEqual(steps.map((s) => s.hasAttribute("inert")), [true, false, true]);
+    assert.deepEqual(leaving(), [false, false, true], "only the step just left is fading");
+    assert.equal(timers.size, 1, "earlier moves' timers are cancelled");
+    flush();
+    assert.deepEqual(leaving(), [false, false, false], "no transitionend needed");
+  } finally {
+    delete globalThis.WorkshopMotion;
+    marks[0].click();
+  }
+});
+
 test("answers, tallies and steps are never stored", () => {
   const before = JSON.stringify([...stored]);
   clickOn("#poll .ws-choice");
