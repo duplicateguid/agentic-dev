@@ -1,5 +1,5 @@
 window.WORKSHOP_RULES = {
-  "version": "0.5",
+  "version": "0.6",
   "loop_cap": 2,
   "effort_order": [
     "low",
@@ -56,13 +56,13 @@ window.WORKSHOP_RULES = {
     "P1": {
       "name": "Mechanical",
       "model_family": "haiku",
-      "effort": "medium",
+      "effort": "low",
       "escalates_to": "P2L"
     },
     "P2L": {
       "name": "Build-lite",
-      "model_family": "sonnet",
-      "effort": "low",
+      "model_family": "haiku",
+      "effort": "medium",
       "escalates_to": "P2"
     },
     "P2": {
@@ -136,7 +136,7 @@ window.WORKSHOP_RULES = {
     "decompose": {
       "persona": "coordinator",
       "coordinator_profile": "P2",
-      "why": "a separate Opus planner splits the block and the Sonnet / medium coordinator only runs the plan; review is a separate Opus block"
+      "why": "a separate Opus planning session splits the block and the Sonnet / medium coordinator only runs the plan; review is a separate Opus block"
     },
     "review_loop": {
       "persona": "sub-coordinator",
@@ -257,7 +257,7 @@ window.WORKSHOP_RULES = {
       "then": {
         "pattern": "decompose"
       },
-      "why": "block is large or has 3+ independent seams at depth 0, so a separate planner splits it and the Sonnet / medium coordinator only runs the plan"
+      "why": "block is large or has 3+ independent seams at depth 0, so a separate planning session splits it and the Sonnet / medium coordinator only runs the plan"
     },
     {
       "id": "R2b",

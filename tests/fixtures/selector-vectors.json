@@ -32,10 +32,17 @@
       "rationale_includes": ["Context 120000 exceeds 100000 tokens (higher haiku price tier)"]
     },
     {
-      "name": "an escalated exploration at 120K context runs on Sonnet with no price-tier note",
+      "name": "an exploration escalated once at 120K context stays on Haiku and is still flagged",
       "covers": ["P2L", "escalation"],
       "changes": {"work_kind": "explore", "writes_code": false, "verifier": "none", "est_context_tokens": 120000, "attempt": 1},
-      "expect": {"profile": "P2L", "model_family": "sonnet", "rule": "R0"},
+      "expect": {"profile": "P2L", "model_family": "haiku", "effort": "medium", "rule": "R0"},
+      "rationale_includes": ["Context 120000 exceeds 100000 tokens (higher haiku price tier)"]
+    },
+    {
+      "name": "an exploration escalated twice at 120K context runs on Sonnet with no price-tier note",
+      "covers": ["escalation"],
+      "changes": {"work_kind": "explore", "writes_code": false, "verifier": "none", "est_context_tokens": 120000, "attempt": 2},
+      "expect": {"profile": "P2", "model_family": "sonnet", "rule": "R0"},
       "rationale_excludes": ["exceeds", "price tier"]
     },
     {
@@ -53,19 +60,19 @@
       "rationale_excludes": ["exceeds", "price tier"]
     },
     {
-      "name": "mechanical edit verified by the build runs on Haiku / medium",
+      "name": "mechanical edit verified by the build runs on Haiku / low",
       "covers": ["P1"],
       "changes": {"work_kind": "mechanical_edit", "verifier": "lint_build", "spec_precision": "exact", "novelty": "pattern_exists", "needs_code_understanding": false},
       "expect": {
-        "pattern": "single", "profile": "P1", "model_family": "haiku", "effort": "medium", "rule": "R5",
+        "pattern": "single", "profile": "P1", "model_family": "haiku", "effort": "low", "rule": "R5",
         "unit": "child_session", "pr_target": "integration", "execution_location": "local", "next_on_failure": "P2L"
       }
     },
     {
-      "name": "exact spec with an existing pattern runs on Sonnet / low",
+      "name": "exact spec with an existing pattern runs on Haiku / medium",
       "covers": ["P2L"],
       "changes": {"spec_precision": "exact", "novelty": "pattern_exists"},
-      "expect": {"pattern": "single", "profile": "P2L", "model_family": "sonnet", "effort": "low", "rule": "R8.1", "next_on_failure": "P2"}
+      "expect": {"pattern": "single", "profile": "P2L", "model_family": "haiku", "effort": "medium", "rule": "R8.1", "next_on_failure": "P2"}
     },
     {
       "name": "the everyday unit-tested block runs on Sonnet / medium",
@@ -243,10 +250,10 @@
       "rationale_includes": ["escalated 1 step(s) after failure"]
     },
     {
-      "name": "a non-code retry steps from Haiku to Sonnet",
+      "name": "a non-code retry steps from Haiku / low to Haiku / medium",
       "covers": ["escalation"],
       "changes": {"work_kind": "explore", "writes_code": false, "verifier": "none", "attempt": 1},
-      "expect": {"profile": "P2L", "model_family": "sonnet", "effort": "low", "rule": "R0"}
+      "expect": {"profile": "P2L", "model_family": "haiku", "effort": "medium", "rule": "R0"}
     },
     {
       "name": "a second retry of code that reaches Opus / high becomes a review loop",
@@ -341,14 +348,14 @@
       "name": "a profile override on a large block skips decomposition and notes the override",
       "covers": ["override"],
       "changes": {"independent_seams": 4, "user_override": {"profile": "P1"}},
-      "expect": {"pattern": "single", "profile": "P1", "model_family": "haiku", "effort": "medium", "rule": "U0(R8.2)"},
+      "expect": {"pattern": "single", "profile": "P1", "model_family": "haiku", "effort": "low", "rule": "U0(R8.2)"},
       "rationale_includes": ["user override set profile P1"]
     },
     {
       "name": "a profile override still steps up on retry and records the starting profile",
       "covers": ["override", "escalation"],
       "changes": {"attempt": 1, "user_override": {"profile": "P1"}},
-      "expect": {"pattern": "single", "profile": "P2L", "model_family": "sonnet", "rule": "R0"},
+      "expect": {"pattern": "single", "profile": "P2L", "model_family": "haiku", "effort": "medium", "rule": "R0"},
       "rationale_includes": ["user override set starting profile P1"]
     },
     {
