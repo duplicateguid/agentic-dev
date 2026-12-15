@@ -656,14 +656,15 @@
     });
   }
 
-  /* scrollTarget defaults to the beat; a section jump passes the section so its title stays visible. */
-  function focusBeat(beat, scrollTarget) {
+  /* scrollTarget defaults to the beat; a section jump passes the section so its title stays visible.
+     block defaults to "start"; "nearest" scrolls only as far as the beat and its scroll margin need. */
+  function focusBeat(beat, scrollTarget, block) {
     clearCurrent();
     cursor = null;
     beatTarget = scrollTarget || null;
     arriving = onScreen(beat) ? null : beat;
     beat.classList.add(CURRENT);
-    (scrollTarget || beat).scrollIntoView({ block: "start", behavior: scrollMode() });
+    (scrollTarget || beat).scrollIntoView({ block: block || "start", behavior: scrollMode() });
     /* Move focus with the highlight so keyboard and screen-reader users keep their place. */
     beat.setAttribute("tabindex", "-1");
     beat.focus({ preventScroll: true });
@@ -688,18 +689,32 @@
     return 0;
   }
 
+  /* Where a beat key starts with no current beat: the first beat to start on screen below the header, else the
+     one showing from above it, else the next one down (the last, once past them all). */
+  function startingBeat(beats) {
+    var header = headerBottom();
+    var ahead = beats.filter(function (b) { return b.getBoundingClientRect().top >= header; })[0];
+    if (ahead && onScreen(ahead)) { return ahead; }
+    return beats.filter(onScreen)[0] || ahead || beats[beats.length - 1];
+  }
+
   function step(dir) {
     var beats = visibleBeats();
     if (!beats.length) { return; }
     var cur = $("." + CURRENT) || cursor;
     var idx = cur ? beats.indexOf(cur) : -1;
     var next;
+    if (!cur) {
+      /* This press only selects what the reader is looking at. */
+      var start = startingBeat(beats);
+      state.beat = beats.indexOf(start);
+      focusBeat(start, null, "nearest");
+      return;
+    }
     if (idx >= 0) {
       next = Math.max(0, Math.min(beats.length - 1, idx + dir));
-    } else if (cur) {
-      next = nearestFrom(cur, beats, dir);
     } else {
-      next = 0;
+      next = nearestFrom(cur, beats, dir);
     }
     state.beat = next;
     focusBeat(beats[next]);
@@ -1042,13 +1057,16 @@
     return beat && beat.offsetParent !== null ? beat : null;
   }
 
-  /* Whether any of the beat shows between the header (which scrolls away on narrow screens) and the
-     bottom of the screen. */
-  function onScreen(beat) {
+  /* The header's lower edge on screen; 0 once it has scrolled away, as it does on narrow screens. */
+  function headerBottom() {
     var top = $(".ws-top");
-    var header = top ? Math.max(0, top.getBoundingClientRect().bottom || 0) : 0;
+    return top ? Math.max(0, top.getBoundingClientRect().bottom || 0) : 0;
+  }
+
+  /* Whether any of the beat shows between the header and the bottom of the screen. */
+  function onScreen(beat) {
     var box = beat.getBoundingClientRect();
-    return !(box.bottom <= header || box.top >= global.innerHeight);
+    return !(box.bottom <= headerBottom() || box.top >= global.innerHeight);
   }
 
   /* A beat the reader has scrolled fully away from is no longer current. The engine's own scrolls are
