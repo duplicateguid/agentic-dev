@@ -225,6 +225,7 @@
   var CUSTOM_PROMPT = "Custom descriptor: predict, then reveal.";
   var NOT_LOADED = "Selector not loaded (assets/selector.js, data/rules.js, data/schema.js).";
   var REJECTED = "Rejected as invalid input: ";
+  var JOIN = "; ";
 
   function controlsHtml() {
     return Object.keys(FIELDS).map(function (k) {
@@ -290,6 +291,85 @@
     return { html: describe(result) };
   }
 
+  /* ---------- the longest result, part by part (pure) ---------- */
+
+  function longest(texts) {
+    return texts.reduce(function (a, b) { return b.length > a.length ? b : a; }, "");
+  }
+
+  function fill(template, key, value) { return template.replace("{" + key + "}", value); }
+
+  /* The profile whose model and effort print longest. */
+  function widestOf(rules, profiles) {
+    var printed = profiles.map(function (p) {
+      var e = rules.ladder[p];
+      return { family: e.model_family, effort: e.effort, text: familyLabel(e.model_family) + e.effort };
+    });
+    var text = longest(printed.map(function (p) { return p.text; }));
+    return printed.filter(function (p) { return p.text === text; })[0];
+  }
+
+  /* The longest reason of a rule that delegates, with the notes an override and an escalation append. */
+  function longestWhy(rules, profile) {
+    var esc = rules.escalation;
+    var echo = " (novelty=" + longest(FIELDS.novelty) + ", spec_precision=" + longest(FIELDS.spec_precision) +
+      ", verifier=" + longest(FIELDS.verifier) + ")";
+    var override = JOIN + fill(longest([rules.override.profile_note, esc.override_note]), "profile", profile);
+    var attempts = String(esc.max_attempt - 1);
+    var escalated = longest([fill(esc.loop_escalation_note, "attempt", attempts),
+      "escalated " + attempts + " step(s) after failure"]);
+    return longest(rules.rules.filter(function (r) { return r.then.pattern !== "refine_spec"; }).map(function (r) {
+      var skipped = rules.override.single_skips.indexOf(r.id) !== -1;
+      return r.why + (r.echo_inputs ? echo : "") + (skipped ? "" : override);
+    })) + JOIN + escalated;
+  }
+
+  /* The longest reason of a result that delegates nothing. */
+  function longestStopWhy(rules) {
+    var esc = rules.escalation;
+    var refusals = rules.rules.filter(function (r) { return r.then.pattern === "refine_spec"; })
+      .map(function (r) { return r.why; });
+    return longest(refusals.concat(esc.ambiguity_why, esc.exhausted_why, esc.off_ladder_why, esc.loop_exhausted_why));
+  }
+
+  /* One made-up result per shape (single model, review loop, no delegation), each part at its longest.
+     No rule produces these exactly; they bound what describe() can print. */
+  function longestResults(rules) {
+    var profiles = Object.keys(rules.ladder);
+    var profile = longest(profiles);
+    var widest = widestOf(rules, profiles);
+    var effort = longest(rules.effort_order);
+    var family = longest(FAMILIES);
+    var rule = rules.override.rule + "(" + longest(rules.rules.map(function (r) { return r.id; })) + ")";
+    var unit = longest(["child_session", "task_agent"]);
+    var why = longestWhy(rules, profile);
+    var next = longest(profiles.concat("human", "review_loop"));
+    var tokens = longest(FIELDS.est_context_tokens);
+    var context = " Context " + tokens + " exceeds " + rules.families.haiku.higher_price_over +
+      " tokens (higher " + HAIKU + " price tier).";
+    var loop = rules.patterns.review_loop;
+    var coordinator = widestOf(rules, [loop.coordinator_profile]);
+    var steps = [["implement", Object.keys(loop.implement.by_novelty).map(function (k) { return loop.implement.by_novelty[k]; })],
+      ["review", [loop.review.profile]], ["fix", [loop.fix.profile]]].map(function (s) {
+      var w = widestOf(rules, s[1]);
+      return { step: s[0], model_family: w.family, effort: w.effort };
+    });
+    return [{
+      rule: rule, pattern: "decompose", profile: profile, model_family: widest.family, effort: effort, unit: unit,
+      rationale: family + "-" + effort + " (" + profile + ") via " + rule + ": " + why + "." + context,
+      requires_independent_review: true, next_on_failure: next
+    }, {
+      rule: rule, pattern: "review_loop", unit: unit,
+      coordinator: { model_family: coordinator.family, effort: coordinator.effort }, steps: steps,
+      rationale: "review_loop (" + loop.persona + " " + family + "-" + effort + ") via " + rule + ": " + why +
+        JOIN + loop.why + ".",
+      requires_independent_review: true, next_on_failure: "human"
+    }, {
+      rule: rule, pattern: "refine_spec",
+      rationale: "refine_spec via " + rule + ": " + longestStopWhy(rules) + "."
+    }];
+  }
+
   /* ---------- DOM wiring ---------- */
 
   function initCalc(box) {
@@ -327,11 +407,12 @@
     return resultView(ws && ws.select ? ws.select(descriptorFrom(values)) : null);
   }
 
-  /* The result box is as tall as the tallest preset's result, before and after revealing. */
+  /* The result box is as tall as the longest result the rules can produce, before and after revealing. */
   function sizeResult(box, ws) {
-    box.querySelector("[data-econ-sizes]").innerHTML = PRESETS.map(function (p, i) {
-      var view = selectView(ws, presetValues(i));
-      return "<div>" + (view.html || "") + "</div>";
+    var rules = ws && ws.select && window.WORKSHOP_RULES;
+    var results = rules ? longestResults(rules) : [];
+    box.querySelector("[data-econ-sizes]").innerHTML = results.map(function (r) {
+      return "<div>" + describe(r) + "</div>";
     }).join("");
   }
 

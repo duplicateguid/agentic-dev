@@ -609,16 +609,82 @@ test("the explorer applies presets, reveals results and handles a missing select
   assert.match(bare.querySelector("[data-econ-result]").textContent, /Selector not loaded/);
 });
 
-test("the explorer reserves the height of its prompts and preset results", () => {
+test("the explorer reserves the height of its prompts and longest results", () => {
   const root = mountAct({ select: engineSelect });
   const box = root.querySelector("[data-econ-explorer]");
-  const sizes = box.querySelector("[data-econ-sizes]").innerHTML;
-  econ.PRESETS.forEach((preset, i) => {
-    assert.ok(sizes.includes(`<div>${econ.describe(engineSelect(econ.descriptorFrom(econ.presetValues(i))))}</div>`), preset[0]);
+  assert.equal(sizerResults(box).length, 3);
+  econ.PRESETS.forEach((preset) => {
     assert.ok(actDef.html.includes(`<p aria-hidden="true"><b>Predict:</b> ${preset[2]}</p>`), preset[0]);
   });
   const bare = mountAct(undefined).querySelector("[data-econ-sizes]");
-  assert.equal(bare.innerHTML, "<div></div>".repeat(econ.PRESETS.length));
+  assert.equal(bare.innerHTML, "");
+});
+
+const PART_KINDS = [["head", /^<p><b>Rule /], ["loop", /^<p>Review-loop coordinator /], ["review", /^<p>Requires an/],
+  ["next", /^<p>Next on failure/], ["note", /^<p>No model is delegated/]];
+
+/* The text length of each part of a described result, keyed by the part's kind. */
+function partLengths(html) {
+  return Object.fromEntries(html.match(/<p>.*?<\/p>/g).map((p) => {
+    const found = PART_KINDS.find(([, re]) => re.test(p));
+    return [found ? found[0] : "rationale", p.replace(/<[^>]+>/g, "").length];
+  }));
+}
+
+function sizerResults(box) {
+  return box.querySelector("[data-econ-sizes]").innerHTML.match(/<div>.*?<\/div>/g).map(partLengths);
+}
+
+const SHAPE = { review_loop: 1, refine_spec: 2, human: 2 };
+const SAMPLES = 20000;
+
+/* A repeatable pseudo-random index below `n`. */
+function generator(seed) {
+  let state = seed;
+  return (n) => {
+    state = (state * 48271) % 2147483647;
+    return state % n;
+  };
+}
+
+/* The option lists of the explorer's selects, as the act renders them. */
+function explorerOptions(box) {
+  return box.querySelectorAll("select").map((s) =>
+    [s.dataset.econF, s.querySelectorAll("option").map((o) => o.textContent)]);
+}
+
+function sampleValues(options) {
+  const next = generator(7);
+  return Array.from({ length: SAMPLES }, () =>
+    Object.fromEntries(options.map(([field, list]) => [field, list[next(list.length)]])));
+}
+
+/* The combinations V2 found growing the box, and every preset with every single field changed. */
+function namedValues(options) {
+  const crypto = Object.assign({}, econ.presetValues(3), { verifier: "failing_test_repro" });
+  return [crypto].concat(econ.PRESETS.flatMap((preset, i) => options.flatMap(([field, list]) =>
+    list.map((value) => Object.assign({}, econ.presetValues(i), { [field]: value })))));
+}
+
+function oversize(view, result, sizers) {
+  if (view.text) return view.text.length > Math.max(...sizers.map((s) => s.rationale)) ? ["rejection"] : [];
+  const sizer = sizers[SHAPE[result.pattern] || 0];
+  return Object.entries(partLengths(view.html)).filter(([kind, length]) => !(length <= sizer[kind])).map(([kind]) => kind);
+}
+
+test("no combination prints a result part longer than the reserved one", () => {
+  const box = mountAct({ select: engineSelect }).querySelector("[data-econ-explorer]");
+  const sizers = sizerResults(box);
+  const options = explorerOptions(box);
+  assert.equal(options.length, 14);
+  const seen = new Set();
+  for (const values of namedValues(options).concat(sampleValues(options))) {
+    const result = engineSelect(econ.descriptorFrom(values));
+    const view = econ.resultView(result);
+    seen.add(result.error ? "rejected" : result.pattern);
+    assert.deepEqual(oversize(view, result, sizers), [], JSON.stringify(values));
+  }
+  assert.deepEqual([...seen].sort(), ["decompose", "human", "refine_spec", "rejected", "review_loop", "single"]);
 });
 
 test("the hull cards stretch to one height", () => {
