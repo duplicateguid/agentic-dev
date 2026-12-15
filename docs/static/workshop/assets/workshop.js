@@ -24,6 +24,22 @@
   var SHORT_CELL_WORDS = 3;
   var WIDE_TABLE_COLS = 4;
   var LONG_PATH_CHARS = 24;
+  /* Interactive beats and the label the engine adds to each one's heading row. */
+  var BEAT_KINDS = [
+    ["data-ws-poll", "Poll"], ["data-ws-quiz", "Check"], ["data-ws-reveal", "Predict"], ["data-ws-stepper", "Walkthrough"]
+  ];
+  var CHOICE_SEL = "button[data-ws-option], button[data-correct]";
+  var CHOICE_BOX_SEL = "[data-ws-poll], [data-ws-quiz]";
+  var FIRST_CHOICE_CODE = "A".charCodeAt(0);
+  var PRESSED = "aria-pressed";
+  var LIVE = "aria-live";
+  var LEAVING = "ws-leaving";
+  var MARK_CLASS = "ws-mark";
+  var RIGHT_MARK = "\u2713 Correct";
+  var WRONG_MARK = "\u2717 Not quite";
+  var RIGHT_FEEDBACK = "Correct.";
+  var WRONG_FEEDBACK = "Not quite \u2014 try another option.";
+  var HIDE_LABEL = "Hide";
   var ARIA_CURRENT = "aria-current";
   var SMOOTH = global.matchMedia && global.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth";
   var ANCHOR_CLASS = "ws-anchor";
@@ -95,63 +111,232 @@
   }
 
   /* ---------- declarative components ---------- */
+  /* Nothing here is stored: every load is a new audience, so no answer or tally goes to localStorage. */
+
+  function make(tag, className, text) {
+    var el = document.createElement(tag);
+    el.className = className;
+    if (text !== undefined) { el.textContent = text; }
+    return el;
+  }
+
+  function makeButton(className, text, label, onClick) {
+    var b = make("button", className, text);
+    b.type = "button";
+    if (label) { b.setAttribute("aria-label", label); }
+    b.addEventListener("click", onClick);
+    return b;
+  }
+
+  /* Puts node straight after ref; does nothing when it is already there. */
+  function insertAfter(node, ref) {
+    var parent = ref.parentNode;
+    var next = parent.childNodes[Array.prototype.indexOf.call(parent.childNodes, ref) + 1] || null;
+    if (next !== node) { parent.insertBefore(node, next); }
+  }
+
+  function detach(node) { if (node.parentNode) { node.parentNode.removeChild(node); } }
+
+  function markKinds(root) {
+    BEAT_KINDS.forEach(function (kind) {
+      $all(BEAT_SEL + "[" + kind[0] + "]", root).forEach(function (beat) {
+        if (beat.classList.contains("ws-interactive")) { return; }
+        beat.classList.add("ws-interactive");
+        beat.insertBefore(make("span", "ws-kind", kind[1]), beat.firstChild);
+      });
+    });
+  }
+
+  /* ---------- choices, shared by polls and quizzes ---------- */
+
+  function prepareChoice(option, index) {
+    var letter = String.fromCharCode(FIRST_CHOICE_CODE + index);
+    option.type = "button";
+    option.classList.add("ws-choice");
+    option.setAttribute("data-ws-key", letter);
+    option.setAttribute("aria-keyshortcuts", letter);
+    option.setAttribute(PRESSED, "false");
+  }
+
+  /* Selects chosen and no other option; null clears the selection. */
+  function selectChoice(options, chosen) {
+    options.forEach(function (o) { o.setAttribute(PRESSED, String(o === chosen)); });
+  }
+
+  /* The options of the poll or quiz in the current beat. */
+  function currentChoices() {
+    var beat = $("." + CURRENT);
+    if (!beat) { return []; }
+    var box = beat.matches(CHOICE_BOX_SEL) ? beat : $(CHOICE_BOX_SEL, beat);
+    return box ? $all(CHOICE_SEL, box) : [];
+  }
+
+  function chooseByLetter(e) {
+    if (e.key.length !== 1) { return false; }
+    var option = currentChoices()[e.key.toUpperCase().charCodeAt(0) - FIRST_CHOICE_CODE];
+    if (!option) { return false; }
+    e.preventDefault();
+    option.click();
+    return true;
+  }
+
+  /* ---------- poll: a show-of-hands tally ---------- */
+
+  /* Moves the option into a row that holds its minus, count, percentage, plus and bar. */
+  function tallyRow(option, onChange) {
+    var name = option.textContent.trim();
+    var row = make("div", "ws-bar");
+    var tally = make("div", "ws-tally");
+    var count = make("span", "n");
+    var pct = make("span", "pct");
+    var track = make("span", "f");
+    var fill = document.createElement("i");
+    var less = makeButton("ws-less", "−", "One vote fewer: " + name, function () { onChange(-1); });
+    var more = makeButton("ws-more", "+", "One vote more: " + name, function () { onChange(1); });
+    option.parentNode.insertBefore(row, option);
+    [less, count, more, pct].forEach(function (part) { tally.appendChild(part); });
+    track.appendChild(fill);
+    [option, tally, track].forEach(function (part) { row.appendChild(part); });
+    return { row: row, less: less, count: count, pct: pct, fill: fill };
+  }
+
+  function takeawayFor(option) {
+    var note = option.getAttribute("data-ws-note");
+    if (!note) { return null; }
+    var p = make("p", "ws-takeaway", note);
+    p.setAttribute("data-ws-key", option.getAttribute("data-ws-key"));
+    p.hidden = true;
+    return p;
+  }
+
+  function drawTally(rows, notes, counts) {
+    var total = counts.reduce(function (a, b) { return a + b; }, 0);
+    var top = Math.max.apply(null, counts);
+    rows.forEach(function (row, i) {
+      var share = total ? counts[i] / total : 0;
+      row.count.textContent = String(counts[i]);
+      row.pct.textContent = Math.round(share * 100) + "%";
+      row.fill.style.setProperty("--p", String(share));
+      row.less.disabled = counts[i] === 0;
+    });
+    notes.forEach(function (note, i) {
+      if (note) { note.hidden = top === 0 || counts[i] !== top; }
+    });
+  }
+
+  /* A poll's own reveal button hides and shows the tally, which is visible from the start. */
+  function wirePollReveal(el) {
+    var button = $("[data-ws-poll-reveal]", el);
+    if (button) { button.addEventListener("click", function () { el.classList.toggle("ws-tally-off"); }); }
+  }
 
   function wirePoll(el) {
     var opts = $all("button[data-ws-option]", el);
+    if (!opts.length) { return; }
     var counts = opts.map(function () { return 0; });
-    var bars = document.createElement("div");
-    bars.className = "ws-bars " + HIDDEN;
-    var reveal = $("[data-ws-poll-reveal]", el);
-    if (!reveal) {
-      reveal = document.createElement("button");
-      reveal.type = "button";
-      reveal.textContent = "Reveal results";
-      var p = document.createElement("p");
-      p.appendChild(reveal);
-      el.appendChild(p);
-    }
-    el.appendChild(bars);
-    function draw() {
-      var total = counts.reduce(function (a, b) { return a + b; }, 0) || 1;
-      bars.innerHTML = opts.map(function (o, i) {
-        var pct = Math.round(counts[i] * 100 / total);
-        return '<div class="ws-bar"><span class="t"></span><span class="f"><i style="--p:' + pct / 100 + '"></i></span><span class="n">' + counts[i] + "</span></div>";
-      }).join("");
-      $all(".ws-bar .t", bars).forEach(function (t, i) { t.textContent = opts[i].textContent; });
-    }
-    opts.forEach(function (o, i) {
-      o.type = "button";
-      o.addEventListener("click", function () { counts[i] += 1; o.classList.add("picked"); draw(); });
+    opts.forEach(prepareChoice);
+    var notes = opts.map(takeawayFor);
+    var rows = opts.map(function (option, i) {
+      return tallyRow(option, function (delta) {
+        counts[i] = Math.max(0, counts[i] + delta);
+        drawTally(rows, notes, counts);
+      });
     });
-    reveal.addEventListener("click", function () { draw(); bars.classList.toggle(HIDDEN); });
+    var takeaways = make("div", "ws-takeaways");
+    takeaways.setAttribute(LIVE, "polite");
+    notes.forEach(function (note) { if (note) { takeaways.appendChild(note); } });
+    var reset = makeButton("ws-reset", "Reset", "", function () {
+      counts = counts.map(function () { return 0; });
+      selectChoice(opts, null);
+      drawTally(rows, notes, counts);
+    });
+    var list = rows[0].row.parentNode;
+    list.classList.add("ws-bars");
+    insertAfter(takeaways, list === el ? rows[rows.length - 1].row : list);
+    insertAfter(reset, takeaways);
+    opts.forEach(function (option) {
+      option.addEventListener("click", function () {
+        selectChoice(opts, option.getAttribute(PRESSED) === "true" ? null : option);
+      });
+    });
+    wirePollReveal(el);
+    drawTally(rows, notes, counts);
   }
+
+  /* ---------- reveal ---------- */
 
   function wireReveal(el) {
     var answer = $("[data-ws-answer]", el);
     var btn = $("button:not([data-ws-option])", el);
     if (!answer || !btn) { return; }
-    answer.hidden = true;
+    var label = btn.textContent;
+    function setOpen(open) {
+      answer.hidden = !open;
+      btn.setAttribute("aria-expanded", String(open));
+      btn.textContent = open ? HIDE_LABEL : label;
+    }
     btn.type = "button";
-    btn.addEventListener("click", function () {
-      answer.hidden = !answer.hidden;
-      btn.setAttribute("aria-expanded", String(!answer.hidden));
+    btn.classList.add("ws-toggle");
+    btn.addEventListener("click", function () { setOpen(answer.hidden); });
+    /* Lets a deep link open the answer and keep the button in step. */
+    answer.wsOpen = function () { setOpen(true); };
+    setOpen(false);
+  }
+
+  function openAnswer(answer) {
+    if (answer.wsOpen) { answer.wsOpen(); } else { answer.hidden = false; }
+  }
+
+  /* ---------- quiz ---------- */
+
+  function isCorrect(option) {
+    var value = option.getAttribute("data-correct");
+    return value === "true" || value === "";
+  }
+
+  function markOption(option, ok) {
+    option.classList.add(ok ? "right" : "wrong");
+    option.appendChild(make("span", MARK_CLASS, " " + (ok ? RIGHT_MARK : WRONG_MARK)));
+  }
+
+  function clearMarks(options) {
+    options.forEach(function (o) {
+      o.classList.remove("right", "wrong");
+      $all("." + MARK_CLASS, o).forEach(detach);
     });
   }
 
+  /* Moves the live region under the option, then fills it so the change is announced. */
+  function explain(feedback, option) {
+    var ok = isCorrect(option);
+    feedback.textContent = "";
+    feedback.classList.toggle("bad", !ok);
+    insertAfter(feedback, option);
+    feedback.textContent = option.getAttribute("data-feedback") || (ok ? RIGHT_FEEDBACK : WRONG_FEEDBACK);
+  }
+
   function wireQuiz(el) {
-    var opts = $all("button[data-ws-option], button[data-correct]", el);
+    var opts = $all(CHOICE_SEL, el);
     var fb = $(".ws-feedback", el);
-    if (!fb) { fb = document.createElement("div"); fb.className = "ws-feedback"; el.appendChild(fb); }
-    opts.forEach(function (o) {
-      o.type = "button";
-      o.addEventListener("click", function () {
-        var ok = o.getAttribute("data-correct") === "true" || o.getAttribute("data-correct") === "";
-        opts.forEach(function (x) { x.classList.remove("right", "wrong"); });
-        o.classList.add(ok ? "right" : "wrong");
-        fb.classList.toggle("bad", !ok);
-        fb.textContent = o.getAttribute("data-feedback") || (ok ? "Correct." : "Not quite — try another option.");
-      });
+    if (!fb) { fb = make("div", "ws-feedback"); el.appendChild(fb); }
+    fb.setAttribute(LIVE, "polite");
+    var right = opts.filter(isCorrect)[0];
+    var show = makeButton("ws-show-answer", "Show answer", "", function () {
+      markOption(right, true);
+      explain(fb, right);
+      detach(show);
     });
+    function choose(option) {
+      var ok = isCorrect(option);
+      clearMarks(opts);
+      selectChoice(opts, option);
+      markOption(option, ok);
+      explain(fb, option);
+      detach(show);
+      if (!ok && right) { insertAfter(show, fb); }
+    }
+    opts.forEach(prepareChoice);
+    opts.forEach(function (o) { o.addEventListener("click", function () { choose(o); }); });
   }
 
   /* done(ok) receives true when either clipboard path succeeded. */
@@ -182,6 +367,7 @@
   }
 
   function wireCopy(pre) {
+    if (pre.getAttribute("data-ws-kind") === "output") { return; }
     var btn = document.createElement("button");
     btn.type = "button";
     btn.className = "ws-copy";
@@ -196,28 +382,77 @@
     pre.appendChild(btn);
   }
 
+  /* ---------- stepper ---------- */
+
+  function stepName(step, index) {
+    var heading = $("h4", step);
+    return heading ? heading.textContent.replace(/\s+/g, " ").trim() : "Step " + (index + 1);
+  }
+
+  /* motion.js loads after this file, so ask when the step happens. */
+  function motionOn() { return Boolean(global.WorkshopMotion && global.WorkshopMotion.enabled()); }
+
+  /* With motion off no transitionend fires, so the outgoing step is never marked as leaving. */
+  function markLeaving(steps, outgoing) {
+    steps.forEach(function (s) { s.classList.remove(LEAVING); });
+    if (motionOn()) { outgoing.classList.add(LEAVING); }
+  }
+
+  function endLeaving(step) {
+    step.addEventListener("transitionend", function (e) {
+      if (e.target === step) { step.classList.remove(LEAVING); }
+    });
+  }
+
+  function stepMarker(step, index, count, onPick) {
+    var name = stepName(step, index);
+    var mark = makeButton("ws-stepmark", String(index + 1),
+      "Step " + (index + 1) + " of " + count + ": " + name, function () { onPick(index); });
+    mark.setAttribute("title", name);
+    return mark;
+  }
+
+  function showStep(steps, marks, position, index) {
+    steps.forEach(function (s, k) { s.classList.toggle("on", k === index); });
+    marks.forEach(function (mark, k) {
+      mark.classList.toggle("on", k === index);
+      if (k === index) { mark.setAttribute(ARIA_CURRENT, "step"); } else { mark.removeAttribute(ARIA_CURRENT); }
+    });
+    position.textContent = (index + 1) + " / " + steps.length;
+  }
+
   function wireStepper(el) {
     var steps = $all("[data-ws-step]", el);
     if (!steps.length) { return; }
     var i = 0;
-    var nav = document.createElement("div");
-    nav.className = "ws-stepnav";
+    var row = make("div", "ws-stepmarks");
+    var nav = make("div", "ws-stepnav");
     nav.innerHTML = '<button type="button" data-dir="-1">◀ Prev</button><span class="ws-steppos mono"></span><button type="button" data-dir="1">Next ▶</button>';
-    el.appendChild(nav);
-    function show() {
-      steps.forEach(function (s, k) { s.classList.toggle("on", k === i); });
-      $(".ws-steppos", nav).textContent = (i + 1) + " / " + steps.length;
+    var position = $(".ws-steppos", nav);
+    var marks = steps.map(function (s, k) { return stepMarker(s, k, steps.length, go); });
+    function go(target) {
+      var next = Math.max(0, Math.min(steps.length - 1, target));
+      if (next === i) { return; }
+      var dir = next > i ? "forward" : "back";
+      var outgoing = steps[i];
+      i = next;
+      el.setAttribute("data-ws-dir", dir);
+      markLeaving(steps, outgoing);
+      showStep(steps, marks, position, i);
+      el.dispatchEvent(new global.CustomEvent("ws:step", { bubbles: true, detail: { index: i, count: steps.length, dir: dir } }));
     }
+    marks.forEach(function (mark) { row.appendChild(mark); });
+    el.appendChild(row);
+    el.appendChild(nav);
+    steps.forEach(endLeaving);
     $all("button", nav).forEach(function (b) {
-      b.addEventListener("click", function () {
-        i = Math.max(0, Math.min(steps.length - 1, i + Number(b.getAttribute("data-dir"))));
-        show();
-      });
+      b.addEventListener("click", function () { go(i + Number(b.getAttribute("data-dir"))); });
     });
-    show();
+    showStep(steps, marks, position, i);
   }
 
   function wireComponents(root) {
+    markKinds(root);
     $all("[data-ws-poll]", root).forEach(wirePoll);
     $all("[data-ws-reveal]", root).forEach(wireReveal);
     $all("[data-ws-quiz]", root).forEach(wireQuiz);
@@ -552,7 +787,7 @@
     if (act.classList.contains("ws-out")) { setFilter(ALL); }
     if (!state.showOptional && el.closest("[data-ws-optional]")) { setOptional(true); }
     var answer = el.closest("[data-ws-answer]");
-    if (answer) { answer.hidden = false; }
+    if (answer) { openAnswer(answer); }
     /* Acts with custom disclosure can listen for ws:reveal on an ancestor and open it. */
     el.dispatchEvent(new global.CustomEvent("ws:reveal", { bubbles: true }));
     revealTabs(el);
@@ -808,6 +1043,7 @@
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (e.target && e.target.isContentEditable)) { return; }
     if (e.key === " " && e.target && e.target.matches && e.target.matches(SPACE_NATIVE)) { return; }
     if (/^[0-8]$/.test(e.key)) { e.preventDefault(); jump(Number(e.key)); return; }
+    if (chooseByLetter(e)) { return; }
     var fn = KEYS[e.key.length === 1 ? e.key.toLowerCase() : e.key];
     if (fn) { e.preventDefault(); fn(); }
   }
