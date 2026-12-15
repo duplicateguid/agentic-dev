@@ -2,10 +2,18 @@
 import re
 import unittest
 
-from _shared import CAPSTONE, OPUS_MEDIUM, PRACTICE, SONNET_MEDIUM, SWITCH_BLOCK_BRANCH, act_text
+from _shared import CAPSTONE, PRACTICE, SWITCH_BLOCK_BRANCH, act_text
 
 STORY_BRANCH = "story/coupons"
 CAPSTONE_STEPS = 7
+PLAN_PATH = "~/.claude/plans/coupons.md"
+BLOCKS_PATH = "~/.claude/plans/coupons.blocks.json"
+COORDINATOR_START = "claude --agent coordinator --model sonnet"
+AUDIT = f"rung audit --dry-run --source claude --session &lt;coordinator-session-id&gt; --blocks {BLOCKS_PATH}"
+OPTION_RE = re.compile(r"<button data-ws-option([^>]*)>")
+NOTE_RE = re.compile(r'data-ws-note="([^"]+)"')
+PRE_RE = re.compile(r"<pre([^>]*)>")
+FLOW_ITEM_RE = re.compile(r"<li>")
 STEP_TITLE_RE = re.compile(r"<h4>(\d) · ([^<]+)</h4>")
 HEADER_ROW_RE = re.compile(r"<thead><tr>((?:<th>[^<]*</th>)+)</tr></thead>")
 TH_RE = re.compile(r"<th>([^<]*)</th>")
@@ -43,15 +51,63 @@ class CapstoneTests(unittest.TestCase):
                 self.assertFalse((story / name).exists())
                 self.assertIn(name, self.step(3))
 
-    def test_the_coordinator_is_sonnet_and_the_planner_is_a_separate_opus(self):
-        kickoff = self.step(2)
-        for needle in (SONNET_MEDIUM, OPUS_MEDIUM, "separate planner"):
+    def test_a_separate_opus_session_plans_and_rung_sizes_it(self):
+        plan = self.step(2)
+        for needle in ("separate planning session", "Opus</span> / medium", PLAN_PATH, BLOCKS_PATH,
+                       f"rung table --file {BLOCKS_PATH}", COORDINATOR_START):
             with self.subTest(needle=needle):
-                self.assertIn(needle, kickoff)
+                self.assertIn(needle, plan)
+        self.assertLess(plan.index("rung table"), plan.index(COORDINATOR_START))
+
+    def test_no_step_asks_the_coordinator_to_plan(self):
+        for needle in ("delegate planning", "Delegate planning", "separate planner", "coupons-plan.md"):
+            with self.subTest(needle=needle):
+                self.assertNotIn(needle, self.text)
+
+    def test_role_definitions_are_not_copied_or_committed(self):
+        baseline = self.step(1)
+        self.assertIn("git status --short .claude playbook", baseline)
+        self.assertNotIn(".claude/agents", baseline)
+        for retired in ("fleet-worker", "four role definitions"):
+            with self.subTest(retired=retired):
+                self.assertNotIn(retired, self.text)
+
+    def test_every_brief_starts_with_its_block_id(self):
+        for step, block in ((3, "T1"), (3, "T3"), (5, "T2")):
+            with self.subTest(block=block):
+                body = self.step(step)
+                self.assertIn(f'<pre data-ws-kind="output">Block {block}\n\n', body)
+                self.assertNotIn(f"Block {block}:", body)
+        self.assertIn("dispatch-block", self.step(3))
+
+    def test_close_out_runs_the_rung_audit_before_cleanup(self):
+        close = self.step(6)
+        self.assertIn(AUDIT, close)
+        self.assertIn("/status", close)
+        self.assertLess(close.index("rung audit"), close.index("git worktree remove"))
+
+    def test_every_poll_option_has_a_short_note(self):
+        options = OPTION_RE.findall(self.text)
+        self.assertEqual(len(options), 4)
+        for attrs in options:
+            with self.subTest(attrs=attrs):
+                notes = NOTE_RE.findall(attrs)
+                self.assertEqual(len(notes), 1)
+                self.assertLessEqual(len(notes[0]), 160)
+
+    def test_every_code_block_has_a_kind(self):
+        for attrs in PRE_RE.findall(self.text):
+            with self.subTest(attrs=attrs):
+                self.assertIn("data-ws-kind=", attrs)
+
+    def test_flow_diagram_has_a_node_per_step(self):
+        start = self.text.index("<ol data-ws-flow>")
+        flow = self.text[start:self.text.index("</ol>", start)]
+        self.assertEqual(len(FLOW_ITEM_RE.findall(flow)), CAPSTONE_STEPS)
 
     def test_wave_one_runs_two_workers_on_separate_branches(self):
         wave = self.step(3)
-        self.assertIn("delegates both in one turn", wave)
+        self.assertIn("dispatches both in one turn", wave)
         for block in ("t1", "t3"):
             with self.subTest(block=block):
                 self.assertIn(f"{SWITCH_BLOCK_BRANCH}{block} {STORY_BRANCH}", wave)
@@ -72,8 +128,8 @@ class CapstoneTests(unittest.TestCase):
 
     def test_close_out_integrates_audits_and_cleans_up(self):
         close = self.step(6)
-        for needle in ("git merge --ff-only block/t2", "task practice:test-story", "model and effort",
-                       "git worktree remove"):
+        for needle in ("git merge --ff-only block/t2", "task practice:test-story", "model or effort",
+                       "git worktree remove", "rung audit"):
             with self.subTest(needle=needle):
                 self.assertIn(needle, close)
 
