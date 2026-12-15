@@ -13,6 +13,8 @@
     bashPreviewChars: 2000
   };
   var VIA_MCP = "mcp";
+  var VIAS = [VIA_MCP, "cli"];
+  var SERVER_COUNTS = [1, 2, 4];
   var SIZES = [
     { label: "20 rows, 3 fields", chars: 2000 },
     { label: "200 rows, every field", chars: 45000 },
@@ -152,6 +154,19 @@
     show();
   }
 
+  /* Every text the visualizer can show, so its cards keep the height of the longest. */
+  function resultTexts() {
+    var texts = [];
+    VIAS.forEach(function (via) {
+      SIZES.forEach(function (size) { texts.push(describeResult(via, size.chars).text); });
+    });
+    return texts;
+  }
+
+  function sizerHtml(texts) {
+    return texts.map(function (t) { return '<p aria-hidden="true">' + t + "</p>"; }).join("");
+  }
+
   function wireChecklist(root) {
     var list = root.querySelector("[data-a03-check]");
     if (!list) { return; }
@@ -186,7 +201,10 @@
 .a03-sort button.ws-choice.wrong{border-color:var(--red);box-shadow:inset 0 0 0 2px var(--red);background:color-mix(in srgb,var(--red) 18%,var(--panel2))}
 .a03-check label{display:block;min-height:44px;padding:.4rem 0}
 .a03-meter{height:10px;background-color:var(--line);overflow:hidden}
-.a03-meter i{display:block;height:100%;background-color:var(--ws-track-pilot);transform-origin:left;transform:scaleX(0);transition:transform .3s}
+.a03-meter i{display:block;height:100%;background-color:var(--ws-track-pilot);transform-origin:left;transform:scaleX(0);transition:transform var(--ws-t) var(--ws-ease)}
+.a03-stack{display:grid;grid-template-columns:minmax(0,1fr)}
+.a03-stack > *{grid-area:1/1;min-width:0}
+.a03-stack > [aria-hidden]{visibility:hidden}
 </style>
 
 <div data-ws-beat>
@@ -260,8 +278,8 @@ Ask only for the fields you need and cap every list.
     <button type="button" aria-pressed="false" data-a03-servers="4">4</button>
   </div>
   <div class="ws-grid">
-    <div class="ws-card">Result in context<div class="a03-meter"><i data-a03-bar></i></div><p data-a03-result aria-live="polite"></p></div>
-    <div class="ws-card">Choosing a tool<p data-a03-overlap aria-live="polite"></p></div>
+    <div class="ws-card">Result in context<div class="a03-meter"><i data-a03-bar></i></div><div class="a03-stack"><p data-a03-result aria-live="polite"></p>${sizerHtml(resultTexts())}</div></div>
+    <div class="ws-card">Choosing a tool<div class="a03-stack"><p data-a03-overlap aria-live="polite"></p>${sizerHtml(SERVER_COUNTS.map(describeOverlap))}</div></div>
   </div>
   <p><small>Row sizes are illustrative and tokens assume about 4 characters each. The limits are Claude Code's defaults for successful text results: an MCP result over 25,000 tokens or 50,000 characters goes to a file (a warning shows above 10,000 tokens, and a server can raise its own tool's character limit); Bash output over about 30,000 characters goes to a file with a short preview.</small></p>
   <div class="ws-callout ws-kind-idea ws-track-pilot"><b class="h">The takeaway</b>The caps are a safety net, not a budget. The costly case is the middle one: big enough to hurt, small enough to stay. Bound the request at the source with a limit, a field list or paging.</div>

@@ -237,6 +237,15 @@
     return PRESETS.map(function (p, i) { return '<button type="button" data-econ-p="' + i + '">' + p[0] + "</button>"; }).join("");
   }
 
+  function promptHtml(i) { return "<b>Predict:</b> " + PRESETS[i][2]; }
+
+  /* Hidden copies of every preset prompt and the custom one, so the prompt keeps one height. */
+  function promptSizers() {
+    return PRESETS.map(function (p, i) { return promptHtml(i); }).concat(CUSTOM_PROMPT).map(function (text) {
+      return '<p aria-hidden="true">' + text + "</p>";
+    }).join("");
+  }
+
   /* ---------- selector explorer helpers (pure) ---------- */
 
   function presetValues(i) { return Object.assign({}, BASE, PRESETS[i][1]); }
@@ -314,6 +323,18 @@
     render();
   }
 
+  function selectView(ws, values) {
+    return resultView(ws && ws.select ? ws.select(descriptorFrom(values)) : null);
+  }
+
+  /* The result box is as tall as the tallest preset's result, before and after revealing. */
+  function sizeResult(box, ws) {
+    box.querySelector("[data-econ-sizes]").innerHTML = PRESETS.map(function (p, i) {
+      var view = selectView(ws, presetValues(i));
+      return "<div>" + (view.html || "") + "</div>";
+    }).join("");
+  }
+
   function initExplorer(box, ws) {
     if (!box) { return; }
     var out = box.querySelector("[data-econ-result]");
@@ -323,13 +344,13 @@
     function applyPreset(i) {
       var d = presetValues(i);
       selects.forEach(function (s) { s.value = d[s.dataset.econF]; });
-      prompt.innerHTML = "<b>Predict:</b> " + PRESETS[i][2];
+      prompt.innerHTML = promptHtml(i);
       hide();
     }
     function reveal() {
       var d = {};
       selects.forEach(function (s) { d[s.dataset.econF] = s.value; });
-      var view = resultView(ws && ws.select ? ws.select(descriptorFrom(d)) : null);
+      var view = selectView(ws, d);
       out.hidden = false;
       if (view.html) { out.innerHTML = view.html; } else { out.textContent = view.text; }
     }
@@ -341,6 +362,7 @@
     });
     box.querySelector("[data-econ-reveal]").addEventListener("click", reveal);
     applyPreset(0);
+    sizeResult(box, ws);
   }
 
   /* ---------- calculator controls and worked numbers ---------- */
@@ -395,7 +417,7 @@
   }], null, 2);
 
   var STYLE = String.raw`<style>
-.econ-hulls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.8rem;align-items:end;margin:.6rem 0}
+.econ-hulls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.8rem;align-items:stretch;margin:.6rem 0}
 .econ-hull{margin:0;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;gap:.4rem}
 .econ-hull svg{display:block;width:100%;height:auto;color:var(--fam,var(--ws-track,var(--accent)))}
 .econ-hull .econ-hull-sea{fill:none;stroke:currentColor;stroke-width:1.5;opacity:.45}
@@ -407,6 +429,9 @@
 [data-econ-calc] .ws-card,[data-econ-explorer] .ws-card{min-width:0}
 @container (max-width:52rem){.econ-hulls{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @container (max-width:24rem){.econ-hulls{grid-template-columns:1fr}}
+.econ-stack,[data-econ-sizes]{display:grid;grid-template-columns:minmax(0,1fr)}
+.econ-stack > *,[data-econ-sizes] > *{grid-area:1/1;min-width:0}
+[data-econ-sizes],.econ-stack > [aria-hidden]{visibility:hidden}
 </style>`;
 
   var html = STYLE + String.raw`
@@ -539,9 +564,9 @@
   <p>These five blocks come from decomposing one multi-task story. Pick a preset, <b>predict</b> the profile and rule, then reveal. Change any field afterwards to see what flips the result. This runs the workshop's selector rules, not a mock.</p>
   <div class="ws-options">${presetsHtml()}</div>
   <div class="ws-grid">${controlsHtml()}</div>
-  <p data-econ-prompt></p>
+  <div class="econ-stack"><p data-econ-prompt></p>${promptSizers()}</div>
   <button type="button" data-econ-reveal>Reveal selector result</button>
-  <div data-econ-result class="ws-enter" hidden></div>
+  <div class="econ-stack"><div data-econ-result class="ws-enter" hidden></div><div data-econ-sizes aria-hidden="true"></div></div>
   ${callout("warn", "Resolving a real model", "The selector, here and in <code>rung</code>, emits a model family (<code>haiku</code>, <code>sonnet</code> or <code>opus</code>) and an effort, never a model ID. Resolve the family to the current model (when these prices were checked: " +
     FAMILIES.map(function (f) { return "<code>" + MODELS[f].id + "</code>"; }).join(", ") +
     "), record the exact model and effort used, and set both explicitly in every delegation. If either silently inherits a default, the plan and the audit disagree with reality.")}

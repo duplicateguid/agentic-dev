@@ -11,7 +11,7 @@ Workshop.registerAct({
 <style>
 .a1-gauge{display:flex;flex-wrap:wrap;align-items:center;gap:1rem;margin:.6rem 0}
 .a1-cap{position:relative;flex:none;width:8.5rem;aspect-ratio:1}
-.a1-layer{--a1-fg:var(--teal);position:absolute;inset:0;opacity:0;visibility:hidden;transform:rotate(-12deg);transition:opacity var(--ws-t,220ms) ease,transform var(--ws-t,220ms) ease,visibility 0s linear var(--ws-t,220ms)}
+.a1-layer{--a1-fg:var(--teal);position:absolute;inset:0;opacity:0;visibility:hidden;transform:rotate(-12deg);transition:opacity var(--ws-leave) var(--ws-ease-leave),transform 0s linear var(--ws-leave),visibility 0s linear var(--ws-leave)}
 .a1-layer.a1-low{--a1-fg:var(--accent)}
 .a1-layer.a1-crit{--a1-fg:var(--red)}
 .a1-ring{position:absolute;inset:0;border-radius:50%;background:repeating-conic-gradient(transparent 0 12deg,var(--panel) 12deg 18deg),conic-gradient(var(--a1-fg) calc(var(--a1-charge)*1%),var(--line) 0);-webkit-mask:radial-gradient(farthest-side,transparent 60%,#000 61%);mask:radial-gradient(farthest-side,transparent 60%,#000 61%)}
@@ -20,7 +20,7 @@ Workshop.registerAct({
 .a1-read small{color:var(--mute)}
 .a1-note{flex:1 1 14rem;margin:0}
 .a1-steps{flex:1 1 14rem}
-[data-a1-cap]:has(.a1-s1.on) .a1-l1,[data-a1-cap]:has(.a1-s2.on) .a1-l2,[data-a1-cap]:has(.a1-s3.on) .a1-l3,[data-a1-cap]:has(.a1-s4.on) .a1-l4,[data-a1-cap]:has(.a1-s5.on) .a1-l5{opacity:1;visibility:visible;transform:none;transition-delay:0s}
+[data-a1-cap]:has(.a1-s1.on) .a1-l1,[data-a1-cap]:has(.a1-s2.on) .a1-l2,[data-a1-cap]:has(.a1-s3.on) .a1-l3,[data-a1-cap]:has(.a1-s4.on) .a1-l4,[data-a1-cap]:has(.a1-s5.on) .a1-l5{opacity:1;visibility:visible;transform:none;transition:opacity var(--ws-t) var(--ws-ease) var(--ws-leave),transform var(--ws-t) var(--ws-ease) var(--ws-leave),visibility 0s linear var(--ws-leave)}
 </style>
 
 <div data-ws-beat>

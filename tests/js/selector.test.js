@@ -609,6 +609,22 @@ test("the explorer applies presets, reveals results and handles a missing select
   assert.match(bare.querySelector("[data-econ-result]").textContent, /Selector not loaded/);
 });
 
+test("the explorer reserves the height of its prompts and preset results", () => {
+  const root = mountAct({ select: engineSelect });
+  const box = root.querySelector("[data-econ-explorer]");
+  const sizes = box.querySelector("[data-econ-sizes]").innerHTML;
+  econ.PRESETS.forEach((preset, i) => {
+    assert.ok(sizes.includes(`<div>${econ.describe(engineSelect(econ.descriptorFrom(econ.presetValues(i))))}</div>`), preset[0]);
+    assert.ok(actDef.html.includes(`<p aria-hidden="true"><b>Predict:</b> ${preset[2]}</p>`), preset[0]);
+  });
+  const bare = mountAct(undefined).querySelector("[data-econ-sizes]");
+  assert.equal(bare.innerHTML, "<div></div>".repeat(econ.PRESETS.length));
+});
+
+test("the hull cards stretch to one height", () => {
+  assert.match(actDef.html, /\.econ-hulls\{[^}]*align-items:stretch/);
+});
+
 test("init tolerates a root without the calculator or explorer", () => {
   assert.doesNotThrow(() => actDef.init(parseHtml("<div></div>"), { select: engineSelect }));
 });

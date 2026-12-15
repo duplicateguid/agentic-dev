@@ -349,6 +349,15 @@ class MarkupConventionTests(ActTestCase):
                 self.assertIn(f".a1-s{step}.on) .a1-l{step}", html)
         self.assertEqual(html.count('aria-label="Context capacitor:'), CAPACITOR_LAYERS)
 
+    def test_capacitor_layers_fade_through_on_the_shared_tokens(self):
+        html = self.acts[1]["html"]
+        layer = next(line for line in html.splitlines() if line.startswith(".a1-layer{"))
+        shown = next(line for line in html.splitlines() if line.startswith("[data-a1-cap]"))
+        self.assertIn("opacity var(--ws-leave) var(--ws-ease-leave)", layer)
+        self.assertIn("opacity var(--ws-t) var(--ws-ease) var(--ws-leave)", shown)
+        for line in (layer, shown):
+            self.assertNotRegex(line, r"var\(--ws-[\w-]+,|\d+m?s ease")
+
 
 if __name__ == "__main__":
     unittest.main()
