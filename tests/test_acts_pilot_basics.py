@@ -288,6 +288,10 @@ class PlaybookCloneTests(ActTestCase):
         self.assertIn("0.4.0", opening)
         self.assertIn(RUNG_PREREQUISITE, copyable)
 
+    def test_key_table_says_the_beat_keys_step_through_stages_first(self):
+        self.assertIn("Next / previous beat; a walkthrough or the star map steps through its stages first",
+                      self.acts[0]["html"])
+
     def test_opening_poll_is_a_show_of_hands(self):
         self.assertNotIn("stays in this browser", self.acts[0]["html"])
 

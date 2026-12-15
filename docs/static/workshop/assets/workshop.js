@@ -34,6 +34,8 @@
   var PRESSED = "aria-pressed";
   var LIVE = "aria-live";
   var LEAVING = "ws-leaving";
+  /* Sent to the current beat before a beat key moves on; see advance(). */
+  var ADVANCE_EVENT = "ws:advance";
   /* Longer than motion.css's --ws-leave, so it only acts when no transitionend came. */
   var LEAVE_FALLBACK_MS = 150;
   var MARK_CLASS = "ws-mark";
@@ -465,7 +467,7 @@
     var marks = steps.map(function (s, k) { return stepMarker(s, k, steps.length, go); });
     function go(target) {
       var next = Math.max(0, Math.min(steps.length - 1, target));
-      if (next === i) { return; }
+      if (next === i) { return false; }
       var dir = next > i ? "forward" : "back";
       var outgoing = steps[i];
       i = next;
@@ -473,6 +475,7 @@
       leave(outgoing);
       showStep(steps, marks, position, i);
       el.dispatchEvent(new global.CustomEvent("ws:step", { bubbles: true, detail: { index: i, count: steps.length, dir: dir } }));
+      return true;
     }
     marks.forEach(function (mark) { row.appendChild(mark); });
     bar.appendChild(row);
@@ -482,6 +485,18 @@
       b.addEventListener("click", function () { go(i + Number(b.getAttribute("data-dir"))); });
     });
     showStep(steps, marks, position, i);
+    listenForAdvance(el, function (by) { return go(i + by); });
+  }
+
+  /* A stepper takes the beat keys of the beat it is in. Listeners run in wiring order, which is document order,
+     so the first stepper that can still move takes the key. One that is not on show is passed over. */
+  function listenForAdvance(el, move) {
+    var beat = el.closest(BEAT_SEL);
+    if (!beat) { return; }
+    beat.addEventListener(ADVANCE_EVENT, function (e) {
+      if (e.defaultPrevented || el.offsetParent === null || el.closest("[inert]")) { return; }
+      if (move(e.detail.dir === "forward" ? 1 : -1)) { e.preventDefault(); }
+    });
   }
 
   function wireComponents(root) {
@@ -685,6 +700,15 @@
     }
     state.beat = next;
     focusBeat(beats[next]);
+  }
+
+  /* A beat key: a widget in the current beat moves one stage if it can, and only otherwise does the beat change. */
+  function advance(dir) {
+    var beat = currentBeat();
+    var event = beat && new global.CustomEvent(ADVANCE_EVENT,
+      { bubbles: true, cancelable: true, detail: { dir: dir > 0 ? "forward" : "back" } });
+    if (event && !beat.dispatchEvent(event)) { return; }
+    step(dir);
   }
 
   function jump(order) {
@@ -1112,8 +1136,8 @@
   function cycleFilter() { setFilter(FILTERS[(FILTERS.indexOf(state.filter) + 1) % FILTERS.length]); }
 
   var KEYS = {
-    ArrowRight: function () { step(1); }, " ": function () { step(1); },
-    ArrowLeft: function () { step(-1); },
+    ArrowRight: function () { advance(1); }, " ": function () { advance(1); },
+    ArrowLeft: function () { advance(-1); },
     k: cycleFilter, t: toggleTheme,
     o: function () { setOptional(!state.showOptional); },
     "+": function () { setFont(state.font + FONT_STEP); }, "=": function () { setFont(state.font + FONT_STEP); },

@@ -132,8 +132,8 @@ wording can change freely. Ids start with a digit: use `document.getElementById(
 
 | Key | Action |
 | --- | --- |
-| `→` / `Space` | Next beat |
-| `←` | Previous beat |
+| `→` / `Space` | Next stage of the current beat's stepper or star map, then next beat |
+| `←` | Previous stage, then previous beat |
 | `0`–`8` | Jump to section 0–8 |
 | `A`, `B`, `C`… | Choose that option in the current beat's poll or quiz |
 | `K` | Cycle track filter (All → Pilot → Fleet Commander) |
@@ -141,6 +141,9 @@ wording can change freely. Ids start with a digit: use `document.getElementById(
 | `T` | Toggle light / dark theme |
 | `M` | Turn motion off / on |
 | `O` | Show / hide optional beats |
+
+A stepper or the star map in the current beat takes these keys until it reaches its last (or
+first) stage, and keeps that stage when you leave and return.
 
 `Space` advances only when a control does not have keyboard focus; a focused button (reached with
 `Tab`) is activated by `Space` or `Enter` as usual. Clicking a control with the mouse releases
@@ -196,7 +199,7 @@ Declarative components, wired by the engine:
 | `[data-ws-quiz]` + buttons with `data-correct="true|false"` (optional `data-feedback`) | Instant feedback, shown in one place after the last option so no option moves |
 | `pre[data-ws-copy]` | Copy button (copies the attribute value, or the text) |
 | `details.ws-drawer` | Collapsible reference |
-| `[data-ws-stepper]` + `[data-ws-step]` children (an `h4` per step) | Prev/next stepper with step markers; fires `ws:step` |
+| `[data-ws-stepper]` + `[data-ws-step]` children (an `h4` per step) | Prev/next stepper with step markers; fires `ws:step`; the beat keys step it before changing beat |
 | `ol[data-ws-flow]` (`="loop"` for a return connector) | Flow diagram, one node per `<li>`; follows a surrounding stepper |
 | `.ws-callout.ws-track-pilot` / `.ws-callout.ws-track-fleet` | Track-coloured callout; put a heading in `<b class="h">` |
 | `[data-ws-optional]` | Beat hidden by `O` |

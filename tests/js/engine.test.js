@@ -1270,3 +1270,88 @@ test("a section registered after start-up renders and honours a pending link", (
   assert.equal(lastUrl(), "#" + LATE_ID);
   assert.ok($("#ws-rail").innerHTML.includes('href="#act-08"'));
 });
+
+/* ---------- beat keys step through a beat's stages first (block K1) ---------- */
+
+const step3 = '<div data-ws-step><h4>1</h4></div><div data-ws-step><h4>2</h4></div><div data-ws-step><h4>3</h4></div>';
+const step2 = '<div data-ws-step><h4>1</h4></div><div data-ws-step><h4>2</h4></div>';
+
+/* Registered by the first test that needs it, after the tests above, so that their beat counts are unaffected. */
+let keysAct = false;
+function registerKeysAct() {
+  if (keysAct) { return; }
+  keysAct = true;
+  ws.registerAct({ order: 9, track: FLEET, title: "Keys", html: `
+<div data-ws-beat id="k-before"><p>before</p></div>
+<div data-ws-beat data-ws-stepper id="k-walk">${step3}</div>
+<div data-ws-beat id="k-pair"><div data-ws-stepper hidden id="k-unshown">${step2}</div>
+<div data-ws-stepper id="k-first">${step2}</div><div data-ws-stepper id="k-second">${step2}</div>
+<input id="k-input"><button id="k-button">b</button><select id="k-select"></select><a href="#x" id="k-link">x</a></div>
+<div data-ws-beat id="k-after"><p>after</p></div>` });
+}
+
+const shownStep = (id) => $all("#" + id + " [data-ws-step]").findIndex((s) => s.classList.contains("on"));
+const at = (id) => { registerKeysAct(); reset(); $("#" + id).classList.add(CURRENT); };
+const rewind = (id) => { registerKeysAct(); $all("#" + id + " .ws-stepmark")[0].click(); };
+const keysAndState = (keys, id) => keys.map((key) => {
+  assert.equal(press(key).defaultPrevented, true, key);
+  return [current()[0], shownStep(id)];
+});
+
+test("beat keys step a stepper to its end before changing beat, in both directions", () => {
+  rewind("k-walk");
+  at("k-walk");
+  assert.deepEqual(keysAndState(["ArrowRight", " ", "ArrowRight"], "k-walk"),
+    [["k-walk", 1], ["k-walk", 2], ["k-pair", 2]], "first, middle and last step");
+  assert.equal(shownStep("k-walk"), 2, "the step is kept after leaving");
+  press("ArrowLeft");
+  assert.deepEqual(current(), ["k-walk"], "with every stepper in the pair at its start, back changes beat");
+  assert.equal(shownStep("k-walk"), 2, "and returning keeps the step");
+  assert.deepEqual(keysAndState(["ArrowLeft", "ArrowLeft", "ArrowLeft"], "k-walk"),
+    [["k-walk", 1], ["k-walk", 0], ["k-before", 0]]);
+});
+
+test("the first stepper on show that can still move takes the key", () => {
+  rewind("k-first");
+  rewind("k-second");
+  at("k-pair");
+  const state = () => [shownStep("k-unshown"), shownStep("k-first"), shownStep("k-second")];
+  press("ArrowRight");
+  assert.deepEqual(state(), [0, 1, 0]);
+  press(" ");
+  assert.deepEqual(state(), [0, 1, 1]);
+  press("ArrowLeft");
+  assert.deepEqual(state(), [0, 0, 1], "back also goes to the first that can move");
+  press("ArrowLeft");
+  assert.deepEqual(state(), [0, 0, 0]);
+  assert.deepEqual(current(), ["k-pair"]);
+});
+
+test("a stepper inside an inert box is passed over", () => {
+  rewind("k-first");
+  rewind("k-second");
+  at("k-pair");
+  $("#k-first").setAttribute("inert", "");
+  press("ArrowRight");
+  $("#k-first").removeAttribute("inert");
+  assert.deepEqual([shownStep("k-first"), shownStep("k-second")], [0, 1]);
+});
+
+test("a focused control keeps its own meaning for a beat key", () => {
+  rewind("k-first");
+  at("k-pair");
+  const cases = [["#k-input", "ArrowRight"], ["#k-select", "ArrowRight"], ["#k-button", " "], ["#k-link", " "]];
+  for (const [selector, key] of cases) {
+    assert.equal(press(key, { target: $(selector) }).defaultPrevented, false, selector);
+  }
+  assert.equal(shownStep("k-first"), 0);
+  assert.deepEqual(current(), ["k-pair"]);
+});
+
+test("with no beat current a key moves beats as before and steps nothing", () => {
+  rewind("k-walk");
+  reset();
+  press("ArrowRight");
+  assert.deepEqual(current(), ["intro"]);
+  assert.equal(shownStep("k-walk"), 0);
+});

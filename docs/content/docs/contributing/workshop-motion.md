@@ -73,6 +73,18 @@ Steppers need no markup.
 - A section that swaps its own content this way, such as section 07's captions, calls
   `Workshop.leaver(items)` once and passes each outgoing item to the function it returns.
 
+### Beat keys
+
+Before a beat key (`→`, `Space`, `←`) changes beat, the engine dispatches a cancelable, bubbling
+`ws:advance` event on the current beat, with `detail.dir` set to `"forward"` or `"back"`. A widget
+that can move in that direction moves one stage and calls `preventDefault()`; the beat changes only
+when none did. The event starts at the beat, so a widget inside one listens on the beat, not on
+itself, and leaves an event that is already `defaultPrevented` alone.
+
+Engine steppers do this already: with several in one beat, the first in document order that can
+still move takes the key, and one that is not on show is passed over. Section 07's star map does the
+same for its stages.
+
 ## Custom properties
 
 Every transition and animation in `motion.css` and `workshop.css` takes its timing from these.

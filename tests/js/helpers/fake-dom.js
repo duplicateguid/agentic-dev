@@ -208,8 +208,13 @@ class Element extends Target {
   select() { Element.selected = this; }
   click() { this.fire("click"); }
 
+  /* Like the DOM's: listeners see the event's detail, and the result is false once one cancels it. */
   dispatchEvent(event) {
-    for (let node = this; node; node = event.bubbles ? node.parentElement : null) node.fire(event.type);
+    let prevented = false;
+    for (let node = this; node; node = event.bubbles ? node.parentElement : null) {
+      prevented = node.fire(event.type, { detail: event.detail, defaultPrevented: prevented }).defaultPrevented;
+    }
+    return !(event.cancelable && prevented);
   }
 }
 
