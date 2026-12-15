@@ -52,7 +52,7 @@ const OPENING = `
 <div data-ws-beat data-ws-reveal id="no-answer"><button>Nothing to show</button></div>
 <div data-ws-beat data-ws-quiz id="quiz"><button data-correct="false" data-feedback="Try again.">A</button><button data-correct="true">B</button><button data-correct="false">C</button></div>
 <pre data-ws-copy id="plain">task check
-</pre><pre data-ws-copy="explicit text" id="explicit">shown</pre>
+</pre><pre data-ws-copy="explicit text" id="explicit">shown</pre><pre data-ws-copy data-ws-kind="output" id="output">done</pre><pre data-ws-copy data-ws-kind="shell" id="shell">ls</pre>
 <div data-ws-beat data-ws-stepper id="stepper"><h3>Steps</h3><div data-ws-step><h4>Step one</h4></div><div data-ws-step><h4>Step two</h4></div></div>
 <div data-ws-stepper id="no-steps"></div>
 <div data-ws-beat id="tables"><h3>Why can't a heading be very long and still get a short, readable link for people</h3>
@@ -499,6 +499,13 @@ test("copy uses the clipboard, falls back, reports failure and then resets", asy
   }
   assert.equal(written[0], "task check", "the button's own label and trailing space are not copied");
   assert.equal($("textarea"), null, "the fallback textarea is removed");
+});
+
+test("an output block gets no copy button, other kinds do", () => {
+  const cases = [["#output", false], ["#shell", true], ["#plain", true]];
+  for (const [id, expected] of cases) {
+    assert.equal(Boolean($(id + " .ws-copy")), expected, id);
+  }
 });
 
 test("copy prefers the attribute's own text", () => {

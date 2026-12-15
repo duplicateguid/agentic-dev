@@ -3,6 +3,8 @@
 The theme checks read the stylesheet as text: token contrast (WCAG 2.1) in both themes, the class and
 variable contract the acts rely on, reduced motion, and the offline guarantee.
 """
+import itertools
+import math
 import re
 import unittest
 
@@ -29,16 +31,33 @@ ON_ACCENT = "--on-accent"
 TEAL = "--teal"
 RED = "--red"
 GREEN = "--green"
+VIOLET = "--violet"
+BLUE = "--blue"
+CURRENT = "--current"
 
 AA_TEXT = 4.5
 AA_NON_TEXT = 3.0
-SURFACES = (BG, PANEL, PANEL2)
+CHIP = "--chip"
+ROW_SURFACES = ("--row", "--row-hover")
+SURFACES = (BG, PANEL, PANEL2, "--panel-lift", CHIP, *ROW_SURFACES, "--head", "--grad-from", "--grad-to")
+FAMILIES = ("haiku", "sonnet", "opus", "fable")
+FAMILY_TOKENS = tuple(f"--fam-{name}" for name in FAMILIES)
+CALLOUT_KINDS = ("idea", "warn", "next")
+CODE_KINDS = ("shell", "prompt", "file", "output")
+# Machado et al. (2009) full-severity dichromacy matrices, applied to linear RGB.
+VISION = {
+    "normal": ((1, 0, 0), (0, 1, 0), (0, 0, 1)),
+    "protan": ((0.152286, 1.052583, -0.204868), (0.114503, 0.786281, 0.099216), (-0.003882, -0.048116, 1.051998)),
+    "deutan": ((0.367322, 0.860646, -0.227968), (0.280085, 0.672501, 0.047413), (-0.01182, 0.04294, 0.968881)),
+    "tritan": ((1.255528, -0.076749, -0.178779), (-0.078411, 0.930809, 0.147602), (0.004733, 0.691367, 0.3039)),
+}
+MIN_FAMILY_DISTANCE = 15.0
 TRACK_VARIABLES = ("--ws-track-pilot", "--ws-track-fleet")
 TEXT_TOKENS = (
-    INK, MUTE, ACCENT, TEAL, RED, GREEN, "--violet", "--blue",
-    *TRACK_VARIABLES,
+    INK, MUTE, ACCENT, TEAL, RED, GREEN, VIOLET, BLUE,
+    *TRACK_VARIABLES, *FAMILY_TOKENS,
 )
-CONTROL_TOKENS = ("--ctl", ACCENT)
+CONTROL_TOKENS = ("--ctl", ACCENT, CURRENT)
 # Tinted backgrounds: (tint token, percent, base surface, text tokens drawn on it).
 TINTS = (
     (ACCENT, 16, PANEL2, (INK, MUTE, TEAL, ACCENT)),
@@ -52,7 +71,9 @@ CONTRACT_CLASSES = (
     "ws-hidden", "ws-hide-optional", "ws-kicker", "ws-layout", "ws-main", "ws-notice", "ws-nw",
     "ws-options", "ws-out", "ws-rail", "ws-stepnav", "ws-tablewrap", "ws-toc", "ws-toc-k",
     "ws-toc-sec", "ws-top", "ws-track-fleet", "ws-track-pilot", "ws-trackgoal", "ws-tracks",
-    "ws-trk", "ws-wide",
+    "ws-trk", "ws-wide", "ws-num", "ws-fam",
+    *(f"ws-fam-{name}" for name in FAMILIES),
+    *(f"ws-kind-{name}" for name in CALLOUT_KINDS),
 )
 EXTERNAL_REFERENCES = ("url(", "@import", "http://", "https://")
 COLOR_MIX = "color-mix("
@@ -109,6 +130,17 @@ def contrast(first, second):
 def mix(tint, percent, base):
     """``color-mix(in srgb, tint percent%, base)``."""
     return tuple(round((t * percent + b * (100 - percent)) / 100) for t, b in zip(tint, base))
+
+
+def lab(rgb, matrix):
+    """CIE L*a*b* of ``rgb`` as seen through a colour-vision ``matrix``."""
+    linear = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in (v / 255 for v in rgb)]
+    r, g, b = (min(1.0, max(0.0, sum(k * v for k, v in zip(row, linear)))) for row in matrix)
+    x = (0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047
+    y = 0.2126 * r + 0.7152 * g + 0.0722 * b
+    z = (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883
+    fx, fy, fz = (t ** (1 / 3) if t > 0.008856 else 7.787 * t + 16 / 116 for t in (x, y, z))
+    return (116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz))
 
 
 class WorkshopEngineTests(unittest.TestCase):
@@ -169,6 +201,47 @@ class ContrastTests(unittest.TestCase):
                     with self.subTest(theme=theme, text=text, tint=tint, percent=percent):
                         self.assert_contrast(theme, colour(tokens, text), background, AA_TEXT,
                                              f"{text} on {percent}% {tint} over {base}")
+
+
+class FamilyColourTests(unittest.TestCase):
+    def test_families_are_told_apart_with_common_colour_vision_deficiencies(self):
+        for theme, tokens in themes().items():
+            colours = [colour(tokens, name) for name in FAMILY_TOKENS]
+            for vision, matrix in VISION.items():
+                for first, second in itertools.combinations(range(len(colours)), 2):
+                    with self.subTest(theme=theme, vision=vision, pair=(FAMILIES[first], FAMILIES[second])):
+                        distance = math.dist(lab(colours[first], matrix), lab(colours[second], matrix))
+                        self.assertGreaterEqual(distance, MIN_FAMILY_DISTANCE)
+
+    def test_each_family_has_its_own_shape(self):
+        css = read(STYLESHEET)
+        shapes = [re.search(rf"\.ws-fam-{name}\{{--shape:([^}}]+)\}}", css).group(1) for name in FAMILIES]
+        self.assertEqual(len(set(shapes)), len(FAMILIES))
+
+
+class MarkupConventionTests(unittest.TestCase):
+    def setUp(self):
+        self.css = read(STYLESHEET)
+
+    def test_every_code_kind_has_a_header_bar(self):
+        for kind in CODE_KINDS:
+            with self.subTest(kind=kind):
+                self.assertIn(f"pre[data-ws-kind={kind}]::before{{content:", self.css)
+        self.assertIn("attr(data-ws-file)", self.css)
+
+    def test_table_and_chip_rules_use_the_tokens(self):
+        for rule in (
+            "tr:nth-child(even) > :is(td,th[scope=row]){background:var(--row)}",
+            "tr:hover > :is(td,th[scope=row]){background:var(--row-hover)}",
+            "code:not(pre code){background:var(--chip)",
+        ):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, self.css)
+
+    def test_every_section_order_has_an_opener_tile(self):
+        for order in range(len(re.findall(r'id="act-\d\d"', read(INDEX)))):
+            with self.subTest(order=order):
+                self.assertIn(f'.ws-act[data-order="{order}"]{{--ws-n:"{order:02d}"}}', self.css)
 
 
 class ThemeContractTests(unittest.TestCase):

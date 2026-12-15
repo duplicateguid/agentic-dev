@@ -182,6 +182,7 @@
   }
 
   function wireCopy(pre) {
+    if (pre.getAttribute("data-ws-kind") === "output") { return; }
     var btn = document.createElement("button");
     btn.type = "button";
     btn.className = "ws-copy";
