@@ -137,35 +137,20 @@ wording can change freely. Ids start with a digit: use `document.getElementById(
 
 ## Keyboard shortcuts
 
-| Key | Action |
-| --- | --- |
-| `→` / `Space` | Next stage of the current beat's stepper or star map, then next beat |
-| `←` | Previous stage, then previous beat |
-| `0`–`8` | Jump to section 0–8 |
-| `A`, `B`, `C`… | Choose that option in the current beat's quiz, or add one to it in a poll |
-| `K` | Cycle track filter (All → Pilot → Fleet Commander) |
-| `+` / `-` (or `A+` / `A−`) | Increase / decrease text size |
-| `T` | Toggle light / dark theme |
-| `M` | Turn motion off / on |
-| `O` | Show / hide optional beats |
+The keys, and how they behave with steppers, focus and quiz letters, are listed once, in the
+[Keys section of the Presenting page]({{< relref "/docs/presenting" >}}#keys). Change that table
+when you change a key: `tests/test_presenting_keys.py` compares it with the footer and the engine.
+Contributors also need to know:
 
-A stepper or the star map in the current beat takes these keys until it reaches its last (or
-first) stage, and keeps that stage when you leave and return.
-
-`Space` advances only when a control does not have keyboard focus; a focused button (reached with
-`Tab`) is activated by `Space` or `Enter` as usual. Clicking a control with the mouse releases
-focus, so `Space` keeps advancing. Rail entries are keyboard-reachable with `Tab` and open with
-`Enter`. If the clipboard is unavailable (for example inside the docs iframe), a copy button
-shows "Copy failed — select manually".
-
-A letter that names an option of the current beat takes priority over the same letter's page
-shortcut.
-
-Theme, text size, track filter, motion and optional-beat preference are remembered in
-`localStorage` where the browser allows it. Poll tallies, quiz answers, reveals and stepper
-positions are not remembered: every load starts clean. A remembered filter that is no longer a track id (for example
-`junior`, `intermediate`, `advanced` or `senior` from the earlier three-track layout) falls back
-to `All`.
+- Rail entries are reachable with `Tab` and open with `Enter`.
+- If the clipboard is unavailable (for example inside the docs iframe), a copy button shows
+  "Copy failed — select manually".
+- Theme, text size, track filter, optional beats and motion are stored in `localStorage`, where the
+  browser allows it, as `agentic-workshop:theme`, `agentic-workshop:font`,
+  `agentic-workshop:filter`, `agentic-workshop:optional` and `agentic-workshop:motion`. Poll
+  tallies, quiz answers, reveals and stepper positions are never stored.
+- A stored filter that is no longer a track id (for example `junior`, `intermediate`, `advanced`
+  or `senior` from the earlier three-track layout) falls back to `All`.
 
 ## Authoring a section
 
