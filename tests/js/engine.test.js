@@ -799,6 +799,41 @@ test("a natural stepper is wired like any other: one step on show and one fading
   }
 });
 
+test("sections mark a choice of their own as a quiz does", () => {
+  const cases = [[true, "right", " ✓ Correct"], [false, "wrong", " ✗ Not quite"]];
+  for (const [ok, kind, text] of cases) {
+    const option = new Element("button");
+    ws.markOption(option, ok);
+    assert.equal(option.className, kind);
+    assert.deepEqual(option.querySelectorAll(".ws-mark").map((mark) => mark.textContent), [text]);
+  }
+});
+
+test("sections fade swapped content out with the stepper's own leave", () => {
+  const items = [new Element("div"), new Element("div")];
+  const marked = () => items.map((item) => item.classList.contains("ws-leaving"));
+  const leave = ws.leaver(items);
+  flush();
+  leave(items[0]);
+  assert.deepEqual(marked(), [false, false], "nothing is marked without motion");
+  globalThis.WorkshopMotion = { enabled: () => true };
+  try {
+    leave(items[0]);
+    leave(items[1]);
+    assert.deepEqual(marked(), [false, true], "a second swap ends the first leave");
+    assert.equal(timers.size, 1, "the earlier timer is cancelled");
+    items[1].fire("transitionend", { target: new Element("p") });
+    assert.deepEqual(marked(), [false, true], "a child's transition does not end it");
+    items[1].fire("transitionend");
+    assert.deepEqual(marked(), [false, false]);
+    leave(items[0]);
+    flush();
+    assert.deepEqual(marked(), [false, false], "the fallback ends it without a transitionend");
+  } finally {
+    delete globalThis.WorkshopMotion;
+  }
+});
+
 test("answers, tallies and steps are never stored", () => {
   const before = JSON.stringify([...stored]);
   clickOn("#poll .ws-choice");

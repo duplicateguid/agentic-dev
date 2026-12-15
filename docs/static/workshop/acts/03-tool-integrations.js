@@ -67,8 +67,6 @@
     ["Block writes to externally owned test folders in one repository.", 3, "A project-level hook enforces it."],
     ["Steps for preparing a quarterly documentation release.", 1, "Niche and occasional: a skill."]
   ];
-  var RIGHT = "right", WRONG = "wrong";
-  var MARKS = { right: "\u2713 Correct", wrong: "\u2717 Not quite" };
   var CHECK_DONE = "✓ Pilot midpoint reached — on to Section 04.";
 
   function press(buttons, chosen) {
@@ -102,15 +100,6 @@
     render();
   }
 
-  /* Marks a sort option as the quizzes do: a class for the colour plus a tick or cross and a word. */
-  function mark(el, kind) {
-    el.classList.toggle(kind, true);
-    var tag = document.createElement("span");
-    tag.className = "ws-mark";
-    tag.textContent = " " + MARKS[kind];
-    el.appendChild(tag);
-  }
-
   function buildCard(card, index, answer) {
     var row = document.createElement("div");
     row.className = "ws-card a03-sort";
@@ -120,6 +109,7 @@
     opts.className = "ws-options a03-opts";
     var feedback = document.createElement("small");
     feedback.className = "ws-feedback";
+    feedback.setAttribute("aria-live", "polite");
     var done = false;
     OPTS.forEach(function (label, i) {
       var b = document.createElement("button");
@@ -130,8 +120,8 @@
         if (done) { return; }
         done = true;
         var ok = i === card[1];
-        mark(b, ok ? RIGHT : WRONG);
-        if (!ok) { mark(opts.children[card[1]], RIGHT); }
+        Workshop.markOption(b, ok);
+        if (!ok) { Workshop.markOption(opts.children[card[1]], true); }
         feedback.textContent = (ok ? "✓ " : "✗ " + OPTS[card[1]] + " — ") + card[2];
         answer(ok);
       });
@@ -197,8 +187,6 @@
 .a03-sort p{margin:0 0 .4rem}
 .a03-sort button.ws-choice{display:inline-block;width:auto;padding-left:.8rem}
 .a03-sort button.ws-choice::before{content:none}
-.a03-sort button.ws-choice.right{border-color:var(--green);box-shadow:inset 0 0 0 2px var(--green);background:color-mix(in srgb,var(--green) 18%,var(--panel2))}
-.a03-sort button.ws-choice.wrong{border-color:var(--red);box-shadow:inset 0 0 0 2px var(--red);background:color-mix(in srgb,var(--red) 18%,var(--panel2))}
 .a03-check label{display:block;min-height:44px;padding:.4rem 0}
 .a03-meter{height:10px;background-color:var(--line);overflow:hidden}
 .a03-meter i{display:block;height:100%;background-color:var(--ws-track-pilot);transform-origin:left;transform:scaleX(0);transition:transform var(--ws-t) var(--ws-ease)}

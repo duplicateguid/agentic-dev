@@ -70,6 +70,8 @@ Steppers need no markup.
   incoming one fades in from the side it comes from (`--ws-t`, `--ws-slide`).
 - A click during a change ends it at once and starts the new one. `ws-leaving` is removed on
   `transitionend`, or by a timer when none fires.
+- A section that swaps its own content this way, such as section 07's captions, calls
+  `Workshop.leaver(items)` once and passes each outgoing item to the function it returns.
 
 ## Custom properties
 

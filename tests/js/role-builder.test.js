@@ -5,6 +5,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
+const { loadEngine } = require("./helpers/engine-api");
 
 const ACTS = path.join(__dirname, "..", "..", "docs", "static", "workshop", "acts");
 const GENERIC_TIERS = /\b(fast|efficient|balanced|reasoning|model_tier)\b/i;
@@ -31,9 +32,11 @@ const READ_TOOLS = "Read, Grep, Glob";
 const VIA_MCP = "mcp";
 const VIA_CLI = "cli";
 
+const { markOption } = loadEngine({});
+
 function loadAct(file) {
   let def = null;
-  globalThis.Workshop = { registerAct: (registered) => { def = registered; } };
+  globalThis.Workshop = { registerAct: (registered) => { def = registered; }, markOption };
   require(path.join(ACTS, file));
   return def;
 }
@@ -54,7 +57,10 @@ function element(attributes = {}) {
     classes: new Set(),
     selectors: {},
     lists: {},
-    classList: { toggle: (name, on) => (on ? el.classes.add(name) : el.classes.delete(name)) },
+    classList: {
+      add: (name) => { el.classes.add(name); },
+      toggle: (name, on) => (on ? el.classes.add(name) : el.classes.delete(name))
+    },
     getAttribute: (name) => (name in el.attributes ? el.attributes[name] : null),
     setAttribute: (name, value) => { el.attributes[name] = String(value); },
     appendChild: (child) => { el.children.push(child); },
@@ -335,6 +341,22 @@ test("the card sort scores the first answer only and marks the right one", () =>
     assert.equal(marksOf(button), text);
   }
   delete globalThis.document;
+});
+
+test("each card announces its feedback politely", () => {
+  const { root, host } = sortDom();
+  globalThis.document = { createElement: () => element() };
+  tools.init(root);
+  for (const row of host.children) {
+    assert.equal(row.children[2].getAttribute("aria-live"), "polite");
+  }
+  delete globalThis.document;
+});
+
+test("the card sort takes its marks and mark styles from the engine", () => {
+  assert.doesNotMatch(tools.html, /button\.ws-choice\.(right|wrong)/);
+  assert.match(tools.html, /\.a03-sort button\.ws-choice::before\{content:none\}/);
+  assert.match(tools.html, /\.a03-sort button\.ws-choice\{[^}]*width:auto/);
 });
 
 test("every sort option is the answer to some card", () => {

@@ -394,23 +394,24 @@
   /* motion.js loads after this file, so ask when the step happens. */
   function motionOn() { return Boolean(global.WorkshopMotion && global.WorkshopMotion.enabled()); }
 
-  function clearLeaving(steps) {
-    steps.forEach(function (s) { s.classList.remove(LEAVING); });
-  }
-
-  /* With motion off no transitionend fires, so the outgoing step is never marked as leaving. A transition that
-     starts from an invisible step fires none either, so a timer ends it too. Returns that timer. */
-  function markLeaving(steps, outgoing) {
-    clearLeaving(steps);
-    if (!motionOn()) { return 0; }
-    outgoing.classList.add(LEAVING);
-    return global.setTimeout(function () { clearLeaving(steps); }, LEAVE_FALLBACK_MS);
-  }
-
-  function endLeaving(step) {
-    step.addEventListener("transitionend", function (e) {
-      if (e.target === step) { step.classList.remove(LEAVING); }
+  /* Returns leave(outgoing) for items that share one cell: it marks the outgoing one as leaving until its own
+     transition ends. With motion off no transitionend fires, so nothing is marked. A transition that starts from an
+     invisible item fires none either, so a timer ends it too. */
+  function leaver(items) {
+    var timer = 0;
+    function settle() { items.forEach(function (item) { item.classList.remove(LEAVING); }); }
+    items.forEach(function (item) {
+      item.addEventListener("transitionend", function (e) {
+        if (e.target === item) { item.classList.remove(LEAVING); }
+      });
     });
+    return function (outgoing) {
+      global.clearTimeout(timer);
+      settle();
+      if (!motionOn()) { return; }
+      outgoing.classList.add(LEAVING);
+      timer = global.setTimeout(settle, LEAVE_FALLBACK_MS);
+    };
   }
 
   function stepMarker(step, index, count, onPick) {
@@ -452,7 +453,7 @@
     var steps = $all("[data-ws-step]", el);
     if (!steps.length) { return; }
     var i = 0;
-    var leaveTimer = 0;
+    var leave = leaver(steps);
     var bar = make("div", "ws-stepbar");
     var row = make("div", "ws-stepmarks");
     var nav = make("div", "ws-stepnav");
@@ -466,8 +467,7 @@
       var outgoing = steps[i];
       i = next;
       el.setAttribute("data-ws-dir", dir);
-      global.clearTimeout(leaveTimer);
-      leaveTimer = markLeaving(steps, outgoing);
+      leave(outgoing);
       showStep(steps, marks, position, i);
       el.dispatchEvent(new global.CustomEvent("ws:step", { bubbles: true, detail: { index: i, count: steps.length, dir: dir } }));
     }
@@ -475,7 +475,6 @@
     bar.appendChild(row);
     bar.appendChild(nav);
     placeControls(el, bar, stackSteps(steps));
-    steps.forEach(endLeaving);
     $all("button", nav).forEach(function (b) {
       b.addEventListener("click", function () { go(i + Number(b.getAttribute("data-dir"))); });
     });
@@ -1124,6 +1123,8 @@
     normFilter: normFilter,
     trackClass: trackClass,
     trackGoal: trackGoalText,
+    markOption: markOption,
+    leaver: leaver,
     acts: function () { return acts.slice(); },
     setFilter: setFilter,
     jump: jump,
