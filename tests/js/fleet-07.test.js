@@ -80,7 +80,7 @@ function textBox(x, baseline, size, text) {
 
 /* The estimated box of every star's label and sub-label. */
 function textBoxes(svg) {
-  const stars = svg.matchAll(/translate\((\d+) (\d+)\)"><circle r="9"><\/circle><text y="(-?\d+)">([^<]*)<\/text><text class="f7-sub" y="(\d+)">([^<]*)<\/text>/g);
+  const stars = svg.matchAll(/translate\((\d+) (\d+)\)"><circle r="9"><\/circle><text y="(-?\d+)">([^<]*)<\/text><text class="f7-sub[^"]*" y="(\d+)">([^<]*)<\/text>/g);
   return Array.from(stars).flatMap(([, x, y, labelY, label, subY, sub]) => [
     textBox(Number(x), Number(y) + Number(labelY), LABEL_SIZE, label),
     textBox(Number(x), Number(y) + Number(subY), SUB_SIZE, sub)
@@ -235,6 +235,33 @@ test("the map's lit colours and opacity use their own durations and the caption 
   assert.match(fleets.html, /\.f7-captions > div\.on\{animation:ws-slide-in var\(--ws-t\) var\(--ws-ease\) var\(--ws-leave\) backwards\}/);
   assert.match(fleets.html, /\.f7-captions > div\.ws-leaving\{visibility:visible;transition:opacity var\(--ws-leave\) var\(--ws-ease-leave\)\}/);
   assert.doesNotMatch(fleets.html, /\.f7-route\.on\{[^}]*stroke-dasharray/);
+});
+
+test("model labels carry their family's colour and mark, other labels neither", () => {
+  const families = { plan: ["opus", "\u25C6"], coord: ["sonnet", "\u25A0"], rev: ["opus", "\u25C6"] };
+  for (const layout of layoutsOf(map.render(data))) {
+    for (const node of data.nodes) {
+      const [family, mark] = families[node.id] || [];
+      const classes = family ? "f7-sub f7-model ws-fam-" + family : "f7-sub";
+      const line = '<text class="' + classes + '" y="33">' + (mark ? mark + " " : "") + map.escapeText(node.sub) + "</text>";
+      assert.ok(layout.svg.includes(line), layout.name + " " + node.id);
+    }
+    assert.equal((layout.svg.match(/f7-model/g) || []).length, Object.keys(families).length, layout.name);
+  }
+  assert.match(fleets.html, /\.f7-star text\.f7-model\{fill:var\(--fam\);/);
+});
+
+test("labels are outlined in the background colour, over the routes", () => {
+  assert.match(fleets.html, /\.f7-star text\{[^}]*paint-order:stroke;stroke:var\(--panel2\);stroke-width:6px;/);
+  for (const layout of layoutsOf(map.render(data))) {
+    assert.ok(layout.svg.lastIndexOf("<line") < layout.svg.indexOf("<text"), layout.name);
+  }
+});
+
+test("print lists every stage's caption, numbered, under the map", () => {
+  const print = fleets.html.split("\n").find((line) => line.trim().startsWith("@media print{"));
+  assert.match(print, /\.f7-captions\{display:block;/);
+  assert.match(print, /\.f7-captions > div\{display:list-item;list-style:decimal;visibility:visible;opacity:1\}/);
 });
 
 test("every stage's caption shares one cell, so the caption keeps the longest one's height", () => {

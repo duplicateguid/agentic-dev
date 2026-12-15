@@ -36,6 +36,7 @@ LIT_LABEL = ".f7-star.on text"
 UNLIT_STAR = ".f7-star circle"
 UNLIT_DIMMING = ".f7-star:not(.on) circle"
 LIT_STAR = ".f7-star.on circle"
+NODE_FAMILY_RE = re.compile(r'\{ id: "[a-z0-9]+", family: "([a-z]+)",[^}]*sub: "([A-Za-z]+) / ')
 
 
 def role_rows(text):
@@ -79,6 +80,13 @@ class CoordinatedFleetTests(unittest.TestCase):
         self.assertEqual(subs["plan"], OPUS_MEDIUM)
         self.assertEqual(subs["rev"], OPUS_HIGH)
         self.assertIn('label: "Planning session"', self.text)
+
+    def test_star_map_families_match_their_model_names(self):
+        found = NODE_FAMILY_RE.findall(self.text)
+        self.assertEqual(len(found), 3)
+        for family, name in found:
+            with self.subTest(name=name):
+                self.assertEqual(family, name.lower())
 
     def test_coordinator_never_plans_implements_or_reviews(self):
         self.assertIn("<td>Plans, implements or reviews inline</td>", self.text)
@@ -255,6 +263,13 @@ class StarMapContrastTests(unittest.TestCase):
     def test_unlit_and_lit_labels_meet_aa(self):
         for selector in (UNLIT_LABEL, UNLIT_SUB_LABEL, LIT_LABEL):
             self.assert_visible(selector, "fill", AA_TEXT)
+
+    def test_family_coloured_labels_meet_aa(self):
+        for theme, tokens in themes().items():
+            for family in ("sonnet", "opus"):
+                for background in self.backgrounds(tokens):
+                    with self.subTest(theme=theme, family=family, background=background):
+                        self.assertGreaterEqual(contrast(colour(tokens, "--fam-" + family), background), AA_TEXT)
 
     def test_unlit_and_lit_star_outlines_are_visible(self):
         dimmed = float(self.rules[UNLIT_DIMMING]["opacity"])
