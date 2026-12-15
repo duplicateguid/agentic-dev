@@ -342,6 +342,22 @@ test("a narrow beat swaps the landscape map for the portrait one", () => {
   assert.match(fleets.html, /@container \(max-width:34rem\)\{\.f7-map\.f7-wide\{display:none\}\.f7-map\.f7-tall\{display:block;/);
 });
 
+test("the beat keys move the star map a stage and take the key only while it can move", () => {
+  const view = mountStarMap();
+  const advance = (dir) => {
+    let taken = false;
+    view.box.handlers["ws:advance"]({ detail: { dir }, preventDefault: () => { taken = true; } });
+    return [taken, view.snapshot().shown[0]];
+  };
+  assert.deepEqual(advance("back"), [false, 0], "first stage");
+  assert.deepEqual(advance("forward"), [true, 1]);
+  assert.deepEqual(advance("back"), [true, 0]);
+  view.press("next", STAGE_COUNT - 2);
+  assert.deepEqual(advance("forward"), [true, STAGE_COUNT - 1]);
+  assert.deepEqual(advance("forward"), [false, STAGE_COUNT - 1], "last stage");
+  assert.equal(view.events.at(-1).detail.dir, "forward", "each move is announced like a click");
+});
+
 test("act 07 init ignores a root without the star map", () => {
   assert.doesNotThrow(() => fleets.init({ querySelector: () => null }));
 });

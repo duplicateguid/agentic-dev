@@ -60,7 +60,7 @@ Workshop.registerAct({
   <table>
     <thead><tr><th>Key</th><th>What it does</th></tr></thead>
     <tbody>
-      <tr><th scope="row"><kbd>→</kbd> / <kbd>Space</kbd>, <kbd>←</kbd></th><td>Next / previous beat</td></tr>
+      <tr><th scope="row"><kbd>→</kbd> / <kbd>Space</kbd>, <kbd>←</kbd></th><td>Next / previous beat; a walkthrough or the star map steps through its stages first</td></tr>
       <tr><th scope="row"><kbd>0</kbd>–<kbd>8</kbd></th><td>Jump to a section</td></tr>
       <tr><th scope="row"><kbd>A</kbd>, <kbd>B</kbd>, <kbd>C</kbd>…</th><td>Pick that option in the current beat's poll or check</td></tr>
       <tr><th scope="row"><kbd>K</kbd></th><td>Cycle the track filter: All → Pilot → Fleet Commander</td></tr>

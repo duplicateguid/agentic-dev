@@ -546,9 +546,14 @@ cd ../story-42-t2 &amp;&amp; claude</pre></li>
         paint(box, state);
         showCaption(i);
         if (dir && moved) { announce(box, state, dir); }
+        return moved;
       }
       box.querySelector("[data-f7-prev]").addEventListener("click", function () { go(i - 1, "back"); });
       box.querySelector("[data-f7-next]").addEventListener("click", function () { go(i + 1, "forward"); });
+      box.addEventListener("ws:advance", function (e) {
+        var dir = e.detail.dir;
+        if (go(i + (dir === "forward" ? 1 : -1), dir)) { e.preventDefault(); }
+      });
       go(0);
     }
   });
