@@ -9,6 +9,7 @@
   var READ_TOOLS = "Read, Grep, Glob";
   var WRITER = "implementer";
   var ROLE_ATTR = "data-a04-role";
+  var ENTER = "ws-enter";
   var OK = "ok", WARN = "warn", INFO = "info";
   var LEVELS = {};
   LEVELS[OK] = "Inspector: OK";
@@ -38,15 +39,6 @@
         "- Start from a failing test; write one if none exists.",
         "- Validate with the repository's own test or build task until it passes.",
         "- Stop and report if the plan is ambiguous; do not guess."]
-    },
-    reviewer: {
-      desc: "Fresh-context review of a diff. Use after implementation, before integration.",
-      model: "opus", effort: "high", readOnly: true, tools: "Read, Grep, Glob, Bash",
-      body: ["You review a diff you did not write and change nothing.",
-        "- Read only the brief and the diff against the base branch.",
-        "- Use Bash only to read the diff and run tests.",
-        "- Report findings as blocking or non-blocking, each with file and line.",
-        "- Check edge cases and missing tests first; ignore style nits."]
     }
   };
 
@@ -56,12 +48,12 @@
   }
 
   /* A role that is not limited to reading omits "tools", so it inherits everything. */
-  function toolsFor(role, readOnly) { return readOnly ? ROLES[role].tools || READ_TOOLS : ""; }
+  function toolsFor(readOnly) { return readOnly ? READ_TOOLS : ""; }
 
   /* The text of .claude/agents/<role>.md for the chosen settings. */
   function renderRole(role, choice) {
     var def = ROLES[role];
-    var tools = toolsFor(role, choice.readOnly);
+    var tools = toolsFor(choice.readOnly);
     var lines = [FENCE, "name: " + role, "description: " + def.desc];
     if (tools) { lines.push("tools: " + tools); }
     lines.push("model: " + choice.model, "effort: " + choice.effort);
@@ -81,8 +73,8 @@
   }
 
   function modelFindings(role, choice) {
-    if (role === "reviewer" && choice.model === "haiku") {
-      return [[WARN, "Review has no automatic verifier behind it, so Haiku is a risky default for judgment work."]];
+    if (role === "planner" && choice.model === "haiku") {
+      return [[WARN, "A plan has no automatic verifier behind it, so Haiku is a risky default for judgment work."]];
     }
     if (role === "researcher" && choice.model === "opus" && choice.effort === "high") {
       return [[INFO, "Read-only search rarely needs Opus at high effort; Haiku keeps exploration affordable."]];
@@ -101,7 +93,14 @@
   }
 
   function callout(finding) {
-    return '<div class="ws-callout ws-track-pilot"><b class="h">' + LEVELS[finding[0]] + "</b>" + finding[1] + "</div>";
+    return '<div class="ws-callout ws-kind-idea ws-track-pilot"><b class="h">' + LEVELS[finding[0]] + "</b>" + finding[1] + "</div>";
+  }
+
+  /* Plays the entrance again on an element whose content just changed. */
+  function replay(el) {
+    el.classList.toggle(ENTER, false);
+    void el.offsetWidth;
+    el.classList.toggle(ENTER, true);
   }
 
   function wireBuilder(root) {
@@ -120,6 +119,8 @@
       part("path").textContent = ".claude/agents/" + current + ".md";
       part("preview").textContent = renderRole(current, choice);
       part("inspect").innerHTML = inspectRole(current, choice).map(callout).join("");
+      replay(part("preview"));
+      replay(part("inspect"));
     }
 
     function pick(role) {
@@ -149,7 +150,7 @@
     trackGoal: true,
     title: "Coordinating subagents & custom roles",
     kicker: "Pilot exit — one parent session, several focused subagents, explicit role boundaries",
-    minutes: 15,
+    minutes: 18,
     optional: false,
     lib: { TIERS: TIERS, EFFORTS: EFFORTS, ROLES: ROLES, preset: preset, renderRole: renderRole, inspectRole: inspectRole },
     html: String.raw`
@@ -164,16 +165,16 @@
     <li><b>Research pollutes implementation.</b> Searching 30 files for the cause leaves pages of noise in context, and the edit is then reasoned over that noise.</li>
     <li><b>Self-review is author-biased.</b> The session that wrote the diff remembers what it meant, so it reads its intent and not its code.</li>
   </ul>
-  <div class="ws-callout ws-track-pilot"><b class="h">The fix is structural, not a better prompt</b>Give each job its own <b>fresh context</b>. A <b>subagent</b> works in its own window and hands back only its result. Research returns a short brief, another agent implements, and a third, which never saw that conversation, reviews.</div>
+  <div class="ws-callout ws-kind-idea ws-track-pilot"><b class="h">The fix is structural, not a better prompt</b>Give each job its own <b>fresh context</b>. A <b>subagent</b> works in its own window and hands back only its result. Research returns a short brief, another agent implements, and a third, which never saw that conversation, reviews.</div>
 </div>
 
 <div data-ws-beat data-ws-poll>
   <h3>Quick poll: on your last multi-step bug, where did the agent go wrong first?</h3>
   <div class="ws-options">
-    <button data-ws-option>Lost the thread after a lot of searching</button>
-    <button data-ws-option>Fixed the symptom, not the cause</button>
-    <button data-ws-option>Said "looks good" to its own broken diff</button>
-    <button data-ws-option>It went fine — the task was small</button>
+    <button data-ws-option data-ws-note="Search noise is the room's pain: the researcher subagent keeps it out of the parent's window.">Lost the thread after a lot of searching</button>
+    <button data-ws-option data-ws-note="Weak diagnosis leads: a separate research brief and an approved plan come before any edit.">Fixed the symptom, not the cause</button>
+    <button data-ws-option data-ws-note="Author bias leads: a reviewer with fresh context, given only the brief and the diff, is the fix.">Said "looks good" to its own broken diff</button>
+    <button data-ws-option data-ws-note="Small tasks suit one session; the split pays off once a bug needs real search, a plan and a review.">It went fine — the task was small</button>
   </div>
 </div>
 
@@ -182,12 +183,12 @@
   <table>
     <thead><tr><th>Need</th><th>In Claude Code</th></tr></thead>
     <tbody>
-      <tr><td><b>Fresh context</b></td><td>A subagent starts with its own window: its role prompt, your CLAUDE.md files and git status, and the brief it is given. Not your conversation.</td></tr>
-      <tr><td><b>Reusable roles</b></td><td>Markdown files in <code>.claude/agents/</code>.</td></tr>
-      <tr><td><b>Separate working copies</b></td><td><code>isolation: worktree</code> gives a subagent its own git worktree, so parallel writers do not collide.</td></tr>
-      <tr><td><b>No babysitting</b></td><td>Subagents can run in the background; the result comes back to the parent when it is done.</td></tr>
-      <tr><td><b>Approval before edits</b></td><td>Plan mode (<code>/plan</code> or Shift+Tab) has Claude propose before it changes files.</td></tr>
-      <tr><td><b>Handoffs that last</b></td><td>Briefs, plans, test output and <code>git diff</code> survive the chat scroll.</td></tr>
+      <tr><th scope="row">Fresh context</th><td>A subagent starts with its own window: its role prompt, your CLAUDE.md files and git status, and the brief it is given. Not your conversation.</td></tr>
+      <tr><th scope="row">Reusable roles</th><td>Markdown files in <code>.claude/agents/</code>.</td></tr>
+      <tr><th scope="row">Separate working copies</th><td><code>isolation: worktree</code> gives a subagent its own git worktree, so parallel writers do not collide.</td></tr>
+      <tr><th scope="row">No babysitting</th><td>Subagents can run in the background; the result comes back to the parent when it is done.</td></tr>
+      <tr><th scope="row">Approval before edits</th><td>Plan mode (<code>/plan</code> or Shift+Tab) has Claude propose before it changes files.</td></tr>
+      <tr><th scope="row">Handoffs that last</th><td>Briefs, plans, test output and <code>git diff</code> survive the chat scroll.</td></tr>
     </tbody>
   </table>
 </div>
@@ -207,12 +208,12 @@
   <table>
     <thead><tr><th>Field</th><th>What it decides</th></tr></thead>
     <tbody>
-      <tr><td><code>name</code></td><td>What you and Claude call it. Required.</td></tr>
-      <tr><td><code>description</code></td><td>When Claude should delegate to it. Required.</td></tr>
-      <tr><td><code>tools</code></td><td>The tools it may use. Omit it and the agent inherits them all.</td></tr>
-      <tr><td><code>model</code></td><td><code>haiku</code>, <code>sonnet</code>, <code>opus</code> and others. A model Claude passes for one call wins over the file.</td></tr>
-      <tr><td><code>effort</code></td><td><code>low</code>, <code>medium</code>, <code>high</code> and above, where the model supports it.</td></tr>
-      <tr><td><code>isolation</code></td><td><code>worktree</code> runs it in its own git worktree.</td></tr>
+      <tr><th scope="row"><code>name</code></th><td>What you and Claude call it. Required.</td></tr>
+      <tr><th scope="row"><code>description</code></th><td>When Claude should delegate to it. Required.</td></tr>
+      <tr><th scope="row"><code>tools</code></th><td>The tools it may use. Omit it and the agent inherits them all.</td></tr>
+      <tr><th scope="row"><code>model</code></th><td><code>haiku</code>, <code>sonnet</code>, <code>opus</code> and others. A model Claude passes for one call wins over the file. Which one to pick: section 06 gives the rule and <code>rung</code> computes it.</td></tr>
+      <tr><th scope="row"><code>effort</code></th><td><code>low</code>, <code>medium</code>, <code>high</code> and above, where the model supports it.</td></tr>
+      <tr><th scope="row"><code>isolation</code></th><td><code>worktree</code> runs it in its own git worktree.</td></tr>
     </tbody>
   </table>
   <p>There are more fields; these are the ones this section uses. A misspelled field is ignored without an error, so copy names exactly. Call a role by name ("Use the reviewer subagent…") or pick it after typing <code>@</code>.</p>
@@ -226,8 +227,8 @@
     <li><b>It runs on your session's model.</b> In an Opus session, every search is an Opus search. (From a Fable session, subscription and Console accounts get Opus instead.)</li>
     <li><b>It skips your CLAUDE.md files</b> and the git status snapshot. So does the built-in Plan agent.</li>
   </ul>
-  <p>Define your own subagent with the same name. It overrides the built-in, keeps its own <code>model</code>, and like any custom subagent it loads CLAUDE.md. Save this cheap scout as <code>.claude/agents/Explore.md</code>:</p>
-<pre data-ws-copy>---
+  <p>Define your own subagent with the same name. It overrides the built-in, keeps its own <code>model</code>, and like any custom subagent it loads CLAUDE.md. Save this cheap scout:</p>
+<pre data-ws-copy data-ws-kind="file" data-ws-file=".claude/agents/Explore.md">---
 name: Explore
 description: Read-only codebase search. Use to find files, symbols and call paths before any change.
 tools: Read, Grep, Glob
@@ -241,6 +242,19 @@ Answer with file paths and line numbers in 15 lines or fewer.</pre>
 </div>
 
 <div data-ws-beat>
+  <h3>A role your clone already has: <code>reviewer</code></h3>
+  <p>Your clone ships its own roles. <code>.claude/agents/</code> is a link into <code>playbook/</code>, and one of the files there is <code>reviewer</code>:</p>
+  <ul>
+    <li><b>Read-only.</b> It reports findings and fixes nothing unless asked.</li>
+    <li><b>It reviews a diff it did not write</b>, so it has no author intent to remember.</li>
+    <li><b>It uses the repository's own review prompts</b> (<code>.github/prompts/review-*.md</code>) as its rubric when there are any.</li>
+    <li>It runs on <span class="ws-fam ws-fam-opus">Opus</span>, as its file says.</li>
+  </ul>
+  <p>A role shared through the repository is the same idea as a role file you write: a Markdown file with frontmatter, loaded by every session in the project. You write three roles below and review with this one.</p>
+  <div class="ws-callout ws-kind-warn ws-track-pilot"><b class="h">Never save over a playbook agent</b>Do not save a file named <code>reviewer</code>, <code>coordinator</code> or <code>block-worker</code> into <code>.claude/agents/</code> of the clone. The folder is a link, so the file would overwrite the playbook's own agent for every session in the repository.</div>
+</div>
+
+<div data-ws-beat>
   <h3>Build your own: the role-file builder</h3>
   <p>Pick a role, tune it, then copy the file to the path shown. The inspector flags common boundary and model-choice mistakes.</p>
   <div data-a04-builder>
@@ -248,7 +262,6 @@ Answer with file paths and line numbers in 15 lines or fewer.</pre>
       <button type="button" role="tab" data-a04-role="researcher" aria-selected="true" class="on">researcher</button>
       <button type="button" role="tab" data-a04-role="planner" aria-selected="false">planner</button>
       <button type="button" role="tab" data-a04-role="implementer" aria-selected="false">implementer</button>
-      <button type="button" role="tab" data-a04-role="reviewer" aria-selected="false">reviewer</button>
     </div>
     <p>
       <label>Model <select data-a04-model>
@@ -263,8 +276,8 @@ Answer with file paths and line numbers in 15 lines or fewer.</pre>
       &nbsp;<label><input type="checkbox" data-a04-isolate> Own git worktree</label>
     </p>
     <p class="mono" data-a04-path></p>
-    <pre data-ws-copy><code data-a04-preview></code></pre>
-    <div data-a04-inspect aria-live="polite"></div>
+    <pre data-ws-copy data-ws-kind="file" data-ws-file=".claude/agents/&lt;role&gt;.md"><code class="ws-enter" data-a04-preview></code></pre>
+    <div class="ws-enter" data-a04-inspect aria-live="polite"></div>
   </div>
 </div>
 
@@ -280,39 +293,47 @@ Answer with file paths and line numbers in 15 lines or fewer.</pre>
 
 <div data-ws-beat data-ws-stepper>
   <h3>Walkthrough: the hard practice bug, end to end</h3>
-  <p>Work in your practice clone. Save the four role files from the builder, then run <code>task practice:test</code> to see the failing test for <code>practice/hard/</code>.</p>
+  <p>Work in your practice clone. Save the three role files from the builder, then run <code>task practice:test</code> to see the failing test for <code>practice/hard/</code>. The fifth role is the clone's own <code>reviewer</code>.</p>
+  <ol data-ws-flow="loop">
+    <li>Parent</li>
+    <li>Researcher</li>
+    <li>Planner</li>
+    <li>Implementer</li>
+    <li>Reviewer</li>
+    <li>Parent: finish</li>
+  </ol>
   <div data-ws-step>
-    <p><b>1 · Parent session (coordinator), Sonnet at medium effort.</b> It does <b>not</b> search or edit. It holds the goal and the definition of done and hands out the work. These flags apply to this session only.</p>
+    <p><b>1 · Parent session, <span class="ws-fam ws-fam-sonnet">Sonnet</span> at medium effort.</b> It does <b>not</b> search or edit. It holds the goal and the definition of done and hands out the work. These flags apply to this session only.</p>
 <p>Start on a branch of its own, so the bug stays on the branch you came from:</p>
-<pre data-ws-copy>git switch -c pilot-hard</pre>
-<pre data-ws-copy>claude --model sonnet --effort medium</pre>
-<pre data-ws-copy>You coordinate; do not search or edit files yourself.
+<pre data-ws-copy data-ws-kind="shell">git switch -c pilot-hard</pre>
+<pre data-ws-copy data-ws-kind="shell">claude --model sonnet --effort medium</pre>
+<pre data-ws-copy data-ws-kind="prompt">You coordinate; do not search or edit files yourself.
 Goal: the failing test under practice/hard/ passes and no other test regresses.</pre>
   </div>
   <div data-ws-step>
-    <p><b>2 · Researcher, Haiku, low.</b> The search noise stays in the subagent; the parent sees only the brief.</p>
-<pre data-ws-copy>Use the researcher subagent to find why the test under practice/hard/ fails.
+    <p><b>2 · Researcher, <span class="ws-fam ws-fam-haiku">Haiku</span>, low.</b> The search noise stays in the subagent; the parent sees only the brief.</p>
+<pre data-ws-copy data-ws-kind="prompt">Use the researcher subagent to find why the test under practice/hard/ fails.
 Return a brief of 15 lines or fewer.</pre>
   </div>
   <div data-ws-step>
-    <p><b>3 · Planner, Opus, medium.</b> You read the plan and approve it before anything changes.</p>
-<pre data-ws-copy>Use the planner subagent to turn that brief into a plan.
+    <p><b>3 · Planner, <span class="ws-fam ws-fam-opus">Opus</span>, medium.</b> You read the plan and approve it before anything changes.</p>
+<pre data-ws-copy data-ws-kind="prompt">Use the planner subagent to turn that brief into a plan.
 Show me the plan and wait for my approval.</pre>
   </div>
   <div data-ws-step>
-    <p><b>4 · Implementer, Sonnet, medium.</b> It gets only the brief and the approved plan.</p>
-<pre data-ws-copy>Use the implementer subagent with the brief and the approved plan.
+    <p><b>4 · Implementer, <span class="ws-fam ws-fam-sonnet">Sonnet</span>, medium.</b> It gets only the brief and the approved plan.</p>
+<pre data-ws-copy data-ws-kind="prompt">Use the implementer subagent with the brief and the approved plan.
 It must run the repository's own test task.</pre>
   </div>
   <div data-ws-step>
-    <p><b>5 · Reviewer, Opus, high.</b> A named subagent, not a fork: it has no author intent to remember. Ask it to look hard at the edge cases.</p>
-<pre data-ws-copy>Use the reviewer subagent on the diff. Give it only the brief and the base branch, my-practice.</pre>
+    <p><b>5 · Reviewer, <span class="ws-fam ws-fam-opus">Opus</span>.</b> The clone's playbook <code>reviewer</code>; its file sets the model. A named subagent, not a fork: it has no author intent to remember. Ask it to look hard at the edge cases.</p>
+<pre data-ws-copy data-ws-kind="prompt">Use the reviewer subagent on the diff. Give it only the brief and the base branch, my-practice.</pre>
   </div>
   <div data-ws-step>
     <p><b>6 · Fix and finish.</b> Send blocking findings back to the implementer, then check the result yourself and commit.</p>
-<pre data-ws-copy>Send the blocking findings to the implementer, then show me the final diff.</pre>
+<pre data-ws-copy data-ws-kind="prompt">Send the blocking findings to the implementer, then show me the final diff.</pre>
     <p>Then commit only the fix and switch back to the branch you started from (<code>my-practice</code> from Section 00):</p>
-<pre data-ws-copy>git add practice/hard
+<pre data-ws-copy data-ws-kind="shell">git add practice/hard
 git commit -m "fix: practice hard bug"
 git switch my-practice</pre>
     <p><small>Stopped before committing? Run <code>task practice:reset</code> before you switch; it sets your work aside in a git stash.</small></p>
@@ -332,18 +353,18 @@ git switch my-practice</pre>
   <h3>Your Pilot exit checkpoint</h3>
   <p>You are done with Pilot when you have, on the hard practice bug or a real one:</p>
   <ol>
-    <li>Saved researcher, planner, implementer and reviewer files in <code>.claude/agents/</code>.</li>
+    <li>Saved three role files, researcher, planner and implementer, in <code>.claude/agents/</code>.</li>
     <li>Run them from a parent session with explicit briefs and an approved plan.</li>
-    <li>Had a <b>fresh-context</b> reviewer inspect the diff before integration.</li>
+    <li>Had the clone's <code>reviewer</code> inspect the diff with <b>fresh context</b> before integration.</li>
     <li>Read the final diff yourself, run the repository's own tests and committed on <code>pilot-hard</code>, then switched back.</li>
   </ol>
-  <p><small>Section 07 replaces <code>planner.md</code> and <code>reviewer.md</code> with fleet versions; that is expected.</small></p>
-<pre data-ws-copy><span class="code-comment"># One kickoff for the parent: role behaviour lives in the role files</span>
+  <p><small>Fleet Commander uses the same playbook agents, plans in a separate session instead of a planner subagent, and leaves your three Pilot files alone.</small></p>
+<pre data-ws-copy data-ws-kind="prompt"><span class="code-comment"># One kickoff for the parent: role behaviour lives in the role files</span>
 Coordinate this bug with subagents; do not search or edit files yourself.
 1. researcher: find the root cause; return a brief of 15 lines or fewer.
 2. planner: turn the brief into an ordered plan; wait for my approval.
 3. implementer: execute the approved plan; run the repository's own tests.
-4. reviewer: inspect the diff against the brief with fresh context.
+4. reviewer (the clone's own): inspect the diff against the brief with fresh context.
 Report each handoff as it arrives.</pre>
 </div>
 
@@ -358,7 +379,7 @@ Report each handoff as it arrives.</pre>
       <li><b>Cost runs away.</b> There is no shared rule for when a cheaper model is enough.</li>
       <li><b>State gets lost.</b> Which task is running, merged or forgotten? Who cleans up?</li>
     </ul>
-    <div class="ws-callout ws-track-fleet"><b class="h">Fleet Commander</b>Next you make the same shape scale: shared standards, hard-edged roles, deliberate model selection, durable state, independent review and tidy cleanup.</div>
+    <div class="ws-callout ws-kind-next ws-track-fleet"><b class="h">Fleet Commander</b>Next you make the same shape scale: shared standards, hard-edged roles, deliberate model selection, durable state, independent review and tidy cleanup.</div>
   </div>
   <p><small>Sources, checked December 2026: <a href="https://code.claude.com/docs/en/sub-agents" target="_blank" rel="noopener">subagents</a>, <a href="https://code.claude.com/docs/en/worktrees" target="_blank" rel="noopener">worktrees</a>, <a href="https://code.claude.com/docs/en/model-config" target="_blank" rel="noopener">model configuration</a>, <a href="https://code.claude.com/docs/en/permission-modes" target="_blank" rel="noopener">permission modes</a>.</small></p>
 </div>

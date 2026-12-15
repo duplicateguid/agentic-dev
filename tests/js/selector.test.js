@@ -25,6 +25,7 @@ const econ = actDef.economics;
 const HAIKU = "haiku";
 const SONNET = "sonnet";
 const OPUS = "opus";
+const FABLE = "fable";
 const MEDIUM = "medium";
 const INPUT = "input";
 const CLICK = "click";
@@ -95,10 +96,10 @@ test("no rationale says the coordinator splits or plans the work", () => {
   found.forEach((why) => assert.doesNotMatch(why, /coordinator\s+(?:only\s+)?(?:decomposes|splits|plans)\b/i));
 });
 
-test("a decomposed block is split by a separate planner and run by the coordinator", () => {
+test("a decomposed block is split by a separate planning session and run by the coordinator", () => {
   const large = RULES.rules.find((r) => r.id === RULES.override.decompose_rule);
   for (const why of [RULES.patterns.decompose.why, large.why]) {
-    assert.match(why, /a separate (Opus )?planner splits .*Sonnet \/ medium coordinator only runs the plan/);
+    assert.match(why, /a separate (Opus )?planning session splits .*Sonnet \/ medium coordinator only runs the plan/);
   }
 });
 
@@ -159,14 +160,28 @@ test("prices are dated and cite the pricing page", () => {
   assert.ok(actDef.html.includes(econ.PRICING_URL));
 });
 
-test("every selector family has a named, priced model and a hull class", () => {
-  assert.deepEqual(Object.keys(econ.MODELS), Object.keys(RULES.families));
-  const hulls = { haiku: "Frigate", sonnet: "Cruiser", opus: "Battleship" };
+const HULLS = { haiku: "Frigate", sonnet: "Cruiser", opus: "Battleship", fable: "Dreadnought" };
+
+test("four priced models each have a hull, exactly one of them off the ladder", () => {
+  assert.deepEqual(Object.keys(econ.MODELS), Object.keys(HULLS));
+  const offLadder = Object.keys(econ.MODELS).filter((f) => !(f in RULES.families));
+  assert.deepEqual(offLadder, [FABLE]);
+  assert.deepEqual(Object.keys(econ.MODELS).filter((f) => f in RULES.families), Object.keys(RULES.families));
   for (const [family, model] of Object.entries(econ.MODELS)) {
-    assert.equal(model.hull, hulls[family]);
+    assert.equal(model.hull, HULLS[family]);
     assert.match(model.id, new RegExp(`^claude-${family}-`));
-    assert.match(actDef.html, new RegExp(`data-econ-hull="${family}"[\\s\\S]*?${model.hull}[\\s\\S]*?${model.name}`));
+    const card = `ws-fam-${family}" data-econ-hull="${family}"[\\s\\S]*?${model.hull}[\\s\\S]*?${model.name}`;
+    assert.match(actDef.html, new RegExp(card));
   }
+});
+
+test("the section says Fable is ordered explicitly and never selected", () => {
+  assert.ok(actDef.html.includes("<h3>Four hull classes</h3>"));
+  assert.ok(actDef.html.includes("the selector never picks it, and the playbook forbids it unless asked"));
+  assert.ok(actDef.html.includes('class="econ-off-ladder"'));
+  assert.equal(econ.MODELS[FABLE].id, "claude-fable-5-2");
+  assert.ok(!JSON.stringify(RULES).includes(FABLE));
+  assert.ok(!JSON.stringify(VECTORS).includes(FABLE));
 });
 
 test("the multipliers the prose states hold for every price row", () => {
@@ -181,9 +196,11 @@ test("the multipliers the prose states hold for every price row", () => {
     const p = econ.MODELS[family].price;
     near(p.read / p.input, 0.05, family);
   }
+  near(econ.MODELS[FABLE].price.read / econ.MODELS[FABLE].price.input, 0.025, FABLE);
   assert.equal(econ.ratioText(OPUS), "2×");
+  assert.equal(econ.ratioText(FABLE), "4×");
   assert.equal(econ.ratioText(HAIKU), "1/20");
-  assert.ok(actDef.html.includes("Opus costs 2× Sonnet and Haiku 1/20 of it"));
+  assert.ok(actDef.html.includes("Opus costs 2× Sonnet, Fable 4× and Haiku 1/20 of it"));
 });
 
 test("callCost prices each token kind at its own rate", () => {
@@ -261,6 +278,12 @@ test("cache misses hurt the bloated session most", () => {
   assert.ok(cold.a / cold.b > warm.a / warm.b);
 });
 
+test("a bloated flagship session is the dearest of all", () => {
+  const res = econ.compare(Object.assign({}, DEFAULTS, { aModel: FABLE }));
+  assert.ok(Math.abs(res.a - 42.66) < 1e-9, String(res.a));
+  assert.ok(actDef.html.includes(`the same A on Fable costs $42.66 with the defaults, ${(res.a / res.b).toFixed(1)}× the fleet.`));
+});
+
 test("an unknown model for A falls back to Opus", () => {
   assert.equal(econ.compare(Object.assign({}, DEFAULTS, { aModel: "other" })).a, econ.compare(DEFAULTS).a);
 });
@@ -281,25 +304,54 @@ test("price and money formatting", () => {
 
 test("hull silhouettes grow with the class", () => {
   const counts = Object.values(econ.MODELS).map((m) => (econ.hullSvg(m.ship).match(/<rect /g) || []).length);
-  assert.deepEqual(counts, [2, 4, 6]);
+  assert.deepEqual(counts, [2, 4, 6, 8]);
+  const lengths = Object.values(econ.MODELS).map((m) => m.ship.length);
+  assert.deepEqual(lengths, [...lengths].sort((a, b) => a - b));
+});
+
+test("every silhouette fits the shared canvas", () => {
+  for (const model of Object.values(econ.MODELS)) {
+    const svg = econ.hullSvg(model.ship);
+    const [width, height] = /viewBox="0 0 (\d+) (\d+)"/.exec(svg).slice(1).map(Number);
+    const xs = [...svg.matchAll(/ (?:x|x1|x2)="([-\d.]+)"/g)].map((m) => Number(m[1]));
+    const ys = [...svg.matchAll(/ (?:y|y1|y2)="([-\d.]+)"/g)].map((m) => Number(m[1]));
+    assert.ok(xs.every((x) => x >= 0 && x <= width), svg);
+    assert.ok(ys.every((y) => y >= 0 && y <= height), svg);
+  }
 });
 
 /* ---------- act 06: markup matches the selector data ---------- */
 
+test("each hull card names the first and last profile its family runs", () => {
+  for (const family of Object.keys(RULES.families)) {
+    const model = econ.MODELS[family];
+    const own = RULES.ladder_order.filter((p) => RULES.ladder[p].model_family === family);
+    for (const profile of [own[0], own[own.length - 1]]) {
+      assert.match(model.role, new RegExp(`\\b${profile}\\b`), `${family} ${profile}`);
+    }
+  }
+});
+
+test("the off-ladder card claims no ladder profile", () => {
+  assert.doesNotMatch(econ.MODELS[FABLE].role, /\bP\d/);
+  assert.match(econ.MODELS[FABLE].role, /off the ladder.*orders it explicitly/);
+});
+
 test("the ladder table matches data/rules.js", () => {
-  const row = /<tr><td><b>(P\w+)<\/b>[^<]*<\/td><td>(\w+) \/ (\w+)<\/td><td>[^<]*<\/td><td>(\w+)<\/td><\/tr>/g;
+  const row = /<tr><th scope="row"><b>(P\w+)<\/b>[^<]*<\/th><td><span class="ws-fam ws-fam-(\w+)">(\w+)<\/span> \/ (\w+)<\/td><td>[^<]*<\/td><td>(\w+)<\/td><\/tr>/g;
   const rows = [...actDef.html.matchAll(row)];
   assert.deepEqual(rows.map((m) => m[1]), RULES.ladder_order);
-  for (const [, profile, family, effort, next] of rows) {
+  for (const [, profile, family, label, effort, next] of rows) {
     const entry = RULES.ladder[profile];
-    assert.deepEqual([family.toLowerCase(), effort, next], [entry.model_family, entry.effort, entry.escalates_to], profile);
+    assert.equal(label.toLowerCase(), family, profile);
+    assert.deepEqual([family, effort, next], [entry.model_family, entry.effort, entry.escalates_to], profile);
   }
 });
 
 test("the role guidance names a Sonnet / medium coordinator", () => {
   const phrases = [
-    "a lean Sonnet / medium coordinator + a short Opus planner and fresh-context Opus reviewers + Sonnet workers",
-    "Run a lean Sonnet / medium coordinator, give short Opus planners and fresh-context Opus reviewers",
+    "a lean Sonnet / medium coordinator + a short Opus planning session and fresh-context Opus reviewers + Sonnet workers",
+    "Run a lean Sonnet / medium coordinator, give short Opus planning sessions and fresh-context Opus reviewers",
     "<b>Review-loop coordinator</b>: a Sonnet / medium role",
     "Shrinking context and calls per session beats choosing a cheaper model"
   ];
@@ -335,7 +387,66 @@ test("resultView covers selections, outcomes, rejections and a missing selector"
   const reviewed = econ.resultView(engineSelect(request({ changes: { work_kind: "docs", writes_code: false, verifier: "none", novelty: "pattern_exists" } }))).html;
   assert.match(reviewed, /Requires an independent review/);
   assert.match(reviewed, /Next on failure: <b>P3<\/b>/);
-  assert.match(reviewed, /<code>Claude Sonnet 5\.5<\/code> \/ medium/);
+  assert.match(reviewed, /ws-fam-sonnet"><code>Claude Sonnet 5\.5<\/code><\/span> \/ medium/);
+});
+
+/* ---------- act 06: the rung beat and markup conventions ---------- */
+
+const RUNG_PHRASES = [
+  "Run it for real: rung",
+  "rung table --file blocks.json",
+  "rung ladder",
+  "--target claude",
+  "\"attempt\": 1, \"prior_failure\": \"validation_failed\"",
+  "exits with code 2 and names the JSON path",
+  "$[0].attempt: -1 is below minimum 0",
+  "<code>rung</code> is the authority"
+];
+
+test("the rung beat shows the descriptor, the commands, escalation and errors", () => {
+  for (const phrase of RUNG_PHRASES) assert.ok(actDef.html.includes(phrase), phrase);
+});
+
+test("the rung beat's descriptor selects what the prose says, and escalates", () => {
+  const [block] = JSON.parse(econ.RUNG_BLOCKS);
+  assert.deepEqual(Object.keys(block).sort(), [...SCHEMA.$defs.request.required].sort());
+  const first = selector.select(block, RULES, SCHEMA);
+  assert.deepEqual([first.rule, first.profile, first.model_family, first.effort, first.next_on_failure],
+    ["R8.2", "P2", SONNET, MEDIUM, "P3"]);
+  const retry = selector.select(Object.assign({}, block, { attempt: 1, prior_failure: "validation_failed" }), RULES, SCHEMA);
+  assert.deepEqual([retry.rule, retry.profile, retry.model_family, retry.effort, retry.next_on_failure],
+    ["R0", "P3", SONNET, "high", "review_loop"]);
+});
+
+test("every code block and callout has a kind", () => {
+  const blocks = [...actDef.html.matchAll(/<pre[^>]*>/g)].map((m) => m[0]);
+  assert.equal(blocks.length, 4);
+  for (const tag of blocks) {
+    assert.match(tag, /data-ws-kind="(shell|prompt|file|output)"/);
+    if (tag.includes('kind="file"')) assert.match(tag, /data-ws-file="[^"]+"/);
+  }
+  const callouts = [...actDef.html.matchAll(/class="ws-callout[^"]*"/g)];
+  assert.ok(callouts.length >= 4);
+  for (const [cls] of callouts) assert.match(cls, /ws-kind-(idea|warn|next)/);
+});
+
+test("table rows are headed and numeric columns are marked", () => {
+  const root = parseHtml(actDef.html);
+  for (const row of root.querySelectorAll("tbody tr")) {
+    assert.equal(row.children[0].tagName, "th", "row header");
+    assert.equal(row.children[0].attrs.scope, "row");
+  }
+  const cells = root.querySelectorAll("table.econ-prices td");
+  assert.ok(cells.length > 0);
+  cells.forEach((cell) => assert.equal(cell.attrs.class, "ws-num"));
+});
+
+test("the review loop is a flow diagram with one node per step", () => {
+  const root = parseHtml(actDef.html);
+  const nodes = root.querySelectorAll('[data-ws-stepper] [data-ws-flow="loop"] li');
+  assert.equal(nodes.length, 3);
+  assert.equal(root.querySelectorAll("[data-ws-stepper] [data-ws-step]").length, nodes.length);
+  assert.equal(root.querySelector("[data-econ-result]").attrs.class, "ws-enter");
 });
 
 /* ---------- act 06: DOM wiring against a minimal fake DOM ---------- */
@@ -435,10 +546,10 @@ function mountAct(ws) {
 
 test("the fake DOM parses the act markup", () => {
   const root = parseHtml(actDef.html);
-  assert.equal(root.querySelectorAll("[data-ws-beat]").length, 9);
+  assert.equal(root.querySelectorAll("[data-ws-beat]").length, 10);
   assert.equal(root.querySelector('[data-econ="aModel"]').value, OPUS);
   const options = root.querySelectorAll('[data-econ="aModel"] option');
-  assert.deepEqual(options.map((o) => [o.attrs.value, o.textContent]), [[OPUS, econ.MODELS[OPUS].name], [SONNET, econ.MODELS[SONNET].name]]);
+  assert.deepEqual(options.map((o) => [o.attrs.value, o.textContent]), [OPUS, SONNET, FABLE].map((f) => [f, econ.MODELS[f].name]));
   assert.equal(root.querySelector('[data-econ-f="work_kind"]').value, "explore");
   assert.equal(root.querySelectorAll(".ws-bar .f i").length, 2);
   assert.equal(root.querySelector(".no-such-class"), null);
@@ -478,13 +589,13 @@ test("the explorer applies presets, reveals results and handles a missing select
 
   reveal.dispatch(CLICK);
   assert.equal(out.hidden, false);
-  assert.match(out.innerHTML, /profile <b>P0<\/b> → <code>Claude Haiku 5\.5<\/code> \/ low/);
+  assert.match(out.innerHTML, /profile <b>P0<\/b> → <span class="ws-fam ws-fam-haiku"><code>Claude Haiku 5\.5<\/code><\/span> \/ low/);
 
   box.querySelector('[data-econ-p="3"]').dispatch(CLICK);
   assert.equal(out.hidden, true);
   assert.equal(box.querySelector('[data-econ-f="risk_critical"]').value, "crypto");
   reveal.dispatch(CLICK);
-  assert.match(out.innerHTML, /Review-loop coordinator <code>Claude Sonnet 5\.5<\/code> \/ medium/);
+  assert.match(out.innerHTML, /Review-loop coordinator <span class="ws-fam ws-fam-sonnet"><code>Claude Sonnet 5\.5<\/code><\/span> \/ medium/);
 
   const kind = box.querySelector('[data-econ-f="work_kind"]');
   kind.value = "plan";

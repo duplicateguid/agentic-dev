@@ -65,7 +65,8 @@
     ["Block writes to externally owned test folders in one repository.", 3, "A project-level hook enforces it."],
     ["Steps for preparing a quarterly documentation release.", 1, "Niche and occasional: a skill."]
   ];
-  var RIGHT = "--green", WRONG = "--red";
+  var RIGHT = "right", WRONG = "wrong";
+  var MARKS = { right: "\u2713 Correct", wrong: "\u2717 Not quite" };
   var CHECK_DONE = "✓ Pilot midpoint reached — on to Section 04.";
 
   function press(buttons, chosen) {
@@ -99,7 +100,14 @@
     render();
   }
 
-  function outline(el, colour) { el.style.outline = "2px solid var(" + colour + ")"; }
+  /* Marks a sort option as the quizzes do: a class for the colour plus a tick or cross and a word. */
+  function mark(el, kind) {
+    el.classList.toggle(kind, true);
+    var tag = document.createElement("span");
+    tag.className = "ws-mark";
+    tag.textContent = " " + MARKS[kind];
+    el.appendChild(tag);
+  }
 
   function buildCard(card, index, answer) {
     var row = document.createElement("div");
@@ -109,17 +117,19 @@
     var opts = document.createElement("div");
     opts.className = "ws-options a03-opts";
     var feedback = document.createElement("small");
+    feedback.className = "ws-feedback";
     var done = false;
     OPTS.forEach(function (label, i) {
       var b = document.createElement("button");
       b.type = "button";
+      b.className = "ws-choice";
       b.textContent = label;
       b.addEventListener("click", function () {
         if (done) { return; }
         done = true;
         var ok = i === card[1];
-        outline(b, ok ? RIGHT : WRONG);
-        outline(opts.children[card[1]], RIGHT);
+        mark(b, ok ? RIGHT : WRONG);
+        if (!ok) { mark(opts.children[card[1]], RIGHT); }
         feedback.textContent = (ok ? "✓ " : "✗ " + OPTS[card[1]] + " — ") + card[2];
         answer(ok);
       });
@@ -170,6 +180,11 @@
 .a03-opts{display:flex;flex-wrap:wrap;gap:.4rem;margin:.3rem 0}
 .a03-sort{margin-bottom:.5rem}
 .a03-sort p{margin:0 0 .4rem}
+.a03-sort button.ws-choice{display:inline-block;width:auto;padding-left:.8rem}
+.a03-sort button.ws-choice::before{content:none}
+.a03-sort button.ws-choice.right{border-color:var(--green);box-shadow:inset 0 0 0 2px var(--green);background:color-mix(in srgb,var(--green) 18%,var(--panel2))}
+.a03-sort button.ws-choice.wrong{border-color:var(--red);box-shadow:inset 0 0 0 2px var(--red);background:color-mix(in srgb,var(--red) 18%,var(--panel2))}
+.a03-check label{display:block;min-height:44px;padding:.4rem 0}
 .a03-meter{height:10px;background-color:var(--line);overflow:hidden}
 .a03-meter i{display:block;height:100%;background-color:var(--ws-track-pilot);transform-origin:left;transform:scaleX(0);transition:transform .3s}
 </style>
@@ -181,7 +196,7 @@
     <li><b>An MCP server</b> speaks the Model Context Protocol and gives Claude typed tools for that system. The server handles the connection and sign-in.</li>
     <li><b>A CLI plus a skill</b>: Claude runs a command you already have, such as <code>gh</code>, in Bash. A short skill says which commands to use and how to bound them.</li>
   </ul>
-  <div class="ws-callout ws-track-pilot"><b class="h">The idea</b>Context is Claude's working memory. Both routes are cheap to leave switched on. What fills the window is what the tools <i>send back</i>.</div>
+  <div class="ws-callout ws-kind-idea ws-track-pilot"><b class="h">The idea</b>Context is Claude's working memory. Both routes are cheap to leave switched on. What fills the window is what the tools <i>send back</i>.</div>
 </div>
 
 <div data-ws-beat>
@@ -189,10 +204,10 @@
   <table>
     <thead><tr><th></th><th>MCP server</th><th>CLI + skill</th></tr></thead>
     <tbody>
-      <tr><td>Idle context</td><td>Tool names and server instructions. Full tool schemas are deferred until Claude needs one (tool search, on by default)</td><td>The skill's description. A CLI adds no per-tool listing</td></tr>
-      <tr><td>Sign-in</td><td>Handled by the server connection; check it in <code>/mcp</code></td><td>Whatever the CLI already uses on your machine</td></tr>
-      <tr><td>Who else can use it</td><td>Any MCP client</td><td>You, your CI scripts and Claude, through the same commands</td></tr>
-      <tr><td>Reach for it when</td><td>There is no good CLI, or you want typed operations and managed sign-in</td><td>A good CLI exists: <code>gh</code>, <code>aws</code>, <code>gcloud</code></td></tr>
+      <tr><th scope="row">Idle context</th><td>Tool names and server instructions. Full tool schemas are deferred until Claude needs one (tool search, on by default)</td><td>The skill's description. A CLI adds no per-tool listing</td></tr>
+      <tr><th scope="row">Sign-in</th><td>Handled by the server connection; check it in <code>/mcp</code></td><td>Whatever the CLI already uses on your machine</td></tr>
+      <tr><th scope="row">Who else can use it</th><td>Any MCP client</td><td>You, your CI scripts and Claude, through the same commands</td></tr>
+      <tr><th scope="row">Reach for it when</th><td>There is no good CLI, or you want typed operations and managed sign-in</td><td>A good CLI exists: <code>gh</code>, <code>aws</code>, <code>gcloud</code></td></tr>
     </tbody>
   </table>
   <p>Anthropic's cost guide calls CLI tools lighter on context than MCP servers, because they add no per-tool listing. Tool search can also be off (<code>ENABLE_TOOL_SEARCH=false</code>, some older models and deployments), and then every schema loads up front, so check rather than assume.</p>
@@ -201,17 +216,17 @@
 <div data-ws-beat>
   <h3>Look before you tune: /mcp and /context</h3>
   <p>To connect a remote server, run this in your shell, with the server's own name and URL:</p>
-<pre data-ws-copy>claude mcp add --transport http &lt;name&gt; &lt;url&gt;</pre>
+<pre data-ws-copy data-ws-kind="shell">claude mcp add --transport http &lt;name&gt; &lt;url&gt;</pre>
   <p>Inside a session, <code>/mcp</code> lists each server with its status and tool count, and lets you switch one off without losing its configuration:</p>
-<pre data-ws-copy>/mcp</pre>
+<pre data-ws-copy data-ws-kind="prompt">/mcp</pre>
   <p><code>/context</code> shows what is filling the window. With <code>all</code> it lists the tokens used by each loaded MCP tool:</p>
-<pre data-ws-copy>/context all</pre>
+<pre data-ws-copy data-ws-kind="prompt">/context all</pre>
 </div>
 
 <div data-ws-beat>
   <h3>The CLI route: a skill that bounds the output</h3>
-  <p>Save this as <code>.claude/skills/issue-lookup/SKILL.md</code>. Claude sees the description from the start and loads the body only when it is needed. <code>allowed-tools</code> pre-approves those commands while the skill is in use; it does not block anything else.</p>
-<pre data-ws-copy>---
+  <p>Save this as a skill of its own. Claude sees the description from the start and loads the body only when it is needed. <code>allowed-tools</code> pre-approves those commands while the skill is in use; it does not block anything else.</p>
+<pre data-ws-copy data-ws-kind="file" data-ws-file=".claude/skills/issue-lookup/SKILL.md">---
 name: issue-lookup
 description: Look up GitHub issues and CI runs with the gh CLI. Use when a task mentions an issue number or a failing build.
 allowed-tools: Bash(gh issue view *) Bash(gh issue list *) Bash(gh run list *)
@@ -249,7 +264,7 @@ Ask only for the fields you need and cap every list.
     <div class="ws-card">Choosing a tool<p data-a03-overlap aria-live="polite"></p></div>
   </div>
   <p><small>Row sizes are illustrative and tokens assume about 4 characters each. The limits are Claude Code's defaults for successful text results: an MCP result over 25,000 tokens or 50,000 characters goes to a file (a warning shows above 10,000 tokens, and a server can raise its own tool's character limit); Bash output over about 30,000 characters goes to a file with a short preview.</small></p>
-  <div class="ws-callout ws-track-pilot"><b class="h">The takeaway</b>The caps are a safety net, not a budget. The costly case is the middle one: big enough to hurt, small enough to stay. Bound the request at the source with a limit, a field list or paging.</div>
+  <div class="ws-callout ws-kind-idea ws-track-pilot"><b class="h">The takeaway</b>The caps are a safety net, not a budget. The costly case is the middle one: big enough to hurt, small enough to stay. Bound the request at the source with a limit, a field list or paging.</div>
 </div>
 
 <div data-ws-beat data-ws-reveal>
@@ -263,22 +278,22 @@ Ask only for the fields you need and cap every list.
   <h3>Exercise: sort the card</h3>
   <p>For each scenario, pick what you would reach for. Your score updates as you go.</p>
   <div data-a03-cards></div>
-  <p><b data-a03-score></b></p>
+  <p><b data-a03-score aria-live="polite"></b> <small>(this session only)</small></p>
 </div>
 
 <div data-ws-beat>
   <h3>Pilot midpoint checkpoint</h3>
   <p>Before you split the work across agents, you should have <b>fixed one bug end to end in a single Claude Code session, with an objective check and your own review of the diff</b>. Tick as you go (not saved — clears on reload):</p>
-  <div data-a03-check>
-    <label><input type="checkbox"> Fixed the easy bug in <code>practice/easy/</code>, or a small real one, until its test passed (<code>task practice:test</code>)</label><br>
-    <label><input type="checkbox"> Gave Claude a check it could run (failing test, lint, build) rather than a longer prompt</label><br>
-    <label><input type="checkbox"> Used <code>/clear</code> when the context drifted or the task changed</label><br>
-    <label><input type="checkbox"> Moved a rule you kept repeating into <code>CLAUDE.md</code> or <code>.claude/rules/</code></label><br>
-    <label><input type="checkbox"> Checked <code>/context</code> and <code>/mcp</code>, and bounded any large output</label><br>
+  <div class="a03-check" data-a03-check>
+    <label><input type="checkbox"> Fixed the easy bug in <code>practice/easy/</code>, or a small real one, until its test passed (<code>task practice:test</code>)</label>
+    <label><input type="checkbox"> Gave Claude a check it could run (failing test, lint, build) rather than a longer prompt</label>
+    <label><input type="checkbox"> Used <code>/clear</code> when the context drifted or the task changed</label>
+    <label><input type="checkbox"> Moved a rule you kept repeating into <code>CLAUDE.md</code> or <code>.claude/rules/</code></label>
+    <label><input type="checkbox"> Checked <code>/context</code> and <code>/mcp</code>, and bounded any large output</label>
     <label><input type="checkbox"> Read the diff yourself, ran the repository's own validation and committed</label>
   </div>
-  <p data-a03-check-status></p>
-  <div class="ws-callout ws-track-pilot"><b class="h">Next</b>Section 04 finishes Pilot: one parent session, with separate research, planning, implementation and review subagents.</div>
+  <p class="ws-mark" data-a03-check-status aria-live="polite"></p>
+  <div class="ws-callout ws-kind-next ws-track-pilot"><b class="h">Next</b>Section 04 finishes Pilot: one parent session, with separate research, planning, implementation and review subagents.</div>
   <p><small>Sources, checked December 2026: <a href="https://code.claude.com/docs/en/mcp" target="_blank" rel="noopener">MCP</a>, <a href="https://code.claude.com/docs/en/costs" target="_blank" rel="noopener">costs</a>, <a href="https://code.claude.com/docs/en/features-overview" target="_blank" rel="noopener">features overview</a>, <a href="https://code.claude.com/docs/en/skills" target="_blank" rel="noopener">skills</a>, <a href="https://code.claude.com/docs/en/commands" target="_blank" rel="noopener">commands</a>, <a href="https://code.claude.com/docs/en/tools-reference" target="_blank" rel="noopener">tools reference</a>.</small></p>
 </div>
 `,

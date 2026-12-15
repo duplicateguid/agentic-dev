@@ -52,6 +52,8 @@ when a single-session result on that family has `est_context_tokens` above it, t
 so (for example `Context 120000 exceeds 100000 tokens (higher haiku price tier).`). Only Haiku has
 one, matching its long-context prices in section 06; a test keeps the two in step.
 
+Haiku runs `P0` to `P2L`, Sonnet `P2` and `P3`, and Opus `P3b` to `P4`.
+
 ```json
 "families": {
   "haiku":  { "min_effort": "low", "max_effort": "max", "higher_price_over": 100000 },
@@ -66,8 +68,8 @@ failure; `rules.ladder_order` lists the profiles cheapest first.
 | Profile | Name | Family / effort | Escalates to |
 | --- | --- | --- | --- |
 | `P0` | Scout | `haiku` / `low` | `P2L` |
-| `P1` | Mechanical | `haiku` / `medium` | `P2L` |
-| `P2L` | Build-lite | `sonnet` / `low` | `P2` |
+| `P1` | Mechanical | `haiku` / `low` | `P2L` |
+| `P2L` | Build-lite | `haiku` / `medium` | `P2` |
 | `P2` | Build | `sonnet` / `medium` | `P3` |
 | `P3` | Build+ (verifiable) | `sonnet` / `high` | `P4` |
 | `P3b` | Judge-lite (no verifier) | `opus` / `low` | `P4M` |
@@ -78,6 +80,31 @@ The selector emits a family, never a model ID: the response's `model_id` is alwa
 whoever delegates the work resolves the family to the current model (section 06 names
 `claude-haiku-5-5`, `claude-sonnet-5-5` and `claude-opus-5-5`). Changing the ladder changes what
 the workshop teaches: update section 06's ladder table in the same change (a test compares them).
+
+## Keeping in step with rung
+
+The workshop's selector is its own Claude-only copy of the rules in `rung`, which is the authority.
+Section 06 ends with a beat on running `rung` itself; its example descriptor is `RUNG_BLOCKS` in
+the act file, and a test runs it through the selector so the result the prose quotes stays right.
+The ladder here is rung 0.4.1's as the `claude` target resolves it. rung's `targets` and `pricing`
+sections are not copied. To compare:
+
+```bash
+rung --version
+rung ladder --target claude
+rung config show
+rung schema request
+rung select --target claude < block.json
+```
+
+`rung config show` prints rung's rules before the target mapping. For every successful vector, the
+`profile`, `model_family` and `effort` should match what `rung select --target claude` returns for
+the same request.
+
+One difference is deliberate. rung adds its price note from `flag_context_over` on rule `R3.5`, so
+the note follows the rule whatever family it ends on. The workshop keeps `higher_price_over` on the
+Haiku family, so the note follows the price: it appears on any Haiku result over 100,000 tokens (for
+example a mechanical edit under `R5`) and not once an exploration has escalated to Sonnet.
 
 ## The request (descriptor)
 
@@ -165,7 +192,7 @@ fresh-context Opus / high review, a Sonnet / medium fix), `max_cycles`, `closing
 
 | Key | Purpose |
 | --- | --- |
-| `version` | Data format version (`0.5` since the Haiku / Sonnet / Opus families and per-family price tiers). |
+| `version` | Data format version (`0.6` since the ladder was synced to rung 0.4.1: see Keeping in step with rung). |
 | `loop_cap` | Copied into every response. |
 | `effort_order`, `verifier_order` | Orderings used for clamping and `verifier_*` comparisons. |
 | `review_when_code_profiles` | Profiles that always need an independent review when they write code. |
@@ -179,8 +206,12 @@ fresh-context Opus / high review, a Sonnet / medium fix), `max_cycles`, `closing
 
 Prices live in the `MODELS` table at the top of `acts/06-economics-and-selection.js`, in US dollars
 per million tokens: base input, 5-minute and 1-hour cache writes, cache reads and output, plus
-Haiku's higher prices for prompts over 100,000 tokens. The section's price table, hull-class cards,
-price ratios, model names and model IDs are generated from that table. The cost model is:
+Haiku's higher prices for prompts over 100,000 tokens. It holds four models: Haiku, Sonnet, Opus
+and Fable. Fable is off the ladder: it is not in `rules.js`, the explorer or the vectors, the
+selector never picks it, and the playbook allows it only when a person asks. It has a hull card, a
+price row and a place in the calculator's single-session scenario. The section's price table,
+hull-class cards, price ratios, model names and model IDs are generated from that table. The cost
+model is:
 
 ```text
 cost per call = uncached input × input price + cache writes × write price
@@ -189,7 +220,7 @@ session cost  = cost per call × calls × retries
 ```
 
 The calculator treats each call's context as cache reads at the chosen hit rate and the rest as
-5-minute cache writes. Scenario B's fixed sizes (30K-token Opus planner and reviewer calls, Sonnet
+5-minute cache writes. Scenario B's fixed sizes (30K-token Opus planning and reviewer calls, Sonnet
 workers of 25 calls at 40K tokens) are in `FLEET`. The sliders, their ranges and defaults are in
 `SLIDERS`; the dollar figures and the A-to-B ratio quoted in the section's prose are computed from
 those defaults when the act loads, so they always match what the calculator shows.
@@ -205,8 +236,8 @@ To update prices:
    three times cheaper, and still cheaper than A on Sonnet); update the prose and the expected
    numbers in `tests/js/selector.test.js` together if they changed.
 
-The hull classes are fixed: frigate = Haiku, cruiser = Sonnet, battleship = Opus. The silhouettes
-are inline SVG generated by `hullSvg`, styled by the section's own `<style>` block.
+The hull classes are fixed: frigate = Haiku, cruiser = Sonnet, battleship = Opus, dreadnought =
+Fable. The silhouettes share one canvas, so the classes keep their relative sizes. They are inline SVG generated by `hullSvg`, styled by the section's own `<style>` block.
 
 ## Test vectors
 
@@ -214,10 +245,10 @@ are inline SVG generated by `hullSvg`, styled by the section's own `<style>` blo
 
 ```json
 {
-  "name": "mechanical edit verified by the build runs on Haiku / medium",
+  "name": "mechanical edit verified by the build runs on Haiku / low",
   "covers": ["P1"],
   "changes": { "work_kind": "mechanical_edit", "verifier": "lint_build", "needs_code_understanding": false },
-  "expect": { "profile": "P1", "model_family": "haiku", "effort": "medium", "rule": "R5" }
+  "expect": { "profile": "P1", "model_family": "haiku", "effort": "low", "rule": "R5" }
 }
 ```
 
