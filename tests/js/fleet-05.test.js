@@ -1,5 +1,5 @@
 "use strict";
-/* Act 05 (shared standards) logic: the practice tabs and the print handler (block B0).
+/* Act 05 (shared standards) logic: the practice tabs, the print handler (block B0) and the lifecycle flow (B2).
    Loads the act file with a stub Workshop and drives its init against fake DOM elements. */
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -40,4 +40,12 @@ test("act 05 prints every card and restores the selection afterwards", () => {
   assert.equal(view.visible().length, CARD_COUNT);
   windowHandlers.afterprint();
   assert.deepEqual(view.visible(), ["5"]);
+});
+
+test("act 05 lifecycle flow has one node per lifecycle step", () => {
+  const lifecycle = standards.html.split("The lifecycle:")[1].split("<div data-ws-beat")[0];
+  const flow = lifecycle.slice(lifecycle.indexOf("<ol data-ws-flow>"), lifecycle.indexOf("</ol>"));
+  const nodes = flow.match(/<li>/g) || [];
+  assert.equal(nodes.length, (lifecycle.match(/<div data-ws-step>/g) || []).length);
+  assert.equal(nodes.length, 6);
 });

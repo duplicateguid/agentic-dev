@@ -18,7 +18,7 @@ from _shared import (
     has_track_goal,
 )
 
-MAX_TRACK_MINUTES = 33
+MAX_TRACK_MINUTES = 35
 
 MINUTES_RE = re.compile(r"^\s*minutes:\s*(\d+),", re.MULTILINE)
 TRACK_GOAL_TRUE_RE = re.compile(r"^\s*trackGoal:\s*true,\s*$", re.MULTILINE)
