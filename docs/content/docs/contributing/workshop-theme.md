@@ -46,7 +46,7 @@ Use the variables, never literal colours, so a section follows both themes.
 | `--star` | `#cfe3ff` | not used | Starfield |
 | `--panel-lift` | `#121f31` | `#fff` | The current beat's lifted panel |
 | `--current` | `#e6f0fc` | `#1d2b3e` | The current beat's bar and edge (neutral, never amber) |
-| `--lift` | `none` | soft shadow | Lifts beats from the page |
+| `--lift` | `0 0 #0000` (no visible shadow) | soft shadow | Lifts beats from the page. Never `none`: it sits inside a shadow list, which `none` would invalidate |
 | `--chip` | `#17253a` | `#e6edf7` | Inline code chips |
 | `--head` | `#1a2940` | `#dbe5f2` | Table header rows and code header bars |
 | `--row` | `#0e1828` | `#f1f5fa` | Alternate table rows |
@@ -150,6 +150,10 @@ header row is a row of `<th>` without `scope="row"`.
 
 ## Type and measure
 
+Buttons, selects and inputs inherit the page font, so they follow the text size. Buttons are set
+slightly smaller than body text. At 820px and narrower, a heading's `#` link sits after the
+heading text instead of in the left margin.
+
 Prose, lists and callouts stop near 90 characters a line; tables, grids, code blocks and
 `[data-ws-flow]` diagrams use the whole stage. Beat titles (`h3`) are 1.45rem and `h4` is
 1.12rem. Each section's title carries its numbered tile, taken from `data-order`; add a rule in the
@@ -181,8 +185,12 @@ hairlines. Do not clip buttons or links, because `clip-path` also clips their fo
 
 The starfield is a single pseudo-element on `body` that drifts by one 400px tile in a loop. Under
 `prefers-reduced-motion: reduce` it is removed, transitions are turned off and any other animation,
-including section-local ones, jumps to its end state. Print output omits the starfield and the
-page chrome.
+including section-local ones, jumps to its end state.
+
+Print output omits the starfield, the page chrome and the step controls (every `.ws-stepbar`, so
+put a hand-built widget's controls in one). It shows every step and answer, marks each quiz's
+correct option with a tick and the word Correct, and prints each poll option's `data-ws-note`
+under the option.
 
 ## Contrast
 
