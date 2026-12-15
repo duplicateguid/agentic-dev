@@ -10,6 +10,7 @@
   var WRITER = "implementer";
   var ROLE_ATTR = "data-a04-role";
   var ENTER = "ws-enter";
+  var FILE_ATTR = "data-ws-file";
   var OK = "ok", WARN = "warn", INFO = "info";
   var LEVELS = {};
   LEVELS[OK] = "Inspector: OK";
@@ -49,6 +50,8 @@
 
   /* A role that is not limited to reading omits "tools", so it inherits everything. */
   function toolsFor(readOnly) { return readOnly ? READ_TOOLS : ""; }
+
+  function rolePath(role) { return ".claude/agents/" + role + ".md"; }
 
   /* The text of .claude/agents/<role>.md for the chosen settings. */
   function renderRole(role, choice) {
@@ -150,7 +153,7 @@
         model: fields.model.value, effort: fields.effort.value,
         readOnly: fields.readOnly.checked, isolate: fields.isolate.checked
       };
-      part("path").textContent = ".claude/agents/" + current + ".md";
+      part("file").setAttribute(FILE_ATTR, rolePath(current));
       part("preview").textContent = renderRole(current, choice);
       part("inspect").innerHTML = inspectRole(current, choice).map(callout).join("");
       replay(part("preview"));
@@ -313,8 +316,7 @@ Answer with file paths and line numbers in 15 lines or fewer.</pre>
       &nbsp;<label><input type="checkbox" data-a04-readonly> Limit tools to reading (no Edit or Write)</label>
       &nbsp;<label><input type="checkbox" data-a04-isolate> Own git worktree</label>
     </p>
-    <p class="mono" data-a04-path></p>
-    <pre data-ws-copy data-ws-kind="file" data-ws-file=".claude/agents/&lt;role&gt;.md"><span class="a04-stack"><code class="ws-enter" data-a04-preview></code>${previewSizers()}</span></pre>
+    <pre data-ws-copy data-ws-kind="file" data-ws-file=".claude/agents/researcher.md" data-a04-file><span class="a04-stack"><code class="ws-enter" data-a04-preview></code>${previewSizers()}</span></pre>
     <div class="a04-stack"><div class="ws-enter" data-a04-inspect aria-live="polite"></div>${inspectSizers()}</div>
   </div>
 </div>
