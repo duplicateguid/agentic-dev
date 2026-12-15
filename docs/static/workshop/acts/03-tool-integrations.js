@@ -68,6 +68,9 @@
     ["Steps for preparing a quarterly documentation release.", 1, "Niche and occasional: a skill."]
   ];
   var CHECK_DONE = "✓ Pilot midpoint reached — on to Section 04.";
+  var WRONG_LEAD = "✗ Not quite. Use ";
+  /* The label the engine adds to its own interactive beats; the sort and the checklist are wired here. */
+  var KIND_BADGE = '<span class="ws-kind">Check</span>';
 
   function press(buttons, chosen) {
     buttons.forEach(function (b, i) {
@@ -122,7 +125,7 @@
         var ok = i === card[1];
         Workshop.markOption(b, ok);
         if (!ok) { Workshop.markOption(opts.children[card[1]], true); }
-        feedback.textContent = (ok ? "✓ " : "✗ " + OPTS[card[1]] + " — ") + card[2];
+        feedback.textContent = (ok ? "✓ " : WRONG_LEAD + OPTS[card[1]] + ": ") + card[2];
         answer(ok);
       });
       opts.appendChild(b);
@@ -280,14 +283,16 @@ Ask only for the fields you need and cap every list.
   <div data-ws-answer>Run <code>/context all</code> to see what is really filling the window: with schemas deferred, large results are a likelier culprit than idle servers. Ask for bounded output, switch off the servers this task does not need in <code>/mcp</code>, and say in CLAUDE.md which tool searches which system. Where a good CLI exists, replace the server with it and a short skill.</div>
 </div>
 
-<div data-ws-beat>
+<div data-ws-beat class="ws-interactive">
+  ${KIND_BADGE}
   <h3>Exercise: sort the card</h3>
   <p>For each scenario, pick what you would reach for. Your score updates as you go.</p>
   <div data-a03-cards></div>
   <p><b data-a03-score aria-live="polite"></b> <small>(this session only)</small></p>
 </div>
 
-<div data-ws-beat>
+<div data-ws-beat class="ws-interactive">
+  ${KIND_BADGE}
   <h3>Pilot midpoint checkpoint</h3>
   <p>Before you split the work across agents, you should have <b>fixed one bug end to end in a single Claude Code session, with an objective check and your own review of the diff</b>. Tick as you go (not saved — clears on reload):</p>
   <div class="a03-check" data-a03-check>

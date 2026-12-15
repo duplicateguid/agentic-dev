@@ -26,6 +26,7 @@ const PLAYBOOK_AGENTS = ["reviewer", "coordinator", "block-worker"];
 const RIGHT = "right";
 const WRONG = "wrong";
 const ENTER = "ws-enter";
+const FILE_ATTR = "data-ws-file";
 const REQUIRED_KEYS = ["name", "description"];
 const OPTIONAL_KEYS = ["tools", "model", "effort", "isolation"];
 const READ_TOOLS = "Read, Grep, Glob";
@@ -176,7 +177,7 @@ function builderDom() {
   const tabs = ROLE_NAMES.map((role) => element({ "data-a04-role": role }));
   box.lists["[data-a04-role]"] = tabs;
   const parts = {};
-  for (const name of ["model", "effort", "readonly", "isolate", "path", "preview", "inspect"]) {
+  for (const name of ["model", "effort", "readonly", "isolate", "file", "preview", "inspect"]) {
     parts[name] = element();
     box.selectors[`[data-a04-${name}]`] = parts[name];
   }
@@ -188,7 +189,7 @@ function builderDom() {
 test("the builder renders the chosen role and follows its controls", () => {
   const { root, tabs, parts } = builderDom();
   roles.init(root);
-  assert.equal(parts.path.textContent, ".claude/agents/researcher.md");
+  assert.equal(parts.file.attributes[FILE_ATTR], ".claude/agents/researcher.md");
   assert.equal(parts.model.value, HAIKU);
   assert.equal(parts.preview.textContent, lib.renderRole("researcher", lib.preset("researcher")));
   assert.match(parts.inspect.innerHTML, /Inspector: OK/);
@@ -197,7 +198,7 @@ test("the builder renders the chosen role and follows its controls", () => {
   assert.ok(parts.inspect.classes.has(ENTER));
 
   tabs[1].fire(CLICK);
-  assert.equal(parts.path.textContent, ".claude/agents/planner.md");
+  assert.equal(parts.file.attributes[FILE_ATTR], ".claude/agents/planner.md");
   assert.deepEqual([parts.model.value, parts.effort.value, parts.readonly.checked], [OPUS, MEDIUM, true]);
   assert.equal(tabs[1].attributes["aria-selected"], "true");
   assert.equal(tabs[0].attributes["aria-selected"], "false");
@@ -333,7 +334,7 @@ test("the card sort scores the first answer only and marks the right one", () =>
   const second = host.children[1];
   optionsOf(second)[0].fire(CLICK);
   assert.equal(score.textContent, "1 / 10");
-  assert.match(feedbackOf(second), /^✗ Skill — /);
+  assert.match(feedbackOf(second), /^✗ Not quite\. Use Skill: Long and only sometimes needed/);
   const cases = [[optionsOf(second)[0], WRONG, " ✗ Not quite"], [optionsOf(second)[1], RIGHT, " ✓ Correct"]];
   for (const [button, kind, text] of cases) {
     assert.ok(button.classes.has(kind), kind);
@@ -357,6 +358,18 @@ test("the card sort takes its marks and mark styles from the engine", () => {
   assert.doesNotMatch(tools.html, /button\.ws-choice\.(right|wrong)/);
   assert.match(tools.html, /\.a03-sort button\.ws-choice::before\{content:none\}/);
   assert.match(tools.html, /\.a03-sort button\.ws-choice\{[^}]*width:auto/);
+});
+
+test("the card sort and the checklist carry the engine's kind label", () => {
+  for (const title of ["Exercise: sort the card", "Pilot midpoint checkpoint"]) {
+    const beat = `<div data-ws-beat class="ws-interactive">\n  <span class="ws-kind">Check</span>\n  <h3>${title}</h3>`;
+    assert.ok(tools.html.includes(beat), title);
+  }
+});
+
+test("the role builder names its file only in the code block's header", () => {
+  assert.match(roles.html, /data-ws-file="\.claude\/agents\/researcher\.md" data-a04-file>/);
+  assert.doesNotMatch(roles.html, /data-a04-path|&lt;role&gt;\.md/);
 });
 
 test("every sort option is the answer to some card", () => {
