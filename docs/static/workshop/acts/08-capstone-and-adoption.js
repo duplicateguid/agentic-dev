@@ -6,7 +6,7 @@ Workshop.registerAct({
   trackGoal: true,
   title: "Story capstone & adoption",
   kicker: "Run a small story fleet on the practice repository, take the cheat sheet home, commit to a next step",
-  minutes: 8,
+  minutes: 10,
   optional: false,
   html: String.raw`
 <div data-ws-beat data-ws-stepper>
