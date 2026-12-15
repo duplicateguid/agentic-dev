@@ -104,6 +104,10 @@ already gives an explicit `id` keeps it.
   A beat is named by its own sub-title, or by the last one above it. With no current beat (before
   the first move, after a track change, after scrolling away, or when the beat is hidden) they
   follow the scroll.
+- With no current beat and no sub-title jumped to, the first `←` or `→` only makes a beat current:
+  the first one that starts on screen below the header, or else the one filling the screen. It
+  scrolls no further than needed to show that beat, and moves no stepper. The next press steps or
+  moves from there.
 - Opening the workshop with `#<id>` (or changing the hash) scrolls to that heading under the
   sticky header. If the track filter, the optional-beats toggle, a hidden answer or an unselected
   tab (`role="tabpanel"`) hides it, it is revealed first: the filter switches to `All`, optional

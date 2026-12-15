@@ -1307,6 +1307,98 @@ test("a wheel or swipe that interrupts the engine's scroll can clear the beat", 
   }
 });
 
+/* ---------- starting the beat keys from what is on screen (block G7) ---------- */
+
+/* Lays every beat out in page order: those named take the box given, the ones before the first of them are
+   above the header (52px) and the rest below the screen (800px). Naming none puts them all above. */
+function layout(shown) {
+  const header = boxes([[".ws-top", 0, 52]]);
+  let reached = false;
+  const beats = $all(BEAT);
+  beats.forEach((beat) => {
+    const named = shown[beat.id];
+    reached = reached || Boolean(named);
+    const [top, bottom] = named || (reached ? [900, 1200] : [-500, -100]);
+    beat.getBoundingClientRect = () => ({ top, bottom });
+  });
+  return () => {
+    header();
+    beats.forEach((beat) => { delete beat.getBoundingClientRect; });
+  };
+}
+
+const KEYS_BOTH_WAYS = ["ArrowRight", "ArrowLeft"];
+
+test("with no beat current either key selects the first beat showing below the header", () => {
+  registerKeysAct();
+  const cases = [
+    ["scrolled to a later section", { "fleet-two": [60, 300] }, "fleet-two"],
+    ["starting at the header line", { "fleet-one": [52, 300] }, "fleet-one"],
+    ["one ending on screen above one starting on it", { "fleet-one": [-300, 200], "fleet-two": [220, 500] }, "fleet-two"],
+    ["a beat taller than the screen", { "fleet-one": [-900, 2000] }, "fleet-one"],
+    ["a taller beat with the next one off screen", { "fleet-one": [-900, 800], "fleet-two": [820, 900] }, "fleet-one"],
+    ["only the end of a beat showing", { "fleet-one": [-300, 200] }, "fleet-one"],
+    ["between beats", { "fleet-two": [900, 1200] }, "fleet-two"],
+    ["the top of the page", { intro: [120, 400] }, "intro"],
+    ["the top of the page with the first beat below the screen", { intro: [900, 1200] }, "intro"]
+  ];
+  for (const [name, shown, expected] of cases) {
+    for (const key of KEYS_BOTH_WAYS) {
+      reset();
+      const restore = layout(shown);
+      press(key);
+      assert.deepEqual(current(), [expected], name + " " + key);
+      assert.deepEqual($("#" + expected).scrolled.block, "nearest", name + " " + key);
+      restore();
+    }
+  }
+});
+
+test("past the last beat a key selects the last one", () => {
+  reset();
+  const restore = layout({});
+  press("ArrowRight");
+  const beats = $all(BEAT).filter((beat) => beat.offsetParent !== null);
+  assert.equal(beats[beats.length - 1].classList.contains(CURRENT), true);
+  restore();
+});
+
+test("the selecting press moves no stepper, and the next one steps or moves from there", () => {
+  const cases = [["ArrowRight", ["k-walk", 1]], ["ArrowLeft", ["k-before", 0]]];
+  for (const [key, expected] of cases) {
+    rewind("k-walk");
+    reset();
+    const restore = layout({ "k-walk": [-900, 2000] });
+    assert.deepEqual(keysAndState([key], "k-walk"), [["k-walk", 0]], key);
+    assert.deepEqual(keysAndState([key], "k-walk"), [expected], key);
+    assert.equal($("#" + expected[0]).scrolled.block, key === "ArrowLeft" ? "start" : "nearest", key);
+    restore();
+  }
+});
+
+test("a jumped-to heading still decides where the keys start", () => {
+  const act = $("#" + FIRST_ACT);
+  const heading = new Element("h3");
+  heading.id = "00-between-beats";
+  heading.textContent = "Between beats";
+  const cases = [["ArrowRight", "fleet-one"], ["ArrowLeft", "repeat"]];
+  for (const [key, expected] of cases) {
+    reset();
+    /* Added after the reset, so the scroll spy has not already named it, which would ignore the hash. */
+    act.appendChild(heading);
+    goTo(heading.id);
+    flush();
+    assert.deepEqual(current(), [], "the heading is in no beat");
+    const restore = layout({ "fleet-two": [60, 300] });
+    press(key);
+    assert.deepEqual(current(), [expected], key);
+    assert.equal($("#" + expected).scrolled.block, "start", key);
+    restore();
+    act.removeChild(heading);
+  }
+  reset();
+});
+
 /* ---------- rail ---------- */
 
 test("the active section's rail item is scrolled into the rail's view, clear of the footer", () => {
