@@ -2,7 +2,8 @@
 
 tests/js/selector.test.js runs every vector through assets/selector.js; this module checks that the
 data files describe the Haiku / Sonnet / Opus ladder and that the vectors cover every profile and every
-rejection path, so a vector cannot be dropped without a failure here.
+rejection path, so a vector cannot be dropped without a failure here. The ladder itself is compared with
+rung's in test_selector_rung_parity.py.
 """
 import json
 import re
@@ -13,6 +14,7 @@ from _shared import ROOT, WORKSHOP, load_js_data, read
 RULES_JS = WORKSHOP / "data" / "rules.js"
 SCHEMA_JS = WORKSHOP / "data" / "schema.js"
 VECTORS_JSON = ROOT / "tests" / "fixtures" / "selector-vectors.json"
+SNAPSHOT_JSON = ROOT / "tests" / "fixtures" / "rung-claude.json"
 RULES_PREFIX = "window.WORKSHOP_RULES = "
 SCHEMA_PREFIX = "window.WORKSHOP_SCHEMA = "
 
@@ -23,17 +25,6 @@ LOW = "low"
 MEDIUM = "medium"
 HIGH = "high"
 FAMILIES = (HAIKU, SONNET, OPUS)
-# rung's ladder as the claude target resolves it (`rung ladder --target claude`).
-LADDER = {
-    "P0": (HAIKU, LOW),
-    "P1": (HAIKU, LOW),
-    "P2L": (HAIKU, MEDIUM),
-    "P2": (SONNET, MEDIUM),
-    "P3": (SONNET, HIGH),
-    "P3b": (OPUS, LOW),
-    "P4M": (OPUS, MEDIUM),
-    "P4": (OPUS, HIGH),
-}
 REJECTIONS = {
     "type",
     "missing_required",
@@ -68,6 +59,12 @@ def entry_pair(data, profile):
     return entry["model_family"], entry["effort"]
 
 
+def snapshot_ladder():
+    """Return rung's ladder for the claude target as ``{profile: (family, effort)}``, in order."""
+    entries = json.loads(read(SNAPSHOT_JSON))["ladder"]
+    return {e["profile"]: (e["model_family"], e["effort"]) for e in entries}
+
+
 class SelectorDataTests(unittest.TestCase):
     def setUp(self):
         self.rules = rules()
@@ -77,12 +74,6 @@ class SelectorDataTests(unittest.TestCase):
         self.assertEqual(tuple(self.rules["families"]), FAMILIES)
         response = self.schema["$defs"]["response"]["properties"]["model_family"]["enum"]
         self.assertEqual(response, [*FAMILIES, None])
-
-    def test_ladder_matches_the_agreed_tier_mapping(self):
-        self.assertEqual(self.rules["ladder_order"], list(LADDER))
-        for profile, expected in LADDER.items():
-            with self.subTest(profile=profile):
-                self.assertEqual(entry_pair(self.rules, profile), expected)
 
     def test_ladder_entries_are_well_formed(self):
         order = self.rules["ladder_order"]
@@ -153,7 +144,7 @@ class SelectorVectorTests(unittest.TestCase):
     def test_every_ladder_profile_is_selected_by_a_vector(self):
         selected = {v[EXPECT].get("profile") for v in self.vectors if EXPECT in v}
         covered = {c for v in self.vectors for c in v.get("covers", [])}
-        for profile in LADDER:
+        for profile in snapshot_ladder():
             with self.subTest(profile=profile):
                 self.assertIn(profile, selected)
                 self.assertIn(profile, covered)

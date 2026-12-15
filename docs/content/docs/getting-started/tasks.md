@@ -29,6 +29,14 @@ task docs:build -- --baseURL https://example.org/agentic-dev/
 
 The publishing workflow (`.github/workflows/pages.yaml`) does this with the GitHub Pages address.
 
+## Workshop selector
+
+| Task | What it does | When to use it |
+|------|--------------|----------------|
+| `task selector:snapshot` | Rewrites `tests/fixtures/rung-claude.json` from the installed [rung](../../playbook/rung/) | After upgrading rung, or when a test says the snapshot is out of date |
+
+See [Keeping in step with rung](../../contributing/workshop-selector/#keeping-in-step-with-rung).
+
 ## Practice repository
 
 | Task | What it does | When to use it |
