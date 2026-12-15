@@ -36,6 +36,8 @@ EXPECTED_FILES = {
     STYLESHEET,
     "assets/workshop.js",
     "assets/selector.js",
+    "assets/motion.css",
+    "assets/motion.js",
     "data/rules.js",
     "data/schema.js",
     *(f"acts/{name}" for name in ACT_FILES),
