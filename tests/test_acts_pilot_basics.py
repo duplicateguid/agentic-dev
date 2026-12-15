@@ -288,6 +288,10 @@ class PlaybookCloneTests(ActTestCase):
         self.assertIn("0.4.0", opening)
         self.assertIn(RUNG_PREREQUISITE, copyable)
 
+    def test_key_table_says_the_beat_keys_step_through_stages_first(self):
+        self.assertIn("Next / previous beat; a walkthrough or the star map steps through its stages first",
+                      self.acts[0]["html"])
+
     def test_opening_poll_is_a_show_of_hands(self):
         self.assertNotIn("stays in this browser", self.acts[0]["html"])
 
@@ -348,6 +352,15 @@ class MarkupConventionTests(ActTestCase):
                 self.assertEqual(html.count(f'class="a1-s{step}"'), 1)
                 self.assertIn(f".a1-s{step}.on) .a1-l{step}", html)
         self.assertEqual(html.count('aria-label="Context capacitor:'), CAPACITOR_LAYERS)
+
+    def test_capacitor_layers_fade_through_on_the_shared_tokens(self):
+        html = self.acts[1]["html"]
+        layer = next(line for line in html.splitlines() if line.startswith(".a1-layer{"))
+        shown = next(line for line in html.splitlines() if line.startswith("[data-a1-cap]"))
+        self.assertIn("opacity var(--ws-leave) var(--ws-ease-leave)", layer)
+        self.assertIn("opacity var(--ws-t) var(--ws-ease) var(--ws-leave)", shown)
+        for line in (layer, shown):
+            self.assertNotRegex(line, r"var\(--ws-[\w-]+,|\d+m?s ease")
 
 
 if __name__ == "__main__":

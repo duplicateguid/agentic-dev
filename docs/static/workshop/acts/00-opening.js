@@ -21,7 +21,7 @@ Workshop.registerAct({
 
 <div data-ws-beat data-ws-poll>
   <h3>Poll: how do you use AI for code today?</h3>
-  <p>Pick the one closest to your usual day: a show of hands, tallied with the plus and minus beside each option.</p>
+  <p>Pick the one closest to your usual day: a show of hands. Each click on an option, or press of its letter, adds one; the minus beside it takes one back.</p>
   <div class="ws-options">
     <button data-ws-option data-ws-note="The room mostly types its own code; Section 01 shows what changes when the tool runs the loop itself.">Mostly autocomplete in the editor</button>
     <button data-ws-option data-ws-note="You are the tool layer today; Section 01 hands that job to the agent and keeps the check with you.">Chat — I paste code in and copy answers out</button>
@@ -60,9 +60,9 @@ Workshop.registerAct({
   <table>
     <thead><tr><th>Key</th><th>What it does</th></tr></thead>
     <tbody>
-      <tr><th scope="row"><kbd>→</kbd> / <kbd>Space</kbd>, <kbd>←</kbd></th><td>Next / previous beat</td></tr>
+      <tr><th scope="row"><kbd>→</kbd> / <kbd>Space</kbd>, <kbd>←</kbd></th><td>Next / previous beat; a walkthrough or the star map steps through its stages first</td></tr>
       <tr><th scope="row"><kbd>0</kbd>–<kbd>8</kbd></th><td>Jump to a section</td></tr>
-      <tr><th scope="row"><kbd>A</kbd>, <kbd>B</kbd>, <kbd>C</kbd>…</th><td>Pick that option in the current beat's poll or check</td></tr>
+      <tr><th scope="row"><kbd>A</kbd>, <kbd>B</kbd>, <kbd>C</kbd>…</th><td>Pick that option in the current beat's check, or add one to it in a poll</td></tr>
       <tr><th scope="row"><kbd>K</kbd></th><td>Cycle the track filter: All → Pilot → Fleet Commander</td></tr>
       <tr><th scope="row"><kbd>+</kbd> / <kbd>−</kbd></th><td>Bigger / smaller text (handy when screensharing)</td></tr>
       <tr><th scope="row"><kbd>T</kbd></th><td>Light / dark theme</td></tr>

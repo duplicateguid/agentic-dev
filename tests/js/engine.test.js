@@ -16,6 +16,7 @@ const CLICK = "click";
 const KEYDOWN = "keydown";
 const STORE = "agentic-workshop:";
 const CURRENT = "ws-current";
+const BEAT = "[data-ws-beat]";
 const OUT = "ws-out";
 const COPIED = "Copied";
 const COPY = "Copy";
@@ -59,6 +60,7 @@ const OPENING = `
 </pre><pre data-ws-copy="explicit text" id="explicit">shown</pre><pre data-ws-copy data-ws-kind="output" id="output">done</pre><pre data-ws-copy data-ws-kind="shell" id="shell">ls</pre>
 <div data-ws-beat data-ws-stepper id="stepper"><h3>Steps</h3><div data-ws-step><h4>Step one</h4></div><div data-ws-step><h4>Step two</h4></div></div>
 <div data-ws-stepper id="no-steps"></div>
+<div data-ws-stepper data-ws-steps="natural" id="tall"><div data-ws-step><h4>Short</h4></div><div data-ws-step><h4>Long</h4></div><div data-ws-step><h4>Last</h4></div></div>
 <div data-ws-stepper id="walk"><div data-ws-step><h4>First  <code>one</code></h4></div><div data-ws-step><p>untitled</p></div><div data-ws-step><h4>Third</h4></div></div>
 <div data-ws-beat id="tables"><h3>Why can't a heading be very long and still get a short, readable link for people</h3>
 <table id="wide"><tr><th>A</th><th>B</th><th>C</th><th>D</th></tr><tr><td id="prose">a long cell of prose that has to wrap onto lines</td><td>x</td><td>y</td><td>z</td></tr></table>
@@ -204,7 +206,7 @@ function reset() {
   ws.setFilter(ALL);
   if (document.body.classList.contains("ws-hide-optional")) press("o");
   $all("." + CURRENT).forEach((el) => el.classList.remove(CURRENT));
-  $all("h2, h3, h4").forEach((el) => { el.top = 0; });
+  $all("h2, h3, h4, " + BEAT).forEach((el) => { el.top = 0; });
   windowTarget.fire("wheel");
   globalThis.scrollY = 0;
   globalThis.parent = globalThis;
@@ -267,6 +269,19 @@ test("the header height follows the header", () => {
   $(".ws-top").offsetHeight = 90;
   observers.resize.callback();
   assert.equal(rootStyle("--ws-hdr"), "90px");
+});
+
+test("the footer height is measured, and 0 where the footer is hidden", () => {
+  assert.equal(rootStyle("--ws-foot-h"), undefined, "no footer on this page at start-up");
+  const foot = new Element("footer");
+  foot.className = "ws-foot";
+  document.body.appendChild(foot);
+  for (const [height, expected] of [[60, "60px"], [0, "0px"]]) {
+    foot.offsetHeight = height;
+    observers.resize.callback();
+    assert.equal(rootStyle("--ws-foot-h"), expected);
+  }
+  document.body.removeChild(foot);
 });
 
 /* ---------- filter, font, theme, optional ---------- */
@@ -459,19 +474,20 @@ test("options get a letter key and start unpressed", () => {
   }
 });
 
-test("a poll is a tally with plus, minus and reset, and shows the leading takeaways", () => {
+test("a poll is a tally: a click on an option adds one, minus takes one back, reset clears", () => {
   const [lessA, lessB] = $all("#poll .ws-less");
-  const [moreA, moreB] = $all("#poll .ws-more");
+  const [alpha, beta] = $all("#poll .ws-choice");
   const empty = { counts: ["0", "0"], shares: ["0%", "0%"], bars: ["0", "0"], notes: [] };
   assert.deepEqual(tally("#poll"), empty, "the tally is visible and empty from the start");
   assert.equal(lessA.disabled, true);
   const cases = [
-    ["first vote", moreA, ["1", "0"], ["100%", "0%"], ["Alpha leads."]],
-    ["a tie shows both", moreB, ["1", "1"], ["50%", "50%"], ["Alpha leads.", "Beta leads."]],
-    ["a new leader", moreB, ["1", "2"], ["33%", "67%"], ["Beta leads."]],
-    ["minus takes one back", lessB, ["1", "1"], ["50%", "50%"], ["Alpha leads.", "Beta leads."]],
-    ["minus to zero", lessA, ["0", "1"], ["0%", "100%"], ["Beta leads."]],
-    ["never below zero", lessA, ["0", "1"], ["0%", "100%"], ["Beta leads."]]
+    ["first click", alpha, ["1", "0"], ["100%", "0%"], ["Alpha leads."]],
+    ["a tie shows both", beta, ["1", "1"], ["50%", "50%"], ["Alpha leads.", "Beta leads."]],
+    ["a second click adds again", beta, ["1", "2"], ["33%", "67%"], ["Beta leads."]],
+    ["a third click adds again", beta, ["1", "3"], ["25%", "75%"], ["Beta leads."]],
+    ["minus takes one back", lessB, ["1", "2"], ["33%", "67%"], ["Beta leads."]],
+    ["minus to zero", lessA, ["0", "2"], ["0%", "100%"], ["Beta leads."]],
+    ["never below zero", lessA, ["0", "2"], ["0%", "100%"], ["Beta leads."]]
   ];
   for (const [name, button, counts, shares, notes] of cases) {
     button.click();
@@ -480,22 +496,33 @@ test("a poll is a tally with plus, minus and reset, and shows the leading takeaw
   }
   assert.equal(lessA.disabled, true);
   assert.equal(lessB.disabled, false);
-  assert.equal(moreA.getAttribute("aria-label"), "One vote more: Alpha");
   clickOn("#poll .ws-reset");
   assert.deepEqual(tally("#poll"), empty);
 });
 
-test("choosing a poll option selects it, a second choice clears it, and neither counts", () => {
-  const [alpha, beta] = $all("#poll .ws-choice");
-  const cases = [[alpha, ["true", "false"]], [beta, ["false", "true"]], [beta, ["false", "false"]]];
-  for (const [option, expected] of cases) {
-    option.click();
-    assert.deepEqual(pressed("#poll .ws-choice"), expected);
-  }
-  assert.deepEqual(tally("#poll").counts, ["0", "0"]);
-  alpha.click();
+test("poll options have no pressed state and no plus button beside them", () => {
+  $("#poll .ws-choice").click();
+  assert.deepEqual(pressed("#poll .ws-choice"), [null, null]);
+  assert.equal($all("#poll .ws-more").length, 0);
+  assert.equal($all("#poll .ws-tally button").length, 2);
+  assert.deepEqual(pressed("#quiz .ws-choice"), ["false", "false", "false"], "quizzes keep theirs");
   clickOn("#poll .ws-reset");
-  assert.deepEqual(pressed("#poll .ws-choice"), ["false", "false"], "reset clears the selection");
+});
+
+test("a poll option is named by its letter, text and count, and each change is announced", () => {
+  const alpha = $("#poll .ws-choice");
+  const announced = () => $("#poll .ws-takeaways .ws-announce").textContent;
+  const cases = [
+    ["one", alpha, "A: Alpha, 1 vote", "Alpha: 1 vote"],
+    ["two", alpha, "A: Alpha, 2 votes", "Alpha: 2 votes"],
+    ["minus", $("#poll .ws-less"), "A: Alpha, 1 vote", "Alpha: 1 vote"],
+    ["reset", $("#poll .ws-reset"), "A: Alpha, 0 votes", "Tally cleared"]
+  ];
+  for (const [name, button, label, message] of cases) {
+    button.click();
+    assert.equal(alpha.getAttribute("aria-label"), label, name);
+    assert.equal(announced(), message, name);
+  }
 });
 
 test("the takeaways and reset sit under the bars, before the rest of the beat", () => {
@@ -508,7 +535,7 @@ test("the takeaways and reset sit under the bars, before the rest of the beat", 
 });
 
 test("a poll without notes, wrapper or options still works", () => {
-  clickOn("#poll-bare .ws-more");
+  clickOn("#poll-bare .ws-choice");
   assert.deepEqual(tally("#poll-bare"), { counts: ["1"], shares: ["100%"], bars: ["1"], notes: [] });
   assert.equal($("#poll-empty .ws-reset"), null);
 });
@@ -544,7 +571,7 @@ test("a link into a closed answer keeps its button in step", () => {
   clickOn("#reveal button");
 });
 
-test("a quiz marks the pick with a symbol and a word and explains it under the option", () => {
+test("a quiz marks the pick with a symbol and a word and explains it below the options", () => {
   const options = $all("#quiz .ws-choice");
   const cases = [
     [0, "wrong", "✗ Not quite", "Try again.", true],
@@ -560,7 +587,8 @@ test("a quiz marks the pick with a symbol and a word and explains it under the o
     assert.equal(box.textContent, feedback);
     assert.equal(box.classList.contains("bad"), bad);
     assert.equal(box.getAttribute("aria-live"), "polite");
-    assert.equal($("#quiz").childNodes[$("#quiz").childNodes.indexOf(options[index]) + 1], box, "directly under the pick");
+    const nodes = $("#quiz").childNodes;
+    assert.equal(nodes[nodes.indexOf(options[options.length - 1]) + 1], box, "after the last option");
   }
 });
 
@@ -571,7 +599,7 @@ test("after a wrong pick Show answer marks the right option", () => {
   assert.equal($("#quiz-list .ws-show-answer"), null);
   wrong.click();
   wrong.click();
-  assert.deepEqual(order().slice(1, 3), ["ws-feedback bad", "ws-show-answer"]);
+  assert.deepEqual(order().slice(2), ["ws-feedback bad", "ws-show-answer"]);
   clickOn("#quiz-list .ws-show-answer");
   assert.equal($("#quiz-list .ws-show-answer"), null);
   assert.ok(right.classList.contains("right") && wrong.classList.contains("wrong"));
@@ -581,6 +609,17 @@ test("after a wrong pick Show answer marks the right option", () => {
   right.click();
   assert.equal($("#quiz-list .ws-show-answer"), null, "a right pick needs no control");
   assert.equal(list.childNodes[list.childNodes.length - 1], $("#quiz-list .ws-feedback"));
+});
+
+test("choosing or showing an answer moves no option of a quiz", () => {
+  const list = $("#quiz-list .ws-options");
+  const [wrong, right] = $all("#quiz-list .ws-choice");
+  const elements = () => list.childNodes.filter((n) => n.nodeType === 1);
+  for (const act of [() => right.click(), () => wrong.click(), () => clickOn("#quiz-list .ws-show-answer")]) {
+    act();
+    assert.deepEqual(elements().slice(0, 2), [wrong, right]);
+    assert.equal(elements()[2], $("#quiz-list .ws-feedback"));
+  }
 });
 
 test("a quiz with no right option offers no Show answer and reuses authored feedback", () => {
@@ -598,9 +637,12 @@ test("letter keys choose an option of the current beat only", () => {
   ws.next();
   assert.deepEqual(current(), ["poll"]);
   assert.equal(press("B").defaultPrevented, true);
-  assert.deepEqual(pressed("#poll .ws-choice"), ["false", "true"]);
+  assert.deepEqual(tally("#poll").counts, ["0", "1"]);
   assert.equal(press("a").defaultPrevented, true);
-  assert.deepEqual(pressed("#poll .ws-choice"), ["true", "false"]);
+  assert.equal(press("a").defaultPrevented, true);
+  assert.deepEqual(tally("#poll").counts, ["2", "1"]);
+  assert.equal(press("a", { repeat: true }).defaultPrevented, true);
+  assert.deepEqual(tally("#poll").counts, ["2", "1"], "a held key is one press");
   assert.equal(press("c").defaultPrevented, false, "no third option");
   const before = theme();
   press("t");
@@ -746,10 +788,96 @@ test("the outgoing step keeps ws-leaving until its own transition ends, only wit
   }
 });
 
+test("the controls sit in one row above the steps, after any diagram", () => {
+  const walk = $("#walk");
+  assert.deepEqual(walk.childNodes.filter((n) => n.tagName).map((n) => n.className), ["ws-stepbar", "ws-steps"]);
+  assert.deepEqual(walk.childNodes[0].childNodes.map((n) => n.className), ["ws-stepmarks", "ws-stepnav"]);
+  assert.equal($all("#walk .ws-steps [data-ws-step]").length, 3);
+  const own = $("#stepper").childNodes.filter((n) => n.tagName).map((n) => n.tagName);
+  assert.deepEqual(own.slice(-3), ["H3", "DIV", "DIV"]);
+});
+
+test("after fast clicks one step shows, the rest are inert and none is left leaving", () => {
+  const steps = $all("#walk [data-ws-step]");
+  const marks = $all("#walk .ws-stepmark");
+  globalThis.WorkshopMotion = { enabled: () => true };
+  flush();
+  try {
+    for (const k of [1, 2, 0, 2, 1]) marks[k].click();
+    assert.deepEqual(steps.map((s) => s.classList.contains("on")), [false, true, false]);
+    assert.deepEqual(steps.map((s) => s.hasAttribute("inert")), [true, false, true]);
+    assert.deepEqual(leaving(), [false, false, true], "only the step just left is fading");
+    assert.equal(timers.size, 1, "earlier moves' timers are cancelled");
+    flush();
+    assert.deepEqual(leaving(), [false, false, false], "no transitionend needed");
+  } finally {
+    delete globalThis.WorkshopMotion;
+    marks[0].click();
+  }
+});
+
+test("a natural stepper is wired like any other: one step on show and one fading", () => {
+  const tall = $("#tall");
+  const steps = $all("#tall [data-ws-step]");
+  const marks = $all("#tall .ws-stepmark");
+  const classes = (name) => steps.map((s) => s.classList.contains(name));
+  const events = watchSteps(tall);
+  globalThis.WorkshopMotion = { enabled: () => true };
+  flush();
+  try {
+    for (const k of [1, 2, 1]) marks[k].click();
+    assert.equal(tall.getAttribute("data-ws-steps"), "natural");
+    assert.deepEqual(classes("on"), [false, true, false]);
+    assert.deepEqual(classes("ws-leaving"), [false, false, true]);
+    assert.deepEqual(steps.map((s) => s.hasAttribute("inert")), [true, false, true]);
+    assert.equal(events.length, 3);
+    flush();
+    assert.deepEqual(classes("ws-leaving"), [false, false, false]);
+  } finally {
+    delete globalThis.WorkshopMotion;
+    delete tall.dispatchEvent;
+    marks[0].click();
+  }
+});
+
+test("sections mark a choice of their own as a quiz does", () => {
+  const cases = [[true, "right", " ✓ Correct"], [false, "wrong", " ✗ Not quite"]];
+  for (const [ok, kind, text] of cases) {
+    const option = new Element("button");
+    ws.markOption(option, ok);
+    assert.equal(option.className, kind);
+    assert.deepEqual(option.querySelectorAll(".ws-mark").map((mark) => mark.textContent), [text]);
+  }
+});
+
+test("sections fade swapped content out with the stepper's own leave", () => {
+  const items = [new Element("div"), new Element("div")];
+  const marked = () => items.map((item) => item.classList.contains("ws-leaving"));
+  const leave = ws.leaver(items);
+  flush();
+  leave(items[0]);
+  assert.deepEqual(marked(), [false, false], "nothing is marked without motion");
+  globalThis.WorkshopMotion = { enabled: () => true };
+  try {
+    leave(items[0]);
+    leave(items[1]);
+    assert.deepEqual(marked(), [false, true], "a second swap ends the first leave");
+    assert.equal(timers.size, 1, "the earlier timer is cancelled");
+    items[1].fire("transitionend", { target: new Element("p") });
+    assert.deepEqual(marked(), [false, true], "a child's transition does not end it");
+    items[1].fire("transitionend");
+    assert.deepEqual(marked(), [false, false]);
+    leave(items[0]);
+    flush();
+    assert.deepEqual(marked(), [false, false], "the fallback ends it without a transitionend");
+  } finally {
+    delete globalThis.WorkshopMotion;
+  }
+});
+
 test("answers, tallies and steps are never stored", () => {
   const before = JSON.stringify([...stored]);
   clickOn("#poll .ws-choice");
-  clickOn("#poll .ws-more");
   clickOn("#quiz .ws-choice");
   clickOn("#reveal button");
   clickOn("#walk .ws-stepnav button");
@@ -930,8 +1058,8 @@ test("a heading outside any beat takes focus and anchors the next step", () => {
 
 test("scrolling marks the section in view and the last heading above the line", () => {
   reset();
-  $all("#act-00 h3").forEach((h) => { h.top = 400; });
-  $("#" + SUB_ID).top = 60;
+  $all("#act-00 h3, " + BEAT).forEach((el) => { el.top = 400; });
+  $("#intro").top = $("#" + SUB_ID).top = 60;
   windowTarget.fire("scroll");
   windowTarget.fire("scroll");
   flush();
@@ -957,6 +1085,8 @@ test("at the bottom of the page the jumped-to or last on-screen heading is marke
   $all("#act-00 h3").forEach((h) => { h.top = 500; });
   $("#" + SUB_ID).top = 300;
   assert.deepEqual(atBottom(), ["#" + SUB_ID], "the jumped-to heading is still on screen");
+  $all("." + CURRENT).forEach((el) => el.classList.remove(CURRENT));
+  assert.deepEqual(atBottom(), ["#" + SUB_ID], "and stays pinned with no current beat");
   windowTarget.fire("wheel");
   assert.deepEqual(atBottom(), ["#" + SUB_ID + "-2"], "after the reader scrolls, the last heading on screen");
 });
@@ -968,9 +1098,414 @@ test("the spy leaves the address alone until a programmatic scroll ends", () => 
   press("o");
   press("o");
   assert.deepEqual(history, [], "held while the page scrolls itself");
+  $all("." + CURRENT).forEach((el) => el.classList.remove(CURRENT));
   windowTarget.fire("scrollend");
   flush();
   assert.deepEqual(history, ["#" + SUB_ID + "-2"]);
+});
+
+/* Puts the engine's current-beat mark on one beat, as a move to it would, and scrolls. */
+function scrollWithCurrent(selector) {
+  $all("." + CURRENT).forEach((el) => el.classList.remove(CURRENT));
+  if (selector) $(selector).classList.add(CURRENT);
+  windowTarget.fire("scroll");
+  flush();
+}
+
+test("moving to a beat names it in the address and the Overview, even with nothing to scroll", () => {
+  reset();
+  ws.next();
+  ws.next();
+  flush();
+  windowTarget.fire("scrollend");
+  flush();
+  assert.deepEqual(current(), ["poll"]);
+  assert.equal(lastUrl(), "#" + SUB_ID, "a beat without a sub-title takes the one above it");
+});
+
+test("a current beat is named by its sub-title whatever the scroll position says", () => {
+  reset();
+  const beat = $("#poll");
+  const heading = new Element("h3");
+  heading.id = "00-poll-title";
+  heading.textContent = "Poll title";
+  beat.appendChild(heading);
+  observers.mutation.callback();
+  flush();
+  heading.top = 127;
+  scrollWithCurrent("#poll");
+  assert.deepEqual(spied(), ["#00-poll-title"]);
+  assert.equal(lastUrl(), "#00-poll-title");
+  beat.removeChild(heading);
+  reset();
+});
+
+test("a sub-title jumped to inside a beat keeps the name over the beat's first", () => {
+  reset();
+  const beat = $("#intro");
+  const second = new Element("h4");
+  second.id = "00-second-title";
+  second.textContent = "Second";
+  beat.appendChild(second);
+  observers.mutation.callback();
+  flush();
+  goTo("00-second-title");
+  flush();
+  windowTarget.fire("scrollend");
+  flush();
+  assert.deepEqual(spied(), ["#00-second-title"]);
+  assert.equal(lastUrl(), "#00-second-title");
+  beat.removeChild(second);
+  reset();
+});
+
+test("a current beat in another section names the address and leaves that Overview unmarked", () => {
+  reset();
+  putInView(FLEET_ACT);
+  scrollWithCurrent("#intro");
+  assert.ok(tocTargets().includes("06-fleet-one"));
+  assert.deepEqual(spied(), []);
+  assert.equal(lastUrl(), "#" + SUB_ID);
+});
+
+test("a current beat with no sub-title at or above it leaves the section title to name it", () => {
+  reset();
+  const beat = new Element("div");
+  beat.setAttribute("data-ws-beat", "");
+  const act = $("#" + FIRST_ACT);
+  act.insertBefore(beat, act.firstChild);
+  beat.classList.add(CURRENT);
+  windowTarget.fire("scroll");
+  flush();
+  assert.equal(lastUrl(), "#" + $("#" + FIRST_ACT + " h2").id);
+  assert.deepEqual(spied(), []);
+  act.removeChild(beat);
+});
+
+test("with no current beat on show, a beat at its scroll margin counts its first sub-title", () => {
+  const cases = [
+    ["beat at the margin", 68, "#" + SUB_ID],
+    ["beat still below it", 200, undefined]
+  ];
+  for (const [name, top, hash] of cases) {
+    reset();
+    $all("h2, h3, h4, " + BEAT).forEach((el) => { el.top = 400; });
+    $("#" + SUB_ID).top = 95;
+    $("#intro").top = top;
+    scrollWithCurrent("");
+    assert.deepEqual(spied(), hash ? [hash] : [], name);
+  }
+  reset();
+});
+
+test("a hidden current beat leaves naming to the scroll spy", () => {
+  reset();
+  $all("h2, h3, h4, " + BEAT).forEach((el) => { el.top = 400; });
+  $("#intro").top = $("#" + SUB_ID).top = 60;
+  $("#poll").setAttribute("hidden", "");
+  scrollWithCurrent("#poll");
+  assert.equal(lastUrl(), "#" + SUB_ID);
+  $("#poll").removeAttribute("hidden");
+  reset();
+});
+
+/* ---------- scrolling away from the current beat ---------- */
+
+/* Gives elements a box on screen (innerHeight is 800) until the returned function is called. */
+function boxes(entries) {
+  const elements = entries.map(([selector, top, bottom]) => {
+    const element = $(selector);
+    element.getBoundingClientRect = () => ({ top, bottom });
+    return element;
+  });
+  return () => elements.forEach((element) => { delete element.getBoundingClientRect; });
+}
+
+function scroll() {
+  windowTarget.fire("scroll");
+  flush();
+}
+
+/* Moves to the second beat by key, then lets that engine scroll finish. */
+function moveToPoll() {
+  reset();
+  ws.next();
+  ws.next();
+  flush();
+  windowTarget.fire("scrollend");
+  flush();
+  assert.deepEqual(current(), ["poll"]);
+}
+
+test("scrolling the current beat off screen clears it", () => {
+  const cases = [
+    ["above the header", [-500, 52], []],
+    ["below the screen", [800, 1100], []],
+    ["just showing under the header", [-500, 53], ["poll"]],
+    ["just showing at the bottom", [799, 1100], ["poll"]],
+    ["taller than the screen", [-900, 2000], ["poll"]]
+  ];
+  for (const [name, [top, bottom], expected] of cases) {
+    moveToPoll();
+    const restore = boxes([[".ws-top", 0, 52], ["#poll", top, bottom]]);
+    windowTarget.fire("wheel");
+    scroll();
+    assert.deepEqual(current(), expected, name);
+    restore();
+  }
+});
+
+test("a header that has scrolled away leaves the top of the screen as the edge", () => {
+  moveToPoll();
+  const restore = boxes([[".ws-top", -300, -248], ["#poll", -200, 10]]);
+  scroll();
+  assert.deepEqual(current(), ["poll"]);
+  restore();
+});
+
+test("after clearing, the address and Overview follow the scroll spy", () => {
+  moveToPoll();
+  $all("h2, h3, h4, " + BEAT).forEach((el) => { el.top = 400; });
+  const second = $("#" + SUB_ID + "-2");
+  second.top = 60;
+  const restore = boxes([["#poll", -500, -100], ["#repeat", 60, 300]]);
+  windowTarget.fire("wheel");
+  scroll();
+  assert.deepEqual(spied(), ["#" + SUB_ID + "-2"]);
+  assert.equal(lastUrl(), "#" + SUB_ID + "-2");
+  restore();
+});
+
+test("a key after clearing picks a beat as with none current, and steps no widget", () => {
+  rewind("k-walk");
+  at("k-walk");
+  flush();
+  windowTarget.fire("scrollend");
+  const restore = boxes([["#k-walk", 900, 1200]]);
+  windowTarget.fire("wheel");
+  scroll();
+  assert.deepEqual(current(), []);
+  press("ArrowRight");
+  assert.deepEqual(current(), ["intro"]);
+  assert.equal(shownStep("k-walk"), 0);
+  restore();
+});
+
+test("the engine's own scroll does not clear the beat it is heading for", () => {
+  const cases = [
+    ["while it moves", () => {}],
+    ["after another key releases the spy", () => press("z")],
+    ["when the scroll outlasts the spy hold", () => flush()]
+  ];
+  for (const [name, during] of cases) {
+    reset();
+    let top = 2000;
+    const poll = $("#poll");
+    poll.getBoundingClientRect = () => ({ top, bottom: top + 300 });
+    ws.next();
+    ws.next();
+    flush();
+    during();
+    scroll();
+    assert.deepEqual(current(), ["poll"], name);
+    top = 60;
+    scroll();
+    windowTarget.fire("scrollend");
+    flush();
+    top = 2000;
+    scroll();
+    assert.deepEqual(current(), [], name + ", then cleared by the reader");
+    delete poll.getBoundingClientRect;
+  }
+});
+
+test("a wheel or swipe that interrupts the engine's scroll can clear the beat", () => {
+  for (const gesture of ["wheel", "touchstart"]) {
+    reset();
+    const restore = boxes([["#poll", 2000, 2300]]);
+    ws.next();
+    ws.next();
+    flush();
+    windowTarget.fire(gesture);
+    flush();
+    scroll();
+    assert.deepEqual(current(), [], gesture);
+    restore();
+  }
+});
+
+/* ---------- starting the beat keys from what is on screen (block G7) ---------- */
+
+/* Lays every beat out in page order: those named take the box given, the ones before the first of them are
+   above the header (52px) and the rest below the screen (800px). Naming none puts them all above. */
+function layout(shown) {
+  const header = boxes([[".ws-top", 0, 52]]);
+  let reached = false;
+  const beats = $all(BEAT);
+  beats.forEach((beat) => {
+    const named = shown[beat.id];
+    reached = reached || Boolean(named);
+    const [top, bottom] = named || (reached ? [900, 1200] : [-500, -100]);
+    beat.getBoundingClientRect = () => ({ top, bottom });
+  });
+  return () => {
+    header();
+    beats.forEach((beat) => { delete beat.getBoundingClientRect; });
+  };
+}
+
+const KEYS_BOTH_WAYS = ["ArrowRight", "ArrowLeft"];
+
+test("with no beat current either key selects the beat showing most of itself", () => {
+  registerKeysAct();
+  const cases = [
+    ["scrolled to a later section", { "fleet-two": [60, 300] }, "fleet-two"],
+    ["starting at the header line", { "fleet-one": [52, 300] }, "fleet-one"],
+    ["one ending on screen above one starting on it", { "fleet-one": [-300, 200], "fleet-two": [220, 500] }, "fleet-two"],
+    ["a beat taller than the screen", { "fleet-one": [-900, 2000] }, "fleet-one"],
+    ["a taller beat with the next one off screen", { "fleet-one": [-900, 800], "fleet-two": [820, 900] }, "fleet-one"],
+    ["only the end of a beat showing", { "fleet-one": [-300, 200] }, "fleet-one"],
+    ["between beats", { "fleet-two": [900, 1200] }, "fleet-two"],
+    ["the top of the page", { intro: [120, 400] }, "intro"],
+    ["the top of the page with the first beat below the screen", { intro: [900, 1200] }, "intro"]
+  ];
+  for (const [name, shown, expected] of cases) {
+    for (const key of KEYS_BOTH_WAYS) {
+      reset();
+      const restore = layout(shown);
+      press(key);
+      assert.deepEqual(current(), [expected], name + " " + key);
+      assert.deepEqual($("#" + expected).scrolled.block, "nearest", name + " " + key);
+      restore();
+    }
+  }
+});
+
+const FOOTER_HEIGHT = 37;
+
+/* Puts a footer of the given height at the bottom of an 800px screen until the returned function is called. */
+function footer(height) {
+  const foot = new Element("footer");
+  foot.className = "ws-foot";
+  foot.offsetHeight = height;
+  foot.getBoundingClientRect = () => ({ top: 800 - height, bottom: 800 });
+  document.body.appendChild(foot);
+  return () => document.body.removeChild(foot);
+}
+
+/* Each case: header bottom, screen height, footer height (0 is hidden), beat boxes and the beat chosen. */
+const SCORE_CASES = [
+  ["V3 at 1280x800: 240px of a 245px beat over 423px of a 700px one", 83, 800, FOOTER_HEIGHT,
+    { "fleet-one": [78, 323], "fleet-two": [340, 1040] }, "fleet-one"],
+  ["V3 at 390x844: a nearly whole beat over the top of the next", 0, 844, 0,
+    { "fleet-one": [-8, 368], "fleet-two": [728, 1555] }, "fleet-one"],
+  ["5px under the header with most of itself showing", 52, 800, 0,
+    { "fleet-one": [47, 300], "fleet-two": [320, 1000] }, "fleet-one"],
+  ["two whole beats tie, so the earlier one", 52, 800, 0,
+    { "fleet-one": [60, 300], "fleet-two": [320, 600] }, "fleet-one"],
+  ["a whole beat over one the footer half covers", 52, 800, FOOTER_HEIGHT,
+    { "fleet-one": [-300, 150], "fleet-two": [663, 863] }, "fleet-two"],
+  ["nothing in the band, only under the footer: the next one down", 52, 800, FOOTER_HEIGHT,
+    { "fleet-two": [770, 900] }, "fleet-two"],
+  ["the top of the page picks the first beat", 52, 800, FOOTER_HEIGHT,
+    { intro: [60, 200], repeat: [220, 400] }, "intro"]
+];
+
+test("the starting beat scores the share of itself showing between the header and the footer", () => {
+  for (const [name, headerBottom, height, footHeight, shown, expected] of SCORE_CASES) {
+    for (const key of KEYS_BOTH_WAYS) {
+      reset();
+      const restoreBeats = layout(shown);
+      const restoreHeader = boxes([[".ws-top", 0, headerBottom]]);
+      const removeFooter = footer(footHeight);
+      globalThis.innerHeight = height;
+      press(key);
+      assert.deepEqual(current(), [expected], name + " " + key);
+      globalThis.innerHeight = 800;
+      removeFooter();
+      restoreHeader();
+      restoreBeats();
+    }
+  }
+});
+
+test("past the last beat a key selects the last one", () => {
+  reset();
+  const restore = layout({});
+  press("ArrowRight");
+  const beats = $all(BEAT).filter((beat) => beat.offsetParent !== null);
+  assert.equal(beats[beats.length - 1].classList.contains(CURRENT), true);
+  restore();
+});
+
+test("the selecting press moves no stepper, and the next one steps or moves from there", () => {
+  const cases = [["ArrowRight", ["k-walk", 1]], ["ArrowLeft", ["k-before", 0]]];
+  for (const [key, expected] of cases) {
+    rewind("k-walk");
+    reset();
+    const restore = layout({ "k-walk": [-900, 2000] });
+    assert.deepEqual(keysAndState([key], "k-walk"), [["k-walk", 0]], key);
+    assert.deepEqual(keysAndState([key], "k-walk"), [expected], key);
+    assert.equal($("#" + expected[0]).scrolled.block, key === "ArrowLeft" ? "start" : "nearest", key);
+    restore();
+  }
+});
+
+test("a jumped-to heading still decides where the keys start", () => {
+  const act = $("#" + FIRST_ACT);
+  const heading = new Element("h3");
+  heading.id = "00-between-beats";
+  heading.textContent = "Between beats";
+  const cases = [["ArrowRight", "fleet-one"], ["ArrowLeft", "repeat"]];
+  for (const [key, expected] of cases) {
+    reset();
+    /* Added after the reset, so the scroll spy has not already named it, which would ignore the hash. */
+    act.appendChild(heading);
+    goTo(heading.id);
+    flush();
+    assert.deepEqual(current(), [], "the heading is in no beat");
+    const restore = layout({ "fleet-two": [60, 300] });
+    press(key);
+    assert.deepEqual(current(), [expected], key);
+    assert.equal($("#" + expected).scrolled.block, "start", key);
+    restore();
+    act.removeChild(heading);
+  }
+  reset();
+});
+
+/* ---------- rail ---------- */
+
+test("the active section's rail item is scrolled into the rail's view, clear of the footer", () => {
+  const rail = $("#ws-rail");
+  const item = $('#ws-rail li[data-order="6"]');
+  const footer = new Element("footer");
+  footer.className = "ws-foot";
+  document.body.appendChild(footer);
+  const rect = (top, bottom) => () => ({ top, bottom });
+  rail.getBoundingClientRect = rect(100, 800);
+  const cases = [
+    ["below the view", [900, 940], 0, 140, ""],
+    ["above the view", [60, 100], 0, -40, ""],
+    ["already in view", [300, 340], 0, 0, ""],
+    ["under the footer", [770, 810], 50, 60, "50px"]
+  ];
+  for (const [name, [top, bottom], covered, scrolled, padding] of cases) {
+    reset();
+    footer.offsetHeight = covered;
+    footer.top = 800 - covered;
+    item.getBoundingClientRect = rect(top, bottom);
+    item.scrolled = undefined;
+    rail.scrollTop = 0;
+    lookAt(FLEET_ACT);
+    assert.equal(rail.scrollTop, scrolled, name);
+    assert.equal(rail.styles["padding-bottom"], padding, name);
+    assert.equal(item.scrolled, undefined, "the page is not scrolled");
+  }
+  delete rail.getBoundingClientRect;
+  delete item.getBoundingClientRect;
+  document.body.removeChild(footer);
+  reset();
 });
 
 test("the Overview is rebuilt only when the visible headings change", () => {
@@ -1026,4 +1561,89 @@ test("a section registered after start-up renders and honours a pending link", (
   assert.equal($("#act-08").parentElement, $("#ws-main"));
   assert.equal(lastUrl(), "#" + LATE_ID);
   assert.ok($("#ws-rail").innerHTML.includes('href="#act-08"'));
+});
+
+/* ---------- beat keys step through a beat's stages first (block K1) ---------- */
+
+const step3 = '<div data-ws-step><h4>1</h4></div><div data-ws-step><h4>2</h4></div><div data-ws-step><h4>3</h4></div>';
+const step2 = '<div data-ws-step><h4>1</h4></div><div data-ws-step><h4>2</h4></div>';
+
+/* Registered by the first test that needs it, after the tests above, so that their beat counts are unaffected. */
+let keysAct = false;
+function registerKeysAct() {
+  if (keysAct) { return; }
+  keysAct = true;
+  ws.registerAct({ order: 9, track: FLEET, title: "Keys", html: `
+<div data-ws-beat id="k-before"><p>before</p></div>
+<div data-ws-beat data-ws-stepper id="k-walk">${step3}</div>
+<div data-ws-beat id="k-pair"><div data-ws-stepper hidden id="k-unshown">${step2}</div>
+<div data-ws-stepper id="k-first">${step2}</div><div data-ws-stepper id="k-second">${step2}</div>
+<input id="k-input"><button id="k-button">b</button><select id="k-select"></select><a href="#x" id="k-link">x</a></div>
+<div data-ws-beat id="k-after"><p>after</p></div>` });
+}
+
+const shownStep = (id) => $all("#" + id + " [data-ws-step]").findIndex((s) => s.classList.contains("on"));
+const at = (id) => { registerKeysAct(); reset(); $("#" + id).classList.add(CURRENT); };
+const rewind = (id) => { registerKeysAct(); $all("#" + id + " .ws-stepmark")[0].click(); };
+const keysAndState = (keys, id) => keys.map((key) => {
+  assert.equal(press(key).defaultPrevented, true, key);
+  return [current()[0], shownStep(id)];
+});
+
+test("beat keys step a stepper to its end before changing beat, in both directions", () => {
+  rewind("k-walk");
+  at("k-walk");
+  assert.deepEqual(keysAndState(["ArrowRight", " ", "ArrowRight"], "k-walk"),
+    [["k-walk", 1], ["k-walk", 2], ["k-pair", 2]], "first, middle and last step");
+  assert.equal(shownStep("k-walk"), 2, "the step is kept after leaving");
+  press("ArrowLeft");
+  assert.deepEqual(current(), ["k-walk"], "with every stepper in the pair at its start, back changes beat");
+  assert.equal(shownStep("k-walk"), 2, "and returning keeps the step");
+  assert.deepEqual(keysAndState(["ArrowLeft", "ArrowLeft", "ArrowLeft"], "k-walk"),
+    [["k-walk", 1], ["k-walk", 0], ["k-before", 0]]);
+});
+
+test("the first stepper on show that can still move takes the key", () => {
+  rewind("k-first");
+  rewind("k-second");
+  at("k-pair");
+  const state = () => [shownStep("k-unshown"), shownStep("k-first"), shownStep("k-second")];
+  press("ArrowRight");
+  assert.deepEqual(state(), [0, 1, 0]);
+  press(" ");
+  assert.deepEqual(state(), [0, 1, 1]);
+  press("ArrowLeft");
+  assert.deepEqual(state(), [0, 0, 1], "back also goes to the first that can move");
+  press("ArrowLeft");
+  assert.deepEqual(state(), [0, 0, 0]);
+  assert.deepEqual(current(), ["k-pair"]);
+});
+
+test("a stepper inside an inert box is passed over", () => {
+  rewind("k-first");
+  rewind("k-second");
+  at("k-pair");
+  $("#k-first").setAttribute("inert", "");
+  press("ArrowRight");
+  $("#k-first").removeAttribute("inert");
+  assert.deepEqual([shownStep("k-first"), shownStep("k-second")], [0, 1]);
+});
+
+test("a focused control keeps its own meaning for a beat key", () => {
+  rewind("k-first");
+  at("k-pair");
+  const cases = [["#k-input", "ArrowRight"], ["#k-select", "ArrowRight"], ["#k-button", " "], ["#k-link", " "]];
+  for (const [selector, key] of cases) {
+    assert.equal(press(key, { target: $(selector) }).defaultPrevented, false, selector);
+  }
+  assert.equal(shownStep("k-first"), 0);
+  assert.deepEqual(current(), ["k-pair"]);
+});
+
+test("with no beat current a key moves beats as before and steps nothing", () => {
+  rewind("k-walk");
+  reset();
+  press("ArrowRight");
+  assert.deepEqual(current(), ["intro"]);
+  assert.equal(shownStep("k-walk"), 0);
 });

@@ -73,7 +73,8 @@ Two rules apply to every section:
 | Track II · Fleet Commander | `fleet` | 05–08 | Coordinate a fleet of agents across multiple tasks or a whole story with shared standards, explicit model selection, independent review and auditable cleanup. |
 
 The top-bar pills (`All`, `Pilot`, `Fleet Commander`) filter the sections shown and display the
-active track's exit goal. Minute estimates in the rail are static orientation, not a timer. Each
+active track's exit goal. The rail scrolls itself, not the page, to keep the active section in
+view. Minute estimates in the rail are static orientation, not a timer. Each
 track ends with an exit-goal banner on its last section (04 and 08).
 
 On viewports 1440px and wider, an **Overview** panel on the right lists the sub-titles
@@ -97,6 +98,17 @@ already gives an explicit `id` keeps it.
   number-key jumps, beat navigation and scrolling all update it with `history.replaceState`, so
   browser history is not flooded. A plain load without a hash leaves the URL alone until you
   scroll or navigate.
+- While a beat is current (after `←` / `→`, a rail or **Overview** click or a number key), the
+  hash and the **Overview** highlight name that beat. It stays current while any part of it shows
+  below the header; scrolling it fully off screen by hand clears it.
+  A beat is named by its own sub-title, or by the last one above it. With no current beat (before
+  the first move, after a track change, after scrolling away, or when the beat is hidden) they
+  follow the scroll.
+- With no current beat and no sub-title jumped to, the first `←` or `→` only makes a beat current:
+  the one showing most of itself between the header and the footer (of its own height, or of that
+  space if it is taller), and the earlier one on a tie. It scrolls no further than needed to show
+  that beat clear of the header and the footer, and moves no stepper. The next press steps or
+  moves from there.
 - Opening the workshop with `#<id>` (or changing the hash) scrolls to that heading under the
   sticky header. If the track filter, the optional-beats toggle, a hidden answer or an unselected
   tab (`role="tabpanel"`) hides it, it is revealed first: the filter switches to `All`, optional
@@ -127,15 +139,18 @@ wording can change freely. Ids start with a digit: use `document.getElementById(
 
 | Key | Action |
 | --- | --- |
-| `→` / `Space` | Next beat |
-| `←` | Previous beat |
+| `→` / `Space` | Next stage of the current beat's stepper or star map, then next beat |
+| `←` | Previous stage, then previous beat |
 | `0`–`8` | Jump to section 0–8 |
-| `A`, `B`, `C`… | Choose that option in the current beat's poll or quiz |
+| `A`, `B`, `C`… | Choose that option in the current beat's quiz, or add one to it in a poll |
 | `K` | Cycle track filter (All → Pilot → Fleet Commander) |
 | `+` / `-` (or `A+` / `A−`) | Increase / decrease text size |
 | `T` | Toggle light / dark theme |
 | `M` | Turn motion off / on |
 | `O` | Show / hide optional beats |
+
+A stepper or the star map in the current beat takes these keys until it reaches its last (or
+first) stage, and keeps that stage when you leave and return.
 
 `Space` advances only when a control does not have keyboard focus; a focused button (reached with
 `Tab`) is activated by `Space` or `Enter` as usual. Clicking a control with the mouse releases
@@ -174,6 +189,9 @@ instead. Only sections 04 and 08 set it. A `track` that is not a known id is tre
 `init` must never touch another section's DOM. `ws` is the `Workshop` API; `ws.select(descriptor)`
 returns the model selector's result, or `null` when `assets/selector.js` / `data/rules.js` are not
 loaded, so sections must degrade gracefully. `ws.trackClass(id)` returns a track's CSS class.
+`ws.markOption(button, ok)` marks a `button.ws-choice` of the section's own as a quiz marks its
+options, and `ws.leaver(items)` fades out swapped content as a stepper does (see
+[Workshop motion]({{< relref "workshop-motion" >}})).
 
 Styles that only one section needs live in that act file (a `<style>` inside its `html`), never in
 `assets/workshop.css`.
@@ -183,12 +201,12 @@ Declarative components, wired by the engine:
 | Markup | Behaviour |
 | --- | --- |
 | `[data-ws-beat]` | A keyboard stop (card) |
-| `[data-ws-poll]` + `button[data-ws-option]` (optional `data-ws-note`, `data-ws-poll-reveal` button) | Show-of-hands tally with minus, plus, reset and always-visible bars; the leading option's note shows under them. The reveal button, if present, hides and shows the tally |
+| `[data-ws-poll]` + `button[data-ws-option]` (optional `data-ws-note`, `data-ws-poll-reveal` button) | Show-of-hands tally: each click on an option or press of its letter adds one, with minus, reset and always-visible bars; the leading option's note shows under them. The reveal button, if present, hides and shows the tally |
 | `[data-ws-reveal]` + `button` + `[data-ws-answer]` | "What would you do?" hidden answer |
-| `[data-ws-quiz]` + buttons with `data-correct="true|false"` (optional `data-feedback`) | Instant feedback |
+| `[data-ws-quiz]` + buttons with `data-correct="true|false"` (optional `data-feedback`) | Instant feedback, shown in one place after the last option so no option moves |
 | `pre[data-ws-copy]` | Copy button (copies the attribute value, or the text) |
 | `details.ws-drawer` | Collapsible reference |
-| `[data-ws-stepper]` + `[data-ws-step]` children (an `h4` per step) | Prev/next stepper with step markers; fires `ws:step` |
+| `[data-ws-stepper]` + `[data-ws-step]` children (an `h4` per step) | Prev/next stepper with step markers; fires `ws:step`; the beat keys step it before changing beat |
 | `ol[data-ws-flow]` (`="loop"` for a return connector) | Flow diagram, one node per `<li>`; follows a surrounding stepper |
 | `.ws-callout.ws-track-pilot` / `.ws-callout.ws-track-fleet` | Track-coloured callout; put a heading in `<b class="h">` |
 | `[data-ws-optional]` | Beat hidden by `O` |

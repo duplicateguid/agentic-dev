@@ -32,6 +32,7 @@ NOTE_RE = re.compile(r'data-ws-note="([^"]+)"')
 FLOW_RE = re.compile(r"<ol data-ws-flow[^>]*>(.*?)</ol>", re.DOTALL)
 PLAYBOOK_AGENTS = ("reviewer", "coordinator", "block-worker")
 MAX_NOTE = 160
+WALKTHROUGH_STEPS = 6
 
 
 def act_html(order):
@@ -97,6 +98,12 @@ class PilotCoordinationActTests(unittest.TestCase):
     def test_walkthrough_uses_the_hard_practice_path(self):
         self.assertIn(HARD_PATH, act_html(ROLES_ACT))
         self.assertIn(HARD_PATH, read(PRACTICE / "README.md"))
+
+    def test_walkthrough_flow_has_a_node_per_step_and_does_not_loop(self):
+        page = act_html(ROLES_ACT)
+        self.assertNotIn('data-ws-flow="loop"', page)
+        nodes = FLOW_RE.search(page).group(1).count("<li>")
+        self.assertEqual((nodes, page.count("<div data-ws-step>")), (WALKTHROUGH_STEPS, WALKTHROUGH_STEPS))
 
     def test_walkthrough_leaves_the_hard_bug_for_the_capstone(self):
         page = act_html(ROLES_ACT)

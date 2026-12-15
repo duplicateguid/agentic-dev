@@ -88,6 +88,12 @@ STARFIELD = "body::before"
 CLIPPED_CONTROL_RE = re.compile(r"^(?:button|a\b)[^{]*\{[^}]*clip-path", re.MULTILINE)
 OVERVIEW = "Overview"
 OLD_PANEL_NAME = "On this page"
+SHADOW_RE = re.compile(r"box-shadow:([^;}]+)")
+NO_SHADOW = "none"
+NARROW_QUERY = "@media (max-width:820px){"
+PRINT_QUERY = "@media print{"
+CONTROL_FONT_RULE = "button,select,input{font:inherit}"
+STAR_MAP_ACT = WORKSHOP / "acts" / "07-coordinated-fleets.js"
 
 
 def line_starting(css, prefix):
@@ -136,6 +142,16 @@ def contrast(first, second):
 def mix(tint, percent, base):
     """``color-mix(in srgb, tint percent%, base)``."""
     return tuple(round((t * percent + b * (100 - percent)) / 100) for t, b in zip(tint, base))
+
+
+def shadow_list_tokens(css):
+    """Return the tokens used as whole items of a multi-layer ``box-shadow`` list."""
+    names = set()
+    for value in SHADOW_RE.findall(css):
+        items = [item.strip() for item in re.split(r",(?![^()]*\))", value)]
+        if len(items) > 1:
+            names.update(VAR_RE.fullmatch(item).group(1) for item in items if VAR_RE.fullmatch(item))
+    return names
 
 
 def lab(rgb, matrix):
@@ -263,9 +279,52 @@ class ComponentStyleTests(unittest.TestCase):
         self.assertIn("content:attr(data-ws-key)", line_starting(self.css, "button.ws-choice::before{"))
         self.assertIn("var(--accent)", line_starting(self.css, "button.ws-choice[aria-pressed=true]{"))
 
-    def test_print_shows_every_step_and_answer_without_markers(self):
-        rule = line_starting(self.css, "@media print{")
-        for part in ("[data-ws-step]{display:block}", "[data-ws-answer][hidden]{display:block}", ".ws-stepmarks{display:none}"):
+    def test_right_and_wrong_marks_style_any_choice(self):
+        for prefix, token in (("button.ws-choice.right{", "var(--green)"), ("button.ws-choice.wrong{", "var(--red)")):
+            with self.subTest(rule=prefix):
+                self.assertIn(token, line_starting(self.css, prefix))
+
+    def test_a_beat_scrolled_into_view_clears_the_footer(self):
+        self.assertIn("scroll-margin-bottom:var(--ws-foot-h)", line_starting(self.css, "[data-ws-beat]{--cut"))
+        self.assertIn("--ws-foot-h:", line_starting(self.css, DARK_BLOCK))
+        self.assertIn(":root{--ws-foot-h:0px}", line_starting(self.css, NARROW_QUERY))
+
+    def test_a_quiz_option_reserves_room_for_its_mark(self):
+        option = "[data-ws-quiz] button.ws-choice"
+        mark = option + " .ws-mark{"
+        self.assertIn("padding-right:9.5em", line_starting(self.css, option + "{"))
+        self.assertIn("position:absolute", line_starting(self.css, mark))
+        narrow = line_starting(self.css, "@container (max-width:34rem){" + option)
+        for part in ("padding-bottom:2.2em", mark + "left:3rem;right:auto;top:auto;bottom:.5em"):
+            with self.subTest(part=part):
+                self.assertIn(part, narrow)
+
+    def test_print_shows_every_step_and_answer_without_controls(self):
+        rule = line_starting(self.css, PRINT_QUERY)
+        for part in ("[data-ws-step]{display:block}", "[data-ws-answer][hidden]{display:block}",
+                     ".ws-stepbar,.ws-takeaways{display:none}"):
+            with self.subTest(part=part):
+                self.assertIn(part, rule)
+
+    def test_the_star_map_controls_sit_in_the_hidden_step_bar(self):
+        self.assertRegex(read(STAR_MAP_ACT), r'class="ws-stepbar"><div class="ws-stepnav"><button[^>]*data-f7-prev')
+
+    def test_print_marks_the_correct_quiz_option_once(self):
+        rule = line_starting(self.css, PRINT_QUERY)
+        selector = '[data-ws-quiz] button:is([data-correct=true],[data-correct=""]):not(:has(.ws-mark))::after'
+        self.assertIn(selector + '{content:"\\2713\\00a0 Correct"', rule)
+
+    def test_print_shows_each_poll_note_under_its_option(self):
+        rule = line_starting(self.css, PRINT_QUERY)
+        self.assertIn("[data-ws-poll] button[data-ws-note]::after{content:attr(data-ws-note);display:block", rule)
+
+    def test_controls_inherit_the_page_font(self):
+        self.assertIn(CONTROL_FONT_RULE, self.css)
+        self.assertNotIn("font:", line_starting(self.css, "button{"))
+
+    def test_narrow_heading_anchor_stays_in_the_text_column(self):
+        rule = line_starting(self.css, NARROW_QUERY)
+        for part in (".ws-anchor{position:relative;right:auto;", ".ws-anchor.ws-copied::after{left:auto;right:0}"):
             with self.subTest(part=part):
                 self.assertIn(part, rule)
 
@@ -290,6 +349,24 @@ class ThemeContractTests(unittest.TestCase):
             for name in TRACK_VARIABLES:
                 with self.subTest(theme=theme, name=name):
                     self.assertIn(name, tokens)
+
+    def test_no_theme_empties_a_token_used_in_a_shadow_list(self):
+        used = shadow_list_tokens(self.css)
+        self.assertIn("--lift", used)
+        for theme, tokens in themes().items():
+            for name in used:
+                with self.subTest(theme=theme, name=name):
+                    self.assertNotEqual(tokens[name].strip(), NO_SHADOW)
+
+    def test_shadow_list_tokens_reads_only_multi_layer_lists(self):
+        cases = [
+            ("a{box-shadow:var(--one)}", set()),
+            ("a{box-shadow:inset 1px 0 var(--ink),var(--two)}", {"--two"}),
+            ("a{box-shadow:0 0 rgba(1,2,3,.1),var(--three);color:red}", {"--three"}),
+        ]
+        for css, expected in cases:
+            with self.subTest(css=css):
+                self.assertEqual(shadow_list_tokens(css), expected)
 
     def test_tracks_are_visually_distinct(self):
         for theme, tokens in themes().items():
