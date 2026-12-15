@@ -284,6 +284,21 @@ class ComponentStyleTests(unittest.TestCase):
             with self.subTest(rule=prefix):
                 self.assertIn(token, line_starting(self.css, prefix))
 
+    def test_a_beat_scrolled_into_view_clears_the_footer(self):
+        self.assertIn("scroll-margin-bottom:var(--ws-foot-h)", line_starting(self.css, "[data-ws-beat]{--cut"))
+        self.assertIn("--ws-foot-h:", line_starting(self.css, DARK_BLOCK))
+        self.assertIn(":root{--ws-foot-h:0px}", line_starting(self.css, NARROW_QUERY))
+
+    def test_a_quiz_option_reserves_room_for_its_mark(self):
+        option = "[data-ws-quiz] button.ws-choice"
+        mark = option + " .ws-mark{"
+        self.assertIn("padding-right:9.5em", line_starting(self.css, option + "{"))
+        self.assertIn("position:absolute", line_starting(self.css, mark))
+        narrow = line_starting(self.css, "@container (max-width:34rem){" + option)
+        for part in ("padding-bottom:2.2em", mark + "left:3rem;right:auto;top:auto;bottom:.5em"):
+            with self.subTest(part=part):
+                self.assertIn(part, narrow)
+
     def test_print_shows_every_step_and_answer_without_controls(self):
         rule = line_starting(self.css, PRINT_QUERY)
         for part in ("[data-ws-step]{display:block}", "[data-ws-answer][hidden]{display:block}",
