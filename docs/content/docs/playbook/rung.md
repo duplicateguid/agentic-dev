@@ -9,7 +9,37 @@ weight = 163
 
 The [playbook](../) takes the model and effort for every delegated block from `rung`, a command-line
 program. It computes the choice from rules, so ask it instead of keeping a copy of a model table.
-The `rung` skill teaches a session how to use it; install it with `rung skill install`.
+The `rung` skill teaches a session how to use it.
+
+## Get rung
+
+`rung` is at [github.com/duplicateguid/rung](https://github.com/duplicateguid/rung). Its releases
+carry a Linux amd64 binary only. With the [GitHub CLI](https://cli.github.com/) signed in,
+download it into a directory on your `PATH`, here `~/.local/bin`:
+
+```bash
+gh release download --repo duplicateguid/rung --pattern rung --dir ~/.local/bin
+chmod +x ~/.local/bin/rung
+```
+
+Or build it with Go:
+
+```bash
+go install github.com/duplicateguid/rung/projects/rung@latest
+```
+
+A Go build reports its version as `dev` and does not update itself. The playbook installer needs a
+version number, so it rejects such a build: to [install the playbook](../install/), use the release
+binary.
+
+Check the version, then install the skill:
+
+```bash
+rung --version
+rung skill install
+```
+
+To upgrade an installed release binary, run `rung update`.
 
 ## Descriptors
 

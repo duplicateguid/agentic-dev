@@ -29,7 +29,8 @@ You need:
 - git
 - Python 3, with no other packages
 - [Task](https://taskfile.dev)
-- `rung` 0.4.0 or later on your `PATH`, with its skill installed
+- `rung` 0.4.0 or later on your `PATH`, with its skill installed. See
+  [Get rung](../playbook/rung/#get-rung)
 
 Get a clone:
 
@@ -38,13 +39,13 @@ git clone https://github.com/duplicateguid/agentic-dev.git
 cd agentic-dev
 ```
 
-Then set up `rung`. The first command upgrades a copy you already have, and the second installs its
-skill:
+Then install the `rung` skill:
 
 ```bash
-rung update
 rung skill install
 ```
+
+If you already had a copy of `rung` older than 0.4.0, upgrade it with `rung update`.
 
 Work on your own branch, and look at the starting state before you start an agent:
 
