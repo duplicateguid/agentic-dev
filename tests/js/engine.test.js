@@ -46,7 +46,11 @@ const PAGE = `
 
 const OPENING = `
 <div data-ws-beat id="intro"><h3>${SUB_TITLE}</h3><p><code id="long">${LONG_PATH}</code> <code id="short">a/b</code></p></div>
-<div data-ws-beat data-ws-poll id="poll"><button data-ws-option>Alpha</button><button data-ws-option>Beta</button></div>
+<div data-ws-beat data-ws-poll id="poll"><div class="ws-options"><button data-ws-option data-ws-note="Alpha leads.">Alpha</button><button data-ws-option data-ws-note="Beta leads.">Beta</button></div><p id="after-poll">after</p></div>
+<div data-ws-poll id="poll-bare"><button data-ws-option>Solo</button></div>
+<div data-ws-poll id="poll-empty"></div>
+<div data-ws-quiz id="quiz-list"><div class="ws-options"><button data-correct="false" data-feedback="No.">One</button><button data-correct data-feedback="Yes.">Two</button></div></div>
+<div data-ws-quiz id="quiz-open"><button data-ws-option>Only</button><div class="ws-feedback"></div></div>
 <div data-ws-beat data-ws-poll id="poll-own"><button data-ws-option>Yes</button><button data-ws-poll-reveal>Show</button></div>
 <div data-ws-beat data-ws-reveal id="reveal"><button>Reveal</button><div data-ws-answer><h3>Hidden answer</h3></div></div>
 <div data-ws-beat data-ws-reveal id="no-answer"><button>Nothing to show</button></div>
@@ -55,6 +59,7 @@ const OPENING = `
 </pre><pre data-ws-copy="explicit text" id="explicit">shown</pre><pre data-ws-copy data-ws-kind="output" id="output">done</pre><pre data-ws-copy data-ws-kind="shell" id="shell">ls</pre>
 <div data-ws-beat data-ws-stepper id="stepper"><h3>Steps</h3><div data-ws-step><h4>Step one</h4></div><div data-ws-step><h4>Step two</h4></div></div>
 <div data-ws-stepper id="no-steps"></div>
+<div data-ws-stepper id="walk"><div data-ws-step><h4>First  <code>one</code></h4></div><div data-ws-step><p>untitled</p></div><div data-ws-step><h4>Third</h4></div></div>
 <div data-ws-beat id="tables"><h3>Why can't a heading be very long and still get a short, readable link for people</h3>
 <table id="wide"><tr><th>A</th><th>B</th><th>C</th><th>D</th></tr><tr><td id="prose">a long cell of prose that has to wrap onto lines</td><td>x</td><td>y</td><td>z</td></tr></table>
 <table id="narrow"><tr><td>only</td></tr></table></div>
@@ -429,51 +434,195 @@ test("a mouse click drops focus from controls but a keyboard activation keeps it
 
 /* ---------- components ---------- */
 
-test("a poll counts clicks and reveals the tally", () => {
-  const options = $all("#poll button[data-ws-option]");
-  const bars = $("#poll .ws-bars");
-  options[0].click();
-  options[1].click();
-  options[1].click();
-  assert.ok(bars.classList.contains("ws-hidden"));
-  $("#poll p button").click();
-  assert.ok(!bars.classList.contains("ws-hidden"));
-  assert.deepEqual($all("#poll .ws-bar .t").map((el) => el.textContent), ["Alpha", "Beta"]);
-  assert.deepEqual($all("#poll .ws-bar .n").map((el) => el.textContent), ["1", "2"]);
-  assert.ok(options[1].classList.contains("picked"));
+const texts = (selector) => $all(selector).map((el) => el.textContent);
+const pressed = (selector) => $all(selector).map((el) => el.getAttribute("aria-pressed"));
+const tally = (id) => ({ counts: texts(id + " .ws-tally .n"), shares: texts(id + " .ws-tally .pct"),
+  bars: $all(id + " .ws-bar .f i").map((el) => el.styles["--p"]),
+  notes: $all(id + " .ws-takeaway").filter((el) => !el.hidden).map((el) => el.textContent) });
+
+test("each interactive beat is labelled with its kind, and its headings keep their ids", () => {
+  const cases = [["#poll", "Poll"], ["#quiz", "Check"], ["#reveal", "Predict"], ["#stepper", "Walkthrough"]];
+  for (const [id, label] of cases) {
+    assert.deepEqual(texts(id + " .ws-kind"), [label], id);
+    assert.ok($(id).classList.contains("ws-interactive"), id);
+    assert.equal($(id).firstChild, $(id + " .ws-kind"), id);
+  }
+  assert.equal($("#intro .ws-kind"), null, "a prose beat has no label");
+  assert.equal($("#poll-bare .ws-kind"), null, "only beats are labelled");
 });
 
-test("a poll with its own reveal button uses it", () => {
-  assert.equal($("#poll-own p"), null);
-  clickOn("[data-ws-poll-reveal]");
-  assert.deepEqual($all("#poll-own .ws-bar .n").map((el) => el.textContent), ["0"]);
+test("options get a letter key and start unpressed", () => {
+  for (const id of ["#poll", "#quiz"]) {
+    const options = $all(id + " .ws-choice");
+    assert.deepEqual(options.map((o) => o.getAttribute("data-ws-key")), ["A", "B", "C"].slice(0, options.length), id);
+    assert.deepEqual(options.map((o) => o.getAttribute("aria-keyshortcuts")), options.map((o) => o.getAttribute("data-ws-key")), id);
+  }
 });
 
-test("a reveal button opens and closes its answer", () => {
+test("a poll is a tally with plus, minus and reset, and shows the leading takeaways", () => {
+  const [lessA, lessB] = $all("#poll .ws-less");
+  const [moreA, moreB] = $all("#poll .ws-more");
+  const empty = { counts: ["0", "0"], shares: ["0%", "0%"], bars: ["0", "0"], notes: [] };
+  assert.deepEqual(tally("#poll"), empty, "the tally is visible and empty from the start");
+  assert.equal(lessA.disabled, true);
+  const cases = [
+    ["first vote", moreA, ["1", "0"], ["100%", "0%"], ["Alpha leads."]],
+    ["a tie shows both", moreB, ["1", "1"], ["50%", "50%"], ["Alpha leads.", "Beta leads."]],
+    ["a new leader", moreB, ["1", "2"], ["33%", "67%"], ["Beta leads."]],
+    ["minus takes one back", lessB, ["1", "1"], ["50%", "50%"], ["Alpha leads.", "Beta leads."]],
+    ["minus to zero", lessA, ["0", "1"], ["0%", "100%"], ["Beta leads."]],
+    ["never below zero", lessA, ["0", "1"], ["0%", "100%"], ["Beta leads."]]
+  ];
+  for (const [name, button, counts, shares, notes] of cases) {
+    button.click();
+    const seen = tally("#poll");
+    assert.deepEqual([seen.counts, seen.shares, seen.notes], [counts, shares, notes], name);
+  }
+  assert.equal(lessA.disabled, true);
+  assert.equal(lessB.disabled, false);
+  assert.equal(moreA.getAttribute("aria-label"), "One vote more: Alpha");
+  clickOn("#poll .ws-reset");
+  assert.deepEqual(tally("#poll"), empty);
+});
+
+test("choosing a poll option selects it, a second choice clears it, and neither counts", () => {
+  const [alpha, beta] = $all("#poll .ws-choice");
+  const cases = [[alpha, ["true", "false"]], [beta, ["false", "true"]], [beta, ["false", "false"]]];
+  for (const [option, expected] of cases) {
+    option.click();
+    assert.deepEqual(pressed("#poll .ws-choice"), expected);
+  }
+  assert.deepEqual(tally("#poll").counts, ["0", "0"]);
+  alpha.click();
+  clickOn("#poll .ws-reset");
+  assert.deepEqual(pressed("#poll .ws-choice"), ["false", "false"], "reset clears the selection");
+});
+
+test("the takeaways and reset sit under the bars, before the rest of the beat", () => {
+  const after = (el) => el.parentElement.childNodes[el.parentElement.childNodes.indexOf(el) + 1];
+  assert.ok($("#poll .ws-options").classList.contains("ws-bars"));
+  assert.equal(after($("#poll .ws-options")), $("#poll .ws-takeaways"));
+  assert.equal(after($("#poll .ws-takeaways")), $("#poll .ws-reset"));
+  assert.equal($("#poll .ws-takeaways").getAttribute("aria-live"), "polite");
+  assert.equal(after($("#poll .ws-reset")), $("#after-poll"));
+});
+
+test("a poll without notes, wrapper or options still works", () => {
+  clickOn("#poll-bare .ws-more");
+  assert.deepEqual(tally("#poll-bare"), { counts: ["1"], shares: ["100%"], bars: ["1"], notes: [] });
+  assert.equal($("#poll-empty .ws-reset"), null);
+});
+
+test("a poll's own reveal button hides and shows the tally", () => {
+  const poll = $("#poll-own");
+  for (const off of [true, false]) {
+    clickOn("[data-ws-poll-reveal]");
+    assert.equal(poll.classList.contains("ws-tally-off"), off);
+  }
+});
+
+test("a reveal button opens and closes its answer and says which it will do", () => {
   const answer = $("#reveal [data-ws-answer]");
   const button = $("#reveal button");
   assert.equal(answer.hidden, true);
-  for (const expanded of ["true", "false"]) {
+  assert.equal(button.getAttribute("aria-expanded"), "false");
+  for (const [expanded, label] of [["true", "Hide"], ["false", "Reveal"]]) {
     button.click();
     assert.equal(button.getAttribute("aria-expanded"), expanded);
+    assert.equal(button.textContent, label);
     assert.equal(answer.hidden, expanded === "false");
   }
   clickOn("#no-answer button");
   assert.equal($("#no-answer button").getAttribute("aria-expanded"), null);
 });
 
-test("a quiz marks the picked option and explains it", () => {
-  const options = $all("#quiz button[data-correct]");
+test("a link into a closed answer keeps its button in step", () => {
+  reset();
+  goTo(ANSWER_ID);
+  assert.equal($("#reveal button").textContent, "Hide");
+  assert.equal($("#reveal button").getAttribute("aria-expanded"), "true");
+  clickOn("#reveal button");
+});
+
+test("a quiz marks the pick with a symbol and a word and explains it under the option", () => {
+  const options = $all("#quiz .ws-choice");
   const cases = [
-    [0, "wrong", "Try again.", true],
-    [1, "right", "Correct.", false],
-    [2, "wrong", "Not quite — try another option.", true]
+    [0, "wrong", "✗ Not quite", "Try again.", true],
+    [1, "right", "✓ Correct", "Correct.", false],
+    [2, "wrong", "✗ Not quite", "Not quite — try another option.", true]
   ];
-  for (const [index, mark, feedback, bad] of cases) {
+  for (const [index, mark, word, feedback, bad] of cases) {
     options[index].click();
-    assert.deepEqual(options.map((o) => o.className), options.map((o, i) => (i === index ? mark : "")));
-    assert.equal($("#quiz .ws-feedback").textContent, feedback);
-    assert.equal($("#quiz .ws-feedback").classList.contains("bad"), bad);
+    const box = $("#quiz .ws-feedback");
+    assert.deepEqual(options.map((o) => o.classList.contains(mark)), options.map((o, i) => i === index));
+    assert.deepEqual(pressed("#quiz .ws-choice"), options.map((o, i) => String(i === index)));
+    assert.deepEqual(texts("#quiz .ws-mark"), [" " + word]);
+    assert.equal(box.textContent, feedback);
+    assert.equal(box.classList.contains("bad"), bad);
+    assert.equal(box.getAttribute("aria-live"), "polite");
+    assert.equal($("#quiz").childNodes[$("#quiz").childNodes.indexOf(options[index]) + 1], box, "directly under the pick");
+  }
+});
+
+test("after a wrong pick Show answer marks the right option", () => {
+  const [wrong, right] = $all("#quiz-list .ws-choice");
+  const list = $("#quiz-list .ws-options");
+  const order = () => list.childNodes.filter((n) => n.nodeType === 1).map((n) => n.className);
+  assert.equal($("#quiz-list .ws-show-answer"), null);
+  wrong.click();
+  wrong.click();
+  assert.deepEqual(order().slice(1, 3), ["ws-feedback bad", "ws-show-answer"]);
+  clickOn("#quiz-list .ws-show-answer");
+  assert.equal($("#quiz-list .ws-show-answer"), null);
+  assert.ok(right.classList.contains("right") && wrong.classList.contains("wrong"));
+  assert.equal($("#quiz-list .ws-feedback").textContent, "Yes.");
+  assert.deepEqual(pressed("#quiz-list .ws-choice"), ["true", "false"], "showing is not choosing");
+  wrong.click();
+  right.click();
+  assert.equal($("#quiz-list .ws-show-answer"), null, "a right pick needs no control");
+  assert.equal(list.childNodes[list.childNodes.length - 1], $("#quiz-list .ws-feedback"));
+});
+
+test("a quiz with no right option offers no Show answer and reuses authored feedback", () => {
+  clickOn("#quiz-open .ws-choice");
+  assert.equal($("#quiz-open .ws-show-answer"), null);
+  assert.equal($all("#quiz-open .ws-feedback").length, 1);
+});
+
+test("letter keys choose an option of the current beat only", () => {
+  reset();
+  clickOn("#quiz-list .ws-choice");
+  assert.equal(press("a").defaultPrevented, false, "no current beat");
+  ws.next();
+  assert.equal(press("a").defaultPrevented, false, "a prose beat");
+  ws.next();
+  assert.deepEqual(current(), ["poll"]);
+  assert.equal(press("B").defaultPrevented, true);
+  assert.deepEqual(pressed("#poll .ws-choice"), ["false", "true"]);
+  assert.equal(press("a").defaultPrevented, true);
+  assert.deepEqual(pressed("#poll .ws-choice"), ["true", "false"]);
+  assert.equal(press("c").defaultPrevented, false, "no third option");
+  const before = theme();
+  press("t");
+  assert.notEqual(theme(), before, "letters past the options keep their meaning");
+  press("t");
+  press(" ");
+  assert.deepEqual(current(), ["poll-own"], "Space still steps");
+  clickOn("#poll .ws-reset");
+});
+
+test("letter keys find choices nested inside the current beat", () => {
+  reset();
+  const beat = $("#indexed");
+  const quiz = $("#quiz-list");
+  const home = quiz.parentElement;
+  beat.appendChild(quiz);
+  beat.classList.add(CURRENT);
+  try {
+    press("b");
+    assert.deepEqual(pressed("#quiz-list .ws-choice"), ["false", "true"]);
+  } finally {
+    home.appendChild(quiz);
   }
 });
 
@@ -529,6 +678,87 @@ test("a stepper shows one step at a time within its range", () => {
   assert.equal($("#no-steps .ws-stepnav"), null);
 });
 
+/* ---------- stepper markers and the step event ---------- */
+
+function watchSteps(stepper) {
+  const events = [];
+  stepper.dispatchEvent = (event) => events.push({ type: event.type, bubbles: event.bubbles, detail: event.detail });
+  return events;
+}
+
+const leaving = () => $all("#walk [data-ws-step]").map((s) => s.classList.contains("ws-leaving"));
+const marked = () => $all("#walk .ws-stepmark").map((m) => m.getAttribute("aria-current"));
+
+test("step markers name each step, show the position and jump", () => {
+  const marks = $all("#walk .ws-stepmark");
+  assert.deepEqual(marks.map((m) => m.getAttribute("title")), ["First one", "Step 2", "Third"]);
+  assert.equal(marks[2].getAttribute("aria-label"), "Step 3 of 3: Third");
+  assert.deepEqual(marked(), ["step", null, null]);
+  marks[2].click();
+  assert.deepEqual(marked(), [null, null, "step"]);
+  assert.equal($("#walk .ws-steppos").textContent, "3 / 3");
+  marks[0].click();
+});
+
+test("every move sets the direction and announces ws:step, and no move says nothing", () => {
+  const walk = $("#walk");
+  const [back, forward] = $all("#walk .ws-stepnav button");
+  const marks = $all("#walk .ws-stepmark");
+  const events = watchSteps(walk);
+  back.click();
+  marks[0].click();
+  assert.deepEqual(events, [], "already on the first step");
+  const cases = [[forward, 1, "forward"], [marks[2], 2, "forward"], [back, 1, "back"], [marks[0], 0, "back"]];
+  for (const [button, index, dir] of cases) {
+    events.length = 0;
+    button.click();
+    assert.deepEqual(events, [{ type: "ws:step", bubbles: true, detail: { index, count: 3, dir } }]);
+    assert.equal(walk.getAttribute("data-ws-dir"), dir);
+  }
+  delete walk.dispatchEvent;
+});
+
+test("the outgoing step keeps ws-leaving until its own transition ends, only with motion on", () => {
+  const steps = $all("#walk [data-ws-step]");
+  const marks = $all("#walk .ws-stepmark");
+  const cases = [["motion.js not loaded", undefined], ["motion off", { enabled: () => false }]];
+  for (const [name, motion] of cases) {
+    globalThis.WorkshopMotion = motion;
+    marks[1].click();
+    assert.deepEqual(leaving(), [false, false, false], name);
+    marks[0].click();
+  }
+  globalThis.WorkshopMotion = { enabled: () => true };
+  try {
+    marks[1].click();
+    assert.deepEqual(leaving(), [true, false, false]);
+    steps[0].fire("transitionend", { target: new Element("button") });
+    assert.deepEqual(leaving(), [true, false, false], "a child's transition does not end it");
+    steps[0].fire("transitionend");
+    assert.deepEqual(leaving(), [false, false, false]);
+    marks[2].click();
+    marks[1].click();
+    assert.deepEqual(leaving(), [false, false, true], "only the latest step is leaving");
+    assert.ok(steps[1].classList.contains("on"));
+  } finally {
+    delete globalThis.WorkshopMotion;
+    marks[0].click();
+  }
+});
+
+test("answers, tallies and steps are never stored", () => {
+  const before = JSON.stringify([...stored]);
+  clickOn("#poll .ws-choice");
+  clickOn("#poll .ws-more");
+  clickOn("#quiz .ws-choice");
+  clickOn("#reveal button");
+  clickOn("#walk .ws-stepnav button");
+  $all("#walk .ws-stepmark")[2].click();
+  assert.equal(JSON.stringify([...stored]), before);
+  clickOn("#poll .ws-reset");
+  clickOn("#reveal button");
+});
+
 test("tables scroll in their own box and keep short cells on one line", () => {
   assert.equal($("#wide").parentElement.className, "ws-tablewrap");
   assert.ok($("#wide").classList.contains("ws-wide"));
@@ -550,7 +780,7 @@ test("headings get unique, readable ids, except stepper step titles", () => {
   const ids = $all("#act-00 h3").map((h) => h.id);
   assert.ok(ids.includes(SUB_ID) && ids.includes(SUB_ID + "-2"), ids.join());
   assert.ok(ids.includes("00-why-cant-a-heading-be-very-long-and-still-get-a-short"), ids.join());
-  assert.deepEqual($all("[data-ws-step] h4").map((h) => h.id), ["", ""]);
+  assert.deepEqual($all("#stepper [data-ws-step] h4").map((h) => h.id), ["", ""]);
   assert.equal($("#" + SUB_ID + " .ws-anchor").getAttribute("aria-label"), "Copy link to " + SUB_TITLE);
 });
 

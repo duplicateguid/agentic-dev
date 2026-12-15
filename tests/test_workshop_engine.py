@@ -58,6 +58,10 @@ TEXT_TOKENS = (
     *TRACK_VARIABLES, *FAMILY_TOKENS,
 )
 CONTROL_TOKENS = ("--ctl", ACCENT, CURRENT)
+# Controls a presenter or a finger has to hit: each rule keeps a 44px target.
+HIT_AREA_RULES = (
+    "button.ws-choice{", "button.ws-show-answer{", ".ws-tally button{", "button.ws-reset{", ".ws-stepmarks button{",
+)
 # Tinted backgrounds: (tint token, percent, base surface, text tokens drawn on it).
 TINTS = (
     (ACCENT, 16, PANEL2, (INK, MUTE, TEAL, ACCENT)),
@@ -72,6 +76,8 @@ CONTRACT_CLASSES = (
     "ws-options", "ws-out", "ws-rail", "ws-stepnav", "ws-tablewrap", "ws-toc", "ws-toc-k",
     "ws-toc-sec", "ws-top", "ws-track-fleet", "ws-track-pilot", "ws-trackgoal", "ws-tracks",
     "ws-trk", "ws-wide", "ws-num", "ws-fam",
+    "ws-choice", "ws-interactive", "ws-kind", "ws-mark", "ws-reset", "ws-show-answer", "ws-stepmarks",
+    "ws-takeaway", "ws-tally", "ws-tally-off", "ws-toggle",
     *(f"ws-fam-{name}" for name in FAMILIES),
     *(f"ws-kind-{name}" for name in CALLOUT_KINDS),
 )
@@ -242,6 +248,26 @@ class MarkupConventionTests(unittest.TestCase):
         for order in range(len(re.findall(r'id="act-\d\d"', read(INDEX)))):
             with self.subTest(order=order):
                 self.assertIn(f'.ws-act[data-order="{order}"]{{--ws-n:"{order:02d}"}}', self.css)
+
+
+class ComponentStyleTests(unittest.TestCase):
+    def setUp(self):
+        self.css = read(STYLESHEET)
+
+    def test_controls_have_a_44px_hit_area(self):
+        for prefix in HIT_AREA_RULES:
+            with self.subTest(rule=prefix):
+                self.assertIn("min-height:44px", line_starting(self.css, prefix))
+
+    def test_choices_show_their_letter_and_the_selected_state(self):
+        self.assertIn("content:attr(data-ws-key)", line_starting(self.css, "button.ws-choice::before{"))
+        self.assertIn("var(--accent)", line_starting(self.css, "button.ws-choice[aria-pressed=true]{"))
+
+    def test_print_shows_every_step_and_answer_without_markers(self):
+        rule = line_starting(self.css, "@media print{")
+        for part in ("[data-ws-step]{display:block}", "[data-ws-answer][hidden]{display:block}", ".ws-stepmarks{display:none}"):
+            with self.subTest(part=part):
+                self.assertIn(part, rule)
 
 
 class ThemeContractTests(unittest.TestCase):
