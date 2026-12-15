@@ -21,7 +21,6 @@ SCHEMA_PREFIX = "window.WORKSHOP_SCHEMA = "
 HAIKU = "haiku"
 SONNET = "sonnet"
 OPUS = "opus"
-LOW = "low"
 MEDIUM = "medium"
 HIGH = "high"
 FAMILIES = (HAIKU, SONNET, OPUS)

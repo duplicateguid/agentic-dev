@@ -3,43 +3,59 @@
   "ladder": [
     {
       "profile": "P0",
+      "name": "Scout",
       "model_family": "haiku",
-      "effort": "low"
+      "effort": "low",
+      "escalates_to": "P2L"
     },
     {
       "profile": "P1",
+      "name": "Mechanical",
       "model_family": "haiku",
-      "effort": "low"
+      "effort": "low",
+      "escalates_to": "P2L"
     },
     {
       "profile": "P2L",
+      "name": "Build-lite",
       "model_family": "haiku",
-      "effort": "medium"
+      "effort": "medium",
+      "escalates_to": "P2"
     },
     {
       "profile": "P2",
+      "name": "Build",
       "model_family": "sonnet",
-      "effort": "medium"
+      "effort": "medium",
+      "escalates_to": "P3"
     },
     {
       "profile": "P3",
+      "name": "Build+ (verifiable)",
       "model_family": "sonnet",
-      "effort": "high"
+      "effort": "high",
+      "escalates_to": "P4"
     },
     {
       "profile": "P3b",
+      "name": "Judge-lite (no verifier)",
       "model_family": "opus",
-      "effort": "low"
+      "effort": "low",
+      "escalates_to": "P4M"
     },
     {
       "profile": "P4M",
+      "name": "Reason-lite",
       "model_family": "opus",
-      "effort": "medium"
+      "effort": "medium",
+      "escalates_to": "P4"
     },
     {
       "profile": "P4",
+      "name": "Reason",
       "model_family": "opus",
-      "effort": "high"
+      "effort": "high",
+      "escalates_to": "human"
     }
   ],
   "rule_ids": [

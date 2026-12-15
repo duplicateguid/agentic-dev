@@ -1,10 +1,5 @@
 """Structure contract for the workshop (block B0): wiring, act registration, files and wording."""
-import json
-import os
 import re
-import shutil
-import subprocess
-import tempfile
 import tomllib
 import unittest
 
@@ -24,7 +19,6 @@ from _shared import (
     WORKSHOP,
     act_registration,
     has_track_goal,
-    load_js_data,
     read,
 )
 
@@ -90,12 +84,6 @@ CALLOUT_KIND_RE = re.compile(r"\bws-kind-(?:(?:idea|warn|next)\b|' \+ )")
 SCRIPTED_CALLOUT_RE = re.compile(r'\bcallout\("([^"]*)"')
 CALLOUT_KIND_NAMES = frozenset({"idea", "warn", "next"})
 FILE_LABEL_RE = re.compile(r"\bFile:")
-RULES_FILE = WORKSHOP / "data" / "rules.js"
-RULES_PREFIX = "window.WORKSHOP_RULES = "
-LADDER_FIELDS = ("name", "model_family", "effort", "escalates_to")
-RUNG = "rung"
-RUNG_LADDER = ("ladder", "--json", "--target", "claude")
-RUNG_MISSING = "rung is not on PATH (CI has no rung): the ladder is not compared"
 
 
 def playbook_names():
@@ -371,38 +359,6 @@ class MarkupKindTests(unittest.TestCase):
         for act in ACT_FILES:
             with self.subTest(act=act):
                 self.assertNotRegex(read(ACTS / act), FILE_LABEL_RE)
-
-
-class LadderParityTests(unittest.TestCase):
-    """data/rules.js carries the ladder rung resolves for the claude target."""
-
-    def setUp(self):
-        self.rung = shutil.which(RUNG)
-        if self.rung is None:
-            self.skipTest(RUNG_MISSING)
-
-    def rung_ladder(self):
-        # An empty config home, so a user's own rung rules cannot change the answer.
-        with tempfile.TemporaryDirectory() as config_home:
-            result = subprocess.run(
-                [self.rung, *RUNG_LADDER],
-                env={**os.environ, "XDG_CONFIG_HOME": config_home},
-                capture_output=True,
-                text=True,
-                check=True,
-            )
-        return json.loads(result.stdout)
-
-    def test_ladder_equals_rungs(self):
-        rules = load_js_data(RULES_FILE, RULES_PREFIX)
-        ours = [
-            {"profile": profile, **{f: rules["ladder"][profile][f] for f in LADDER_FIELDS}}
-            for profile in rules["ladder_order"]
-        ]
-        theirs = [
-            {key: row[key] for key in ("profile", *LADDER_FIELDS)} for row in self.rung_ladder()
-        ]
-        self.assertEqual(ours, theirs)
 
 
 if __name__ == "__main__":

@@ -7,6 +7,7 @@ and the drift test fails when rung is on PATH and the snapshot no longer matches
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -14,30 +15,47 @@ import tempfile
 import unittest
 
 from _shared import ENCODING, read
-from test_selector import SNAPSHOT_JSON, entry_pair, rules, snapshot_ladder
+from test_selector import SNAPSHOT_JSON, rules
 
 RUNG = "rung"
 WRITE_FLAG = "--write"
 SNAPSHOT_TASK = "task selector:snapshot"
 CONFIG_HOME_VAR = "XDG_CONFIG_HOME"
+# An empty config home would otherwise let each call update rung and rewrite installed skills.
+QUIET_ENV = {"RUNG_NO_UPDATE_CHECK": "1", "RUNG_NO_SKILL_REFRESH": "1"}
+RELEASE_RE = re.compile(r"\d+\.\d+\.\d+")
 LADDER_ARGS = ("ladder", "--json", "--target", "claude")
 CONFIG_ARGS = ("config", "show", "--json")
 VERSION_ARGS = ("--version",)
-LADDER_FIELDS = ("profile", "model_family", "effort")
+LADDER_FIELDS = ("profile", "name", "model_family", "effort", "escalates_to")
 RUNG_VERSION = "rung_version"
 LADDER = "ladder"
 RULE_IDS = "rule_ids"
 NO_RUNG_REASON = "rung is not on PATH, so the snapshot cannot be compared with it"
+UNRELEASED_REASON = "rung is not a released X.Y.Z build, so the snapshot is not compared with it"
 STALE_MESSAGE = f"the rung snapshot is out of date: run `{SNAPSHOT_TASK}` and review the diff"
 
 
 def run_rung(args, executable=RUNG):
     """Return what rung prints for ``args`` under its built-in rules, ignoring any user config."""
     with tempfile.TemporaryDirectory() as config_home:
-        env = {**os.environ, CONFIG_HOME_VAR: config_home}
+        env = {**os.environ, **QUIET_ENV, CONFIG_HOME_VAR: config_home}
         result = subprocess.run([executable, *args], env=env, check=True,
                                 capture_output=True, text=True)
     return result.stdout
+
+
+def rung_version(run=run_rung):
+    return run(VERSION_ARGS).split()[-1]
+
+
+def drift_skip_reason(run=run_rung, which=shutil.which):
+    """Return why the snapshot cannot be compared with rung here, or ``None`` when it can."""
+    if which(RUNG) is None:
+        return NO_RUNG_REASON
+    if RELEASE_RE.fullmatch(rung_version(run)) is None:
+        return UNRELEASED_REASON
+    return None
 
 
 def build_snapshot(run=run_rung):
@@ -45,7 +63,7 @@ def build_snapshot(run=run_rung):
     ladder = json.loads(run(LADDER_ARGS))
     config = json.loads(run(CONFIG_ARGS))
     return {
-        RUNG_VERSION: run(VERSION_ARGS).split()[-1],
+        RUNG_VERSION: rung_version(run),
         LADDER: [{field: entry[field] for field in LADDER_FIELDS} for entry in ladder],
         RULE_IDS: [rule["id"] for rule in config["rules"]],
     }
@@ -55,6 +73,12 @@ def write_snapshot(path=SNAPSHOT_JSON, run=run_rung):
     """Rewrite the snapshot file from rung."""
     text = json.dumps(build_snapshot(run), indent=2) + "\n"
     Path(path).write_text(text, encoding=ENCODING)
+
+
+def ladder_rows(data):
+    """Return the ladder of ``rules.js`` in the shape the snapshot records it."""
+    rows = ({"profile": p, **data["ladder"][p]} for p in data["ladder_order"])
+    return [{field: row[field] for field in LADDER_FIELDS} for row in rows]
 
 
 def rule(data, rule_id):
@@ -72,6 +96,14 @@ ALLOWED_DIFFERENCES = {
     "no targets": (
         "the workshop teaches Claude only, so the claude target is already applied to its ladder",
         lambda data, snapshot: "targets" not in data,
+    ),
+    "no mai family": (
+        "rung's claude target resolves mai to haiku, so rules.js never names it",
+        lambda data, snapshot: "mai" not in data["families"],
+    ),
+    "a combined-override message": (
+        "rules.js holds the text the selector shows for pattern=decompose with profile or effort",
+        lambda data, snapshot: "reject_combined" in data["override"],
     ),
     "no pricing": (
         "section 06 keeps its own price table for the cost calculator",
@@ -99,12 +131,8 @@ class SnapshotParityTests(unittest.TestCase):
         self.snapshot = json.loads(read(SNAPSHOT_JSON))
 
     def test_ladder_equals_the_snapshot(self):
-        ladder = snapshot_ladder()
-        self.assertEqual(self.rules["ladder_order"], list(ladder))
-        self.assertEqual(set(self.rules["ladder"]), set(ladder))
-        for profile, expected in ladder.items():
-            with self.subTest(profile=profile):
-                self.assertEqual(entry_pair(self.rules, profile), expected)
+        self.assertEqual(set(self.rules["ladder"]), set(self.rules["ladder_order"]))
+        self.assertEqual(ladder_rows(self.rules), self.snapshot[LADDER])
 
     def test_rule_ids_and_their_order_equal_the_snapshot(self):
         self.assertEqual([r["id"] for r in self.rules["rules"]], self.snapshot[RULE_IDS])
@@ -117,16 +145,20 @@ class SnapshotParityTests(unittest.TestCase):
 
 class SnapshotDriftTests(unittest.TestCase):
     def test_snapshot_equals_what_rung_reports_now(self):
-        if shutil.which(RUNG) is None:
-            print(f"skipped: {NO_RUNG_REASON}", file=sys.stderr)
-            self.skipTest(NO_RUNG_REASON)
+        reason = drift_skip_reason()
+        if reason is not None:
+            print(f"skipped: {reason}", file=sys.stderr)
+            self.skipTest(reason)
         self.assertEqual(json.loads(read(SNAPSHOT_JSON)), build_snapshot(), STALE_MESSAGE)
+
+
+FAKE_ROW = {"profile": "P0", "name": "Scout", "model_family": "haiku", "effort": "low",
+            "escalates_to": "P2L"}
 
 
 def fake_run(args):
     outputs = {
-        LADDER_ARGS: json.dumps([{"profile": "P0", "model_family": "haiku", "effort": "low",
-                                  "name": "Scout"}]),
+        LADDER_ARGS: json.dumps([{**FAKE_ROW, "selected_family": "mai"}]),
         CONFIG_ARGS: json.dumps({"rules": [{"id": "R1"}, {"id": "R2"}]}),
         VERSION_ARGS: "rung 9.9.9\n",
     }
@@ -135,7 +167,7 @@ def fake_run(args):
 
 FAKE_SNAPSHOT = {
     RUNG_VERSION: "9.9.9",
-    LADDER: [{"profile": "P0", "model_family": "haiku", "effort": "low"}],
+    LADDER: [FAKE_ROW],
     RULE_IDS: ["R1", "R2"],
 }
 
@@ -151,6 +183,23 @@ class SnapshotWriterTests(unittest.TestCase):
             text = read(path)
         self.assertTrue(text.endswith("}\n"))
         self.assertEqual(json.loads(text), FAKE_SNAPSHOT)
+
+    def test_drift_is_compared_only_with_an_installed_release(self):
+        cases = (
+            (None, "rung 1.2.3", NO_RUNG_REASON),
+            (RUNG, "rung dev", UNRELEASED_REASON),
+            (RUNG, "rung 1.2.3-4-gabc", UNRELEASED_REASON),
+            (RUNG, "rung 1.2.3", None),
+        )
+        for path, output, expected in cases:
+            with self.subTest(path=path, output=output):
+                reason = drift_skip_reason(lambda args: output, lambda name: path)
+                self.assertEqual(reason, expected)
+
+    def test_run_rung_turns_off_updates_and_skill_refresh(self):
+        code = f"import os; print(*(os.environ[name] for name in {list(QUIET_ENV)}))"
+        output = run_rung(("-c", code), sys.executable).split()
+        self.assertEqual(output, list(QUIET_ENV.values()))
 
     def test_run_rung_hides_the_user_config(self):
         code = f"import os; print(os.environ['{CONFIG_HOME_VAR}'])"
