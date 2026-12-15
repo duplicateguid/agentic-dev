@@ -4,7 +4,8 @@ description = "Shareable rules, agents and skills for planning work and running 
 icon = "menu_book"
 draft = false
 toc = true
-weight = 210
+weight = 160
+aliases = ["/docs/configuration/playbook/"]
 +++
 
 `playbook/` is a folder of Claude Code rules, agents and skills for planning work as blocks, running
@@ -14,6 +15,14 @@ places:
 - **This repository:** `.claude/` links to `playbook/`, so sessions here run under it.
 - **Your own setup:** the installer links the same files into `~/.claude`, or another configuration
   directory.
+
+## In this section
+
+| Page | Covers |
+|------|--------|
+| [Install](install/) | Prerequisites, installing, uninstalling and your own additions |
+| [Running a fleet](running-a-fleet/) | The path from a request to a merged change, with a worked example |
+| [Model selection with rung](rung/) | Descriptors, the ladder, escalation and the audit |
 
 ## What each piece does
 
@@ -44,6 +53,10 @@ Rules are standards that every session loads.
 | `dispatch-block` | Turns a GitHub sub-issue or a plan block into a complete brief (scope, definition of done, branch, model, effort and standards) and spawns the worker |
 | `fleet-checks` | Checks that a spawned worker actually started, limits how much runs at once on the machine, checks that a block's base contains its dependency and settles who may merge |
 
+`dispatch-block` carries reference notes beside its `SKILL.md`, in
+`playbook/skills/dispatch-block/references/`: the delegation rules, patterns for sub-agents and how
+to handle captured output.
+
 ## How they fit together
 
 1. **Plan.** A planning session, on `opus`, writes the plan file under the `planning` rule. Each
@@ -71,62 +84,3 @@ passed, go one tier up when unsure and never use `fable` unless asked.
 An installed skill follows the program: when the `rung` program changes, its next run rewrites the
 installed copy. It leaves a copy you have edited alone. Set `RUNG_NO_SKILL_REFRESH=1` to turn the
 refresh off.
-
-## Install
-
-You need:
-
-- `rung` 0.4.0 or later on your `PATH` (`rung update` upgrades an installed copy)
-- the `rung` skill in the directory you install into (`rung skill install`)
-- [Task](https://taskfile.dev/installation/) and Python 3.9 or later
-
-From the repository root, preview the changes, then apply them:
-
-```bash
-task playbook:install
-```
-
-```bash
-task playbook:install APPLY=1
-```
-
-The preview runs the same `rung` checks as the install. Installer options go after `--`:
-
-```bash
-task playbook:install -- --target /path/to/config
-```
-
-| Option | Effect |
-|--------|--------|
-| `--target DIR` | Install into `DIR` instead of `~/.claude` |
-| `--force` | Replace files or folders that differ, moving each one to `<target>/backups/playbook-<UTC time>/<kind>/<name>` |
-| `--copy` | Copy instead of linking, for example on Windows without Developer Mode |
-| `--uninstall` | Remove what points into this playbook |
-| `--dry-run` | Print what would change and change nothing |
-
-If anything in the target already exists and differs, nothing is installed and each conflict is
-listed. With `--force`, each `replace:` line names the backup the old item was moved to; if placing
-the new item fails, the old one is moved back.
-
-The links point into your checkout, so your sessions load whatever branch is checked out. If you
-move the checkout, run the installer again with `--force`. Copies do not follow updates: after
-pulling, run the installer with `--copy --force`.
-
-## Uninstall
-
-```bash
-python3 playbook/install.py --uninstall
-```
-
-This removes only the links that point into the playbook. If you installed into another directory,
-add the same `--target`. If you installed copies, add `--copy`, which removes only copies still
-identical to the playbook's. The `rung` skill stays, because `rung` installed it.
-
-## Personal overlays
-
-Keep anything specific to you or your projects out of `playbook/`. Add it beside the installed
-items under a different name, for example `~/.claude/rules/my-project.md`, or put it in your own
-`~/.claude/CLAUDE.md`. The installer and uninstaller never touch names the playbook does not ship.
-If a playbook item does not suit you, delete its installed link instead of editing it through the
-link, which would change your checkout. A deleted link comes back the next time you run the
-installer.
