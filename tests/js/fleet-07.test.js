@@ -225,11 +225,11 @@ test("arrowheads stay inside each layout and never collide with a star label", (
   }
 });
 
-test("the map's lit states use the colour duration and the caption fades through", () => {
+test("the map's lit colours and opacity use their own durations and the caption fades through", () => {
   const colour = "var(--ws-colour) var(--ws-ease)";
   assert.ok(fleets.html.includes(".f7-route{stroke:var(--line);stroke-width:2;stroke-dasharray:4 6;transition:stroke " + colour + "}"));
   assert.ok(fleets.html.includes(".f7-head{fill:var(--line);transition:fill " + colour + "}"));
-  assert.ok(fleets.html.includes("transition:fill " + colour + ",stroke " + colour + ",opacity " + colour + "}"));
+  assert.ok(fleets.html.includes("transition:fill " + colour + ",stroke " + colour + ",opacity var(--ws-t) var(--ws-ease)}"));
   assert.doesNotMatch(fleets.html, /(transition|animation):[^;}]*\d*\.?\d+m?s\b/);
   assert.match(fleets.html, /class="ws-callout ws-kind-idea ws-track-fleet ws-enter" data-f7-caption/);
   assert.match(fleets.html, /\.f7-captions > div\.on\{animation:ws-slide-in var\(--ws-t\) var\(--ws-ease\) var\(--ws-leave\) backwards\}/);
