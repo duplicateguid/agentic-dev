@@ -76,7 +76,9 @@ Steppers need no markup.
 ## Custom properties
 
 Every transition and animation in `motion.css` and `workshop.css` takes its timing from these.
-Section styles use them too, with no durations or curves of their own.
+Section styles use them too. The one timing they add is in section 01: `0s linear`, delayed by
+`--ws-leave`, switches a layer's `visibility` and, on the way out, its `transform` in a single step
+once the outgoing layer has faded.
 
 | Property | Value | Use |
 | --- | --- | --- |

@@ -267,7 +267,7 @@
   .f7-head{fill:var(--line);transition:fill var(--ws-colour) var(--ws-ease)}
   .f7-head.on{fill:var(--ws-track-fleet)}
   .f7-head.f7-hidden{visibility:hidden}
-  .f7-star circle{fill:var(--panel);stroke:var(--mute);stroke-width:2;transition:fill var(--ws-colour) var(--ws-ease),stroke var(--ws-colour) var(--ws-ease),opacity var(--ws-colour) var(--ws-ease)}
+  .f7-star circle{fill:var(--panel);stroke:var(--mute);stroke-width:2;transition:fill var(--ws-colour) var(--ws-ease),stroke var(--ws-colour) var(--ws-ease),opacity var(--ws-t) var(--ws-ease)}
   .f7-star:not(.on) circle{opacity:.75}
   .f7-star.on circle{fill:var(--ws-track-fleet);stroke:var(--ws-track-fleet)}
   .f7-star text{fill:var(--mute);font-size:14px;font-weight:600;text-anchor:middle;paint-order:stroke;stroke:var(--panel2);stroke-width:3px;stroke-linejoin:round}

@@ -14,6 +14,10 @@ DURATIONS = {"--ws-leave": 100, "--ws-t": 200, "--ws-colour": 160}
 CURVES = {"--ws-ease": "cubic-bezier(.2,0,0,1)", "--ws-ease-leave": "cubic-bezier(.4,0,1,1)"}
 # A transition is a property, a duration token and the curve that goes with it.
 TOKENED = re.compile(r"[\w-]+ var\(--ws-(?:leave\) var\(--ws-ease-leave|(?:t|colour)\) var\(--ws-ease)\)")
+ACTS = WORKSHOP / "acts"
+# Section 01 alone switches a layer in one step once the layer fading out has gone, as the motion page says.
+HOLD = re.compile(r"(?:visibility|transform) 0s linear var\(--ws-leave\)")
+HOLDING_ACT = "01-why-agents.js"
 ANIMATION_RE = re.compile(r"(?<![\w-])animation:([^;}]+)")
 LITERAL_TIME_RE = re.compile(r"(?<![\w.-])\d*\.?\d+m?s\b")
 # The starfield drift is the page's backdrop, not part of the motion layer.
@@ -81,6 +85,18 @@ class MotionStylesheetTests(unittest.TestCase):
                     self.assertRegex(part, TOKENED)
                     colour = part.split()[0] in COLOURS
                     self.assertEqual("--ws-colour" in part, colour)
+
+    def test_section_transitions_use_the_tokens_or_hold_a_faded_layer(self):
+        parts = [(path.name, part) for path in sorted(ACTS.glob("*.js"))
+                 for part in transitions(COMMENT_RE.sub("", read(path)))]
+        self.assertTrue(any(HOLD.fullmatch(part) for _, part in parts))
+        for name, part in parts:
+            with self.subTest(file=name, transition=part):
+                if HOLD.fullmatch(part):
+                    self.assertEqual(name, HOLDING_ACT)
+                    continue
+                self.assertRegex(part, TOKENED)
+                self.assertEqual("--ws-colour" in part, part.split()[0] in COLOURS)
 
     def test_no_rule_times_motion_by_hand(self):
         for name, css in self.both.items():
