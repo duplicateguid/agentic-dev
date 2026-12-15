@@ -12,7 +12,11 @@ function element(attrs) {
   el.setAttribute = (name, value) => { el.attrs[name] = String(value); };
   el.addEventListener = (type, fn) => { el.handlers[type] = fn; };
   el.click = () => el.handlers.click();
-  el.classList = { toggle: (name, on) => { if (on) { el.classes.add(name); } else { el.classes.delete(name); } } };
+  el.classList = {
+    add: (name) => { el.classes.add(name); },
+    remove: (name) => { el.classes.delete(name); },
+    toggle: (name, on) => { if (on) { el.classes.add(name); } else { el.classes.delete(name); } }
+  };
   return el;
 }
 

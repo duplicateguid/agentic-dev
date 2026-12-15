@@ -7,9 +7,6 @@
   var FWD = "fwd";
   var HIDDEN = "f7-hidden";
   var FLOW_REV = "ws-flow-rev";
-  var LEAVING = "ws-leaving";
-  /* A caption that starts from invisible fires no transitionend, so a timer ends its leave too. */
-  var LEAVE_FALLBACK_MS = 150;
   var END = "end";
   var START = "start";
   var STAGE_PREFIX = "Stage ";
@@ -196,27 +193,11 @@
     return map.stages.map(function (stage) { return "<div data-f7-stage>" + escapeText(stage.text) + "</div>"; }).join("");
   }
 
-  /* motion.js loads before the acts run their handlers, but ask at event time, as workshop.js does. */
-  function motionOn() { return Boolean(window.WorkshopMotion && window.WorkshopMotion.enabled()); }
-
-  /* Returns show(index), which swaps the caption the way a stepper swaps steps: the outgoing one is marked as
-     leaving while it fades out. With motion off nothing is marked. */
+  /* Returns show(index), which swaps the caption the way a stepper swaps steps: the engine marks the outgoing one
+     as leaving while it fades out. */
   function captionSwapper(items) {
     var current = 0;
-    var timer = 0;
-    function settle() { items.forEach(function (item) { item.classList.toggle(LEAVING, false); }); }
-    function leave(item) {
-      clearTimeout(timer);
-      settle();
-      if (!motionOn()) { return; }
-      item.classList.toggle(LEAVING, true);
-      timer = setTimeout(settle, LEAVE_FALLBACK_MS);
-    }
-    items.forEach(function (item) {
-      item.addEventListener("transitionend", function (e) {
-        if (e.target === item) { item.classList.toggle(LEAVING, false); }
-      });
-    });
+    var leave = Workshop.leaver(items);
     return function (index) {
       if (index !== current) { leave(items[current]); }
       current = index;

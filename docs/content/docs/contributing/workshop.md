@@ -174,6 +174,9 @@ instead. Only sections 04 and 08 set it. A `track` that is not a known id is tre
 `init` must never touch another section's DOM. `ws` is the `Workshop` API; `ws.select(descriptor)`
 returns the model selector's result, or `null` when `assets/selector.js` / `data/rules.js` are not
 loaded, so sections must degrade gracefully. `ws.trackClass(id)` returns a track's CSS class.
+`ws.markOption(button, ok)` marks a `button.ws-choice` of the section's own as a quiz marks its
+options, and `ws.leaver(items)` fades out swapped content as a stepper does (see
+[Workshop motion]({{< relref "workshop-motion" >}})).
 
 Styles that only one section needs live in that act file (a `<style>` inside its `html`), never in
 `assets/workshop.css`.

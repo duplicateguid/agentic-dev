@@ -263,6 +263,11 @@ class ComponentStyleTests(unittest.TestCase):
         self.assertIn("content:attr(data-ws-key)", line_starting(self.css, "button.ws-choice::before{"))
         self.assertIn("var(--accent)", line_starting(self.css, "button.ws-choice[aria-pressed=true]{"))
 
+    def test_right_and_wrong_marks_style_any_choice(self):
+        for prefix, token in (("button.ws-choice.right{", "var(--green)"), ("button.ws-choice.wrong{", "var(--red)")):
+            with self.subTest(rule=prefix):
+                self.assertIn(token, line_starting(self.css, prefix))
+
     def test_print_shows_every_step_and_answer_without_markers(self):
         rule = line_starting(self.css, "@media print{")
         for part in ("[data-ws-step]{display:block}", "[data-ws-answer][hidden]{display:block}", ".ws-stepmarks{display:none}"):
