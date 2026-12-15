@@ -226,6 +226,7 @@
   var NOT_LOADED = "Selector not loaded (assets/selector.js, data/rules.js, data/schema.js).";
   var REJECTED = "Rejected as invalid input: ";
   var JOIN = "; ";
+  var REVEAL_LABEL = "Reveal selector result", HIDE_LABEL = "Hide";
 
   function controlsHtml() {
     return Object.keys(FIELDS).map(function (k) {
@@ -416,32 +417,49 @@
     }).join("");
   }
 
+  /* The line above the result. An edited descriptor has nothing left to predict once the result is open. */
+  function promptFor(preset, open) {
+    if (preset !== null) { return promptHtml(preset); }
+    return open ? "" : CUSTOM_PROMPT;
+  }
+
+  function showResult(out, view) {
+    if (view.html) { out.innerHTML = view.html; } else { out.textContent = view.text; }
+  }
+
+  /* Closed, the explorer asks for a prediction; open, the result follows every preset and field change. */
   function initExplorer(box, ws) {
     if (!box) { return; }
     var out = box.querySelector("[data-econ-result]");
     var prompt = box.querySelector("[data-econ-prompt]");
+    var toggle = box.querySelector("[data-econ-reveal]");
     var selects = box.querySelectorAll("[data-econ-f]");
-    function hide() { out.hidden = true; }
+    var preset = 0, open = false;
+    function selected() {
+      var d = {};
+      selects.forEach(function (s) { d[s.dataset.econF] = s.value; });
+      return d;
+    }
+    function render() {
+      out.hidden = !open;
+      toggle.textContent = open ? HIDE_LABEL : REVEAL_LABEL;
+      toggle.setAttribute("aria-expanded", String(open));
+      prompt.innerHTML = promptFor(preset, open);
+      if (open) { showResult(out, selectView(ws, selected())); }
+    }
     function applyPreset(i) {
       var d = presetValues(i);
       selects.forEach(function (s) { s.value = d[s.dataset.econF]; });
-      prompt.innerHTML = promptHtml(i);
-      hide();
-    }
-    function reveal() {
-      var d = {};
-      selects.forEach(function (s) { d[s.dataset.econF] = s.value; });
-      var view = selectView(ws, d);
-      out.hidden = false;
-      if (view.html) { out.innerHTML = view.html; } else { out.textContent = view.text; }
+      preset = i;
+      render();
     }
     box.querySelectorAll("[data-econ-p]").forEach(function (b) {
       b.addEventListener("click", function () { applyPreset(+b.dataset.econP); });
     });
     selects.forEach(function (s) {
-      s.addEventListener("change", function () { prompt.textContent = CUSTOM_PROMPT; hide(); });
+      s.addEventListener("change", function () { preset = null; render(); });
     });
-    box.querySelector("[data-econ-reveal]").addEventListener("click", reveal);
+    toggle.addEventListener("click", function () { open = !open; render(); });
     applyPreset(0);
     sizeResult(box, ws);
   }
@@ -499,7 +517,7 @@
 
   var STYLE = String.raw`<style>
 .econ-hulls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.8rem;align-items:stretch;margin:.6rem 0}
-.econ-hull{margin:0;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;gap:.4rem}
+.econ-hull{margin:0;min-width:0;display:flex;flex-direction:column;justify-content:flex-start;gap:.4rem}
 .econ-hull svg{display:block;width:100%;height:auto;color:var(--fam,var(--ws-track,var(--accent)))}
 .econ-hull .econ-hull-sea{fill:none;stroke:currentColor;stroke-width:1.5;opacity:.45}
 .econ-hull-body{opacity:.9}
@@ -646,7 +664,7 @@
   <div class="ws-options">${presetsHtml()}</div>
   <div class="ws-grid">${controlsHtml()}</div>
   <div class="econ-stack"><p data-econ-prompt></p>${promptSizers()}</div>
-  <button type="button" data-econ-reveal>Reveal selector result</button>
+  <button type="button" data-econ-reveal>${REVEAL_LABEL}</button>
   <div class="econ-stack"><div data-econ-result class="ws-enter" hidden></div><div data-econ-sizes aria-hidden="true"></div></div>
   ${callout("warn", "Resolving a real model", "The selector, here and in <code>rung</code>, emits a model family (<code>haiku</code>, <code>sonnet</code> or <code>opus</code>) and an effort, never a model ID. Resolve the family to the current model (when these prices were checked: " +
     FAMILIES.map(function (f) { return "<code>" + MODELS[f].id + "</code>"; }).join(", ") +

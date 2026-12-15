@@ -474,6 +474,7 @@ class FakeElement {
     const props = {};
     this.style = { props, setProperty(name, value) { props[name] = value; } };
   }
+  setAttribute(name, value) { this.attrs[name] = value; }
   addEventListener(type, fn) { (this.listeners[type] = this.listeners[type] || []).push(fn); }
   dispatch(type) { (this.listeners[type] || []).forEach((fn) => fn({ type, target: this })); }
   descendants() { return this.children.flatMap((c) => [c].concat(c.descendants())); }
@@ -578,35 +579,92 @@ test("the calculator renders the defaults and reacts to its controls", () => {
   assert.equal(calc.querySelector('[data-econ-out="aCalls"]').textContent, "10");
 });
 
-test("the explorer applies presets, reveals results and handles a missing selector", () => {
-  const root = mountAct({ select: engineSelect });
-  const box = root.querySelector("[data-econ-explorer]");
-  const prompt = box.querySelector("[data-econ-prompt]");
-  const out = box.querySelector("[data-econ-result]");
-  const reveal = box.querySelector("[data-econ-reveal]");
-  assert.ok(prompt.innerHTML.includes(econ.PRESETS[0][2]));
-  assert.equal(out.hidden, true);
+const CUSTOM_PROMPT = "Custom descriptor: predict, then reveal.";
+const REVEAL_LABEL = "Reveal selector result";
+const CHANGE = "change";
 
-  reveal.dispatch(CLICK);
-  assert.equal(out.hidden, false);
-  assert.match(out.innerHTML, /profile <b>P0<\/b> → <span class="ws-fam ws-fam-haiku"><code>Claude Haiku 5\.5<\/code><\/span> \/ low/);
+function explorer(ws) {
+  const box = mountAct(ws).querySelector("[data-econ-explorer]");
+  const toggle = box.querySelector("[data-econ-reveal]");
+  return {
+    prompt: box.querySelector("[data-econ-prompt]"),
+    out: box.querySelector("[data-econ-result]"),
+    toggle,
+    field: (name) => box.querySelector(`[data-econ-f="${name}"]`),
+    click: () => toggle.dispatch(CLICK),
+    preset: (i) => box.querySelector(`[data-econ-p="${i}"]`).dispatch(CLICK),
+    change(name, value) {
+      const select = box.querySelector(`[data-econ-f="${name}"]`);
+      select.value = value;
+      select.dispatch(CHANGE);
+    }
+  };
+}
 
-  box.querySelector('[data-econ-p="3"]').dispatch(CLICK);
-  assert.equal(out.hidden, true);
-  assert.equal(box.querySelector('[data-econ-f="risk_critical"]').value, "crypto");
-  reveal.dispatch(CLICK);
-  assert.match(out.innerHTML, /Review-loop coordinator <span class="ws-fam ws-fam-sonnet"><code>Claude Sonnet 5\.5<\/code><\/span> \/ medium/);
+function assertToggle(ui, open) {
+  assert.equal(ui.out.hidden, !open);
+  assert.equal(ui.toggle.textContent, open ? "Hide" : REVEAL_LABEL);
+  assert.equal(ui.toggle.attrs["aria-expanded"], String(open));
+}
 
-  const kind = box.querySelector('[data-econ-f="work_kind"]');
-  kind.value = "plan";
-  kind.dispatch("change");
-  assert.equal(prompt.textContent, "Custom descriptor: predict, then reveal.");
-  reveal.dispatch(CLICK);
-  assert.match(out.textContent, /^Rejected as invalid input: \$\.writes_code/);
+test("before the first reveal the explorer asks for a prediction", () => {
+  const ui = explorer({ select: engineSelect });
+  assert.ok(ui.prompt.innerHTML.includes(econ.PRESETS[0][2]));
+  assertToggle(ui, false);
 
-  const bare = mountAct(undefined).querySelector("[data-econ-explorer]");
-  bare.querySelector("[data-econ-reveal]").dispatch(CLICK);
-  assert.match(bare.querySelector("[data-econ-result]").textContent, /Selector not loaded/);
+  ui.preset(3);
+  assert.ok(ui.prompt.innerHTML.includes(econ.PRESETS[3][2]));
+  assert.equal(ui.field("risk_critical").value, "crypto");
+  assertToggle(ui, false);
+
+  ui.change("work_kind", "plan");
+  assert.equal(ui.prompt.innerHTML, CUSTOM_PROMPT);
+  assert.equal(ui.out.innerHTML, "");
+  assertToggle(ui, false);
+});
+
+test("an open result follows presets and fields with no second click", () => {
+  const ui = explorer({ select: engineSelect });
+  ui.click();
+  assertToggle(ui, true);
+  assert.match(ui.out.innerHTML, /profile <b>P0<\/b> → <span class="ws-fam ws-fam-haiku"><code>Claude Haiku 5\.5<\/code><\/span> \/ low/);
+
+  ui.preset(3);
+  assertToggle(ui, true);
+  assert.ok(ui.prompt.innerHTML.includes(econ.PRESETS[3][2]));
+  assert.match(ui.out.innerHTML, /Review-loop coordinator <span class="ws-fam ws-fam-sonnet"><code>Claude Sonnet 5\.5<\/code><\/span> \/ medium/);
+
+  ui.preset(2);
+  ui.change("attempt", "3");
+  assertToggle(ui, true);
+  assert.equal(ui.prompt.innerHTML, "");
+  assert.match(ui.out.innerHTML, /a person decides/);
+
+  ui.change("work_kind", "plan");
+  assert.match(ui.out.textContent, /^Rejected as invalid input: \$\.writes_code/);
+});
+
+test("Hide closes the explorer and later changes stay hidden", () => {
+  const ui = explorer({ select: engineSelect });
+  ui.click();
+  ui.change("attempt", "1");
+  ui.click();
+  assertToggle(ui, false);
+  assert.equal(ui.prompt.innerHTML, CUSTOM_PROMPT);
+
+  const last = ui.out.innerHTML;
+  ui.change("attempt", "3");
+  assertToggle(ui, false);
+  assert.equal(ui.out.innerHTML, last);
+
+  ui.click();
+  assert.match(ui.out.innerHTML, /a person decides/);
+});
+
+test("the explorer reports a missing selector", () => {
+  const ui = explorer(undefined);
+  ui.click();
+  assert.match(ui.out.textContent, /Selector not loaded/);
 });
 
 test("the explorer reserves the height of its prompts and longest results", () => {
@@ -689,6 +747,13 @@ test("no combination prints a result part longer than the reserved one", () => {
 
 test("the hull cards stretch to one height", () => {
   assert.match(actDef.html, /\.econ-hulls\{[^}]*align-items:stretch/);
+});
+
+test("each hull card's ship sits at the top of its card", () => {
+  assert.match(actDef.html, /\.econ-hull\{[^}]*justify-content:flex-start/);
+  const cards = parseHtml(actDef.html).querySelectorAll("[data-econ-hull]");
+  assert.equal(cards.length, 4);
+  cards.forEach((card) => assert.equal(card.children[0].tagName, "svg"));
 });
 
 test("init tolerates a root without the calculator or explorer", () => {
