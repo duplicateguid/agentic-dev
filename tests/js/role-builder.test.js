@@ -367,3 +367,49 @@ test("the midpoint checklist reports progress and completion", () => {
   }
   assert.match(status.textContent, /Pilot midpoint reached/);
 });
+
+const unescapeAttr = (text) => text.replace(/&lt;/g, "<").replace(/&quot;/g, "\"").replace(/&amp;/g, "&");
+const longestLines = (text) => text.split("\n").length;
+
+test("the role preview reserves the height of every role's longest file", () => {
+  const sizers = [...roles.html.matchAll(/data-a04-size="([^"]*)"><\/code>/g)].map((m) => unescapeAttr(m[1]));
+  assert.equal(sizers.length, ROLE_NAMES.length);
+  ROLE_NAMES.forEach((role, i) => {
+    assert.equal(sizers[i], lib.renderRole(role, { ...lib.preset(role), readOnly: true, isolate: true }), role);
+    for (const isolate of [true, false]) {
+      assert.ok(longestLines(lib.renderRole(role, { ...lib.preset(role), isolate })) <= longestLines(sizers[i]), role);
+    }
+  });
+});
+
+test("the inspector reserves the height of every set of findings", () => {
+  const { root, tabs, parts } = builderDom();
+  roles.init(root);
+  const reserved = (html) => roles.html.includes(`<div aria-hidden="true">${html}</div>`);
+  for (const [i] of ROLE_NAMES.entries()) {
+    tabs[i].fire(CLICK);
+    for (const model of lib.TIERS) {
+      for (const effort of lib.EFFORTS) {
+        for (const flags of [[false, false], [false, true], [true, false], [true, true]]) {
+          parts.model.value = model;
+          parts.effort.value = effort;
+          [parts.readonly.checked, parts.isolate.checked] = flags;
+          parts.model.fire(CHANGE);
+          assert.ok(reserved(parts.inspect.innerHTML), parts.inspect.innerHTML);
+        }
+      }
+    }
+  }
+});
+
+test("the visualizer's cards reserve every text they can show", () => {
+  const texts = [VIA_MCP, VIA_CLI].flatMap((via) => SIZES.map((size) => describeResult(via, size.chars).text))
+    .concat([1, 2, 4].map(describeOverlap));
+  for (const text of texts) {
+    assert.ok(tools.html.includes(`<p aria-hidden="true">${text}</p>`), text);
+  }
+});
+
+test("the result meter moves on the shared tokens", () => {
+  assert.match(tools.html, /transition:transform var\(--ws-t\) var\(--ws-ease\)\}/);
+});

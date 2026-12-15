@@ -96,6 +96,40 @@
     return '<div class="ws-callout ws-kind-idea ws-track-pilot"><b class="h">' + LEVELS[finding[0]] + "</b>" + finding[1] + "</div>";
   }
 
+  function attrText(text) { return text.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;"); }
+
+  /* One hidden copy per role at its longest (model and effort add no lines), so the preview keeps one height.
+     The text is drawn by CSS, which keeps it out of what the copy button reads. */
+  function previewSizers() {
+    return Object.keys(ROLES).map(function (role) {
+      var longest = renderRole(role, Object.assign(preset(role), { readOnly: true, isolate: true }));
+      return '<code class="a04-size" aria-hidden="true" data-a04-size="' + attrText(longest) + '"></code>';
+    }).join("");
+  }
+
+  function allChoices() {
+    var flags = [false, true];
+    var lists = { model: TIERS, effort: EFFORTS, readOnly: flags, isolate: flags };
+    return Object.keys(lists).reduce(function (choices, key) {
+      return choices.reduce(function (out, choice) {
+        return out.concat(lists[key].map(function (value) {
+          var next = Object.assign({}, choice);
+          next[key] = value;
+          return next;
+        }));
+      }, []);
+    }, [{}]);
+  }
+
+  /* One hidden copy of each different set of findings, so the inspector keeps the height of the tallest. */
+  function inspectSizers() {
+    var seen = new Set();
+    Object.keys(ROLES).forEach(function (role) {
+      allChoices().forEach(function (choice) { seen.add(inspectRole(role, choice).map(callout).join("")); });
+    });
+    return Array.from(seen).map(function (found) { return '<div aria-hidden="true">' + found + "</div>"; }).join("");
+  }
+
   /* Plays the entrance again on an element whose content just changed. */
   function replay(el) {
     el.classList.toggle(ENTER, false);
@@ -156,6 +190,10 @@
     html: String.raw`
 <style>
 .a04-tabs{display:flex;flex-wrap:wrap;gap:.4rem}
+.a04-stack{display:grid;grid-template-columns:minmax(0,1fr)}
+.a04-stack > *{grid-area:1/1;min-width:0}
+.a04-stack > [aria-hidden]{visibility:hidden}
+.a04-size::after{content:attr(data-a04-size);white-space:pre-wrap}
 </style>
 
 <div data-ws-beat>
@@ -276,8 +314,8 @@ Answer with file paths and line numbers in 15 lines or fewer.</pre>
       &nbsp;<label><input type="checkbox" data-a04-isolate> Own git worktree</label>
     </p>
     <p class="mono" data-a04-path></p>
-    <pre data-ws-copy data-ws-kind="file" data-ws-file=".claude/agents/&lt;role&gt;.md"><code class="ws-enter" data-a04-preview></code></pre>
-    <div class="ws-enter" data-a04-inspect aria-live="polite"></div>
+    <pre data-ws-copy data-ws-kind="file" data-ws-file=".claude/agents/&lt;role&gt;.md"><span class="a04-stack"><code class="ws-enter" data-a04-preview></code>${previewSizers()}</span></pre>
+    <div class="a04-stack"><div class="ws-enter" data-a04-inspect aria-live="polite"></div>${inspectSizers()}</div>
   </div>
 </div>
 
