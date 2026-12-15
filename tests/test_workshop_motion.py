@@ -1,19 +1,32 @@
-"""Motion layer checks (block U2): what may animate, how it is switched off and the offline guarantee."""
+"""Motion checks: what may animate and for how long, how it is switched off and the offline guarantee."""
 import re
 import unittest
 
 from _shared import INDEX, WORKSHOP, read
 
 STYLESHEET = WORKSHOP / "assets" / "motion.css"
+BASE = WORKSHOP / "assets" / "workshop.css"
+ENGINE = WORKSHOP / "assets" / "workshop.js"
 SCRIPT = WORKSHOP / "assets" / "motion.js"
 ANIMATABLE = {"transform", "opacity", "stroke-dashoffset"}
+COLOURS = {"color", "background-color", "border-color", "fill", "stroke", "box-shadow"}
+DURATIONS = {"--ws-leave": 100, "--ws-t": 200, "--ws-colour": 160}
+CURVES = {"--ws-ease": "cubic-bezier(.2,0,0,1)", "--ws-ease-leave": "cubic-bezier(.4,0,1,1)"}
+# A transition is a property, a duration token and the curve that goes with it.
+TOKENED = re.compile(r"[\w-]+ var\(--ws-(?:leave\) var\(--ws-ease-leave|(?:t|colour)\) var\(--ws-ease)\)")
+ANIMATION_RE = re.compile(r"(?<![\w-])animation:([^;}]+)")
+LITERAL_TIME_RE = re.compile(r"(?<![\w.-])\d*\.?\d+m?s\b")
+# The starfield drift is the page's backdrop, not part of the motion layer.
+DRIFT = "ws-drift "
 STILL = ("animation:none!important", "transition:none!important")
 REDUCED = "@media (prefers-reduced-motion:reduce){"
 SWITCHED_OFF = ":root[data-ws-motion=off] *,"
 KEYFRAMES_RE = re.compile(r"@keyframes [\w-]+\{((?:[^{}]*\{[^{}]*\})*)\}")
 FRAME_RE = re.compile(r"\{([^{}]*)\}")
 TRANSITION_RE = re.compile(r"(?<![\w-])transition:([^;}]+)")
-DURATION_RE = re.compile(r"(--ws-t[\w-]*):([\d.]+)(ms|s)\b")
+DURATION_RE = re.compile(r"(--ws-[\w-]*):([\d.]+)(ms|s)\b")
+CURVE_RE = re.compile(r"(--ws-ease[\w-]*):(cubic-bezier\([^)]*\))")
+FALLBACK_RE = re.compile(r"var LEAVE_FALLBACK_MS = (\d+);")
 EXTERNAL_RE = re.compile(r"https?://(?!www\.w3\.org)|@import|url\(")
 COMMENT_RE = re.compile(r"/\*.*?\*/", re.DOTALL)
 # A comma inside var(...) does not separate two transitions.
@@ -24,36 +37,94 @@ def line_starting(css, prefix):
     return next(line for line in css.splitlines() if line.startswith(prefix))
 
 
+def transitions(css):
+    """Every comma-separated part of every transition, apart from the ones that turn transitions off."""
+    return [part for value in TRANSITION_RE.findall(css) if not value.startswith("none") for part in LIST_RE.split(value)]
+
+
+def durations(css):
+    return {name: float(n) * (1000 if unit == "s" else 1) for name, n, unit in DURATION_RE.findall(css)}
+
+
 class MotionStylesheetTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.css = COMMENT_RE.sub("", read(STYLESHEET))
+        cls.base = COMMENT_RE.sub("", read(BASE))
+        cls.both = {STYLESHEET.name: cls.css, BASE.name: cls.base}
 
     def test_keyframes_animate_only_allowed_properties(self):
-        blocks = KEYFRAMES_RE.findall(self.css)
-        self.assertEqual(len(blocks), self.css.count("@keyframes"))
-        for block in blocks:
-            for frame in FRAME_RE.findall(block):
-                properties = {d.split(":")[0].strip() for d in frame.split(";") if d.strip()}
-                with self.subTest(frame=frame):
-                    self.assertLessEqual(properties, ANIMATABLE)
+        for name, css in self.both.items():
+            blocks = KEYFRAMES_RE.findall(css)
+            self.assertEqual(len(blocks), css.count("@keyframes"), name)
+            for block in blocks:
+                for frame in FRAME_RE.findall(block):
+                    properties = {d.split(":")[0].strip() for d in frame.split(";") if d.strip()}
+                    with self.subTest(file=name, frame=frame):
+                        self.assertLessEqual(properties, ANIMATABLE)
 
     def test_transitions_name_only_allowed_properties(self):
-        for value in TRANSITION_RE.findall(self.css):
-            if value.startswith("none"):
-                continue
-            for part in LIST_RE.split(value):
-                with self.subTest(transition=part):
-                    self.assertIn(part.split()[0], ANIMATABLE)
+        for name, css in self.both.items():
+            parts = transitions(css)
+            self.assertTrue(parts, name)
+            for part in parts:
+                with self.subTest(file=name, transition=part):
+                    self.assertIn(part.split()[0], ANIMATABLE | COLOURS)
 
-    def test_durations_stay_within_the_limits(self):
-        durations = {name: float(n) * (1000 if unit == "s" else 1) for name, n, unit in DURATION_RE.findall(self.css)}
-        march = durations.pop("--ws-t-march")
-        self.assertGreaterEqual(march, 1200)
-        self.assertEqual(set(durations), {"--ws-t", "--ws-t-pulse"})
-        for name, value in durations.items():
-            with self.subTest(token=name):
-                self.assertTrue(150 <= value <= 300)
+    def test_every_transition_uses_the_tokens(self):
+        for name, css in self.both.items():
+            for part in transitions(css):
+                with self.subTest(file=name, transition=part):
+                    self.assertRegex(part, TOKENED)
+                    colour = part.split()[0] in COLOURS
+                    self.assertEqual("--ws-colour" in part, colour)
+
+    def test_no_rule_times_motion_by_hand(self):
+        for name, css in self.both.items():
+            values = ANIMATION_RE.findall(css) + TRANSITION_RE.findall(css)
+            for value in values:
+                if value.startswith(("none", DRIFT)):
+                    continue
+                with self.subTest(file=name, value=value):
+                    self.assertIsNone(LITERAL_TIME_RE.search(value))
+
+    def test_there_are_three_durations_and_two_curves(self):
+        found = durations(self.css)
+        self.assertGreaterEqual(found.pop("--ws-t-march"), 1200)
+        self.assertEqual(found, DURATIONS)
+        self.assertEqual(dict(CURVE_RE.findall(self.css)), CURVES)
+
+    def test_the_fallback_timer_outlasts_the_leave(self):
+        fallback = int(FALLBACK_RE.search(read(ENGINE)).group(1))
+        self.assertGreater(fallback, DURATIONS["--ws-leave"])
+
+    def test_steps_share_one_cell_and_only_the_current_one_shows(self):
+        rule = line_starting(self.base, "@media screen{.ws-steps")
+        for part in ("grid-area:1/1", "visibility:hidden", "opacity:0", ".on{visibility:visible;opacity:1}"):
+            with self.subTest(part=part):
+                self.assertIn(part, rule)
+
+    def test_a_step_fades_out_still_and_the_next_waits_for_it(self):
+        leaving = line_starting(self.css, "  [data-ws-stepper] .ws-steps > [data-ws-step].ws-leaving{")
+        self.assertNotIn("transform", leaving)
+        self.assertNotIn("animation", leaving)
+        entering = line_starting(self.css, "  [data-ws-stepper][data-ws-dir] .ws-steps > [data-ws-step].on{")
+        self.assertIn("var(--ws-t) var(--ws-ease) var(--ws-leave) backwards", entering)
+        self.assertNotIn("animate(", read(SCRIPT))
+
+    def test_lit_states_change_colour_without_redrawing(self):
+        for prefix in (".ws-flow-box{", ".ws-flow-line{", ".ws-flow-head{"):
+            with self.subTest(rule=prefix):
+                self.assertIn("var(--ws-colour)", line_starting(self.css, prefix))
+        self.assertIn("stroke-dasharray", line_starting(self.css, ".ws-flow-line{"))
+
+    def test_the_pulse_is_a_ring_that_leaves_the_element_opaque(self):
+        self.assertIn("animation:ws-ring ", line_starting(self.css, ".ws-pulse.on::after{"))
+        self.assertIn("animation:ws-ring ", line_starting(self.css, ".ws-pulse.on > .ws-ring{"))
+        self.assertNotIn(".ws-pulse.on{", self.css)
+
+    def test_card_rows_stretch(self):
+        self.assertIn("align-items:stretch", line_starting(self.base, ".ws-grid{"))
 
     def test_everything_is_still_under_the_switch_and_the_system_setting(self):
         for prefix in (REDUCED, SWITCHED_OFF):
@@ -66,13 +137,13 @@ class MotionStylesheetTests(unittest.TestCase):
 
     def test_repeating_motion_runs_only_in_the_current_beat_and_pauses(self):
         repeating = [line for line in self.css.splitlines() if "infinite" in line]
-        self.assertTrue(repeating)
-        for line in repeating:
-            self.assertTrue(line.startswith(".ws-current "), line)
+        self.assertEqual(len(repeating), 1)
+        self.assertIn("infinite paused", repeating[0])
+        self.assertIn("animation-play-state:running", line_starting(self.css, ".ws-current "))
         self.assertIn("animation-play-state:paused", line_starting(self.css, ":root[data-ws-hidden]"))
 
     def test_classes_of_the_contract_exist(self):
-        for name in (".ws-flow", ".ws-flow-rev", ".ws-pulse", ".ws-enter", "[data-ws-answer]", ".ws-feedback"):
+        for name in (".ws-flow", ".ws-flow-rev", ".ws-pulse", ".ws-ring", ".ws-enter", "[data-ws-answer]", ".ws-feedback"):
             with self.subTest(name=name):
                 self.assertIn(name, self.css)
 

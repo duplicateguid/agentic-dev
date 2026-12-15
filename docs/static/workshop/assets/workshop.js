@@ -34,6 +34,8 @@
   var PRESSED = "aria-pressed";
   var LIVE = "aria-live";
   var LEAVING = "ws-leaving";
+  /* Longer than motion.css's --ws-leave, so it only acts when no transitionend came. */
+  var LEAVE_FALLBACK_MS = 150;
   var MARK_CLASS = "ws-mark";
   var RIGHT_MARK = "\u2713 Correct";
   var WRONG_MARK = "\u2717 Not quite";
@@ -392,10 +394,17 @@
   /* motion.js loads after this file, so ask when the step happens. */
   function motionOn() { return Boolean(global.WorkshopMotion && global.WorkshopMotion.enabled()); }
 
-  /* With motion off no transitionend fires, so the outgoing step is never marked as leaving. */
-  function markLeaving(steps, outgoing) {
+  function clearLeaving(steps) {
     steps.forEach(function (s) { s.classList.remove(LEAVING); });
-    if (motionOn()) { outgoing.classList.add(LEAVING); }
+  }
+
+  /* With motion off no transitionend fires, so the outgoing step is never marked as leaving. A transition that
+     starts from an invisible step fires none either, so a timer ends it too. Returns that timer. */
+  function markLeaving(steps, outgoing) {
+    clearLeaving(steps);
+    if (!motionOn()) { return 0; }
+    outgoing.classList.add(LEAVING);
+    return global.setTimeout(function () { clearLeaving(steps); }, LEAVE_FALLBACK_MS);
   }
 
   function endLeaving(step) {
@@ -413,7 +422,10 @@
   }
 
   function showStep(steps, marks, position, index) {
-    steps.forEach(function (s, k) { s.classList.toggle("on", k === index); });
+    steps.forEach(function (s, k) {
+      s.classList.toggle("on", k === index);
+      if (k === index) { s.removeAttribute("inert"); } else { s.setAttribute("inert", ""); }
+    });
     marks.forEach(function (mark, k) {
       mark.classList.toggle("on", k === index);
       if (k === index) { mark.setAttribute(ARIA_CURRENT, "step"); } else { mark.removeAttribute(ARIA_CURRENT); }
@@ -421,10 +433,27 @@
     position.textContent = (index + 1) + " / " + steps.length;
   }
 
+  /* Puts the steps in one box, which the stylesheet lays out as a single cell. */
+  function stackSteps(steps) {
+    var stack = make("div", "ws-steps");
+    steps[0].parentNode.insertBefore(stack, steps[0]);
+    steps.forEach(function (s) { stack.appendChild(s); });
+    return stack;
+  }
+
+  /* The controls go above everything that holds a step, so they never move. */
+  function placeControls(el, bar, stack) {
+    var block = stack;
+    while (block.parentNode !== el) { block = block.parentNode; }
+    el.insertBefore(bar, block);
+  }
+
   function wireStepper(el) {
     var steps = $all("[data-ws-step]", el);
     if (!steps.length) { return; }
     var i = 0;
+    var leaveTimer = 0;
+    var bar = make("div", "ws-stepbar");
     var row = make("div", "ws-stepmarks");
     var nav = make("div", "ws-stepnav");
     nav.innerHTML = '<button type="button" data-dir="-1">◀ Prev</button><span class="ws-steppos mono"></span><button type="button" data-dir="1">Next ▶</button>';
@@ -437,13 +466,15 @@
       var outgoing = steps[i];
       i = next;
       el.setAttribute("data-ws-dir", dir);
-      markLeaving(steps, outgoing);
+      global.clearTimeout(leaveTimer);
+      leaveTimer = markLeaving(steps, outgoing);
       showStep(steps, marks, position, i);
       el.dispatchEvent(new global.CustomEvent("ws:step", { bubbles: true, detail: { index: i, count: steps.length, dir: dir } }));
     }
     marks.forEach(function (mark) { row.appendChild(mark); });
-    el.appendChild(row);
-    el.appendChild(nav);
+    bar.appendChild(row);
+    bar.appendChild(nav);
+    placeControls(el, bar, stackSteps(steps));
     steps.forEach(endLeaving);
     $all("button", nav).forEach(function (b) {
       b.addEventListener("click", function () { go(i + Number(b.getAttribute("data-dir"))); });

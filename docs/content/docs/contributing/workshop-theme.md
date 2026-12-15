@@ -117,7 +117,7 @@ second column is optional. The engine adds the classes in the last column.
 | `data-ws-poll` | `data-ws-note` on an option; a `data-ws-poll-reveal` button | `ws-choice` options, a `ws-bar` row per option with `ws-less`, `ws-more` and `ws-tally`, `ws-takeaway` notes, `ws-reset` |
 | `data-ws-quiz` | `data-feedback` on an option | `ws-choice` options, `ws-mark` (tick or cross and a word), `ws-feedback`, `ws-show-answer` |
 | `data-ws-reveal` | none | `ws-toggle` on the button, whose label becomes "Hide" while open |
-| `data-ws-stepper` | an `h4` per step, used as the marker's name | `ws-stepmarks` with a `ws-stepmark` per step, `ws-stepnav`, `ws-leaving` |
+| `data-ws-stepper` | an `h4` per step, used as the marker's name | a `ws-stepbar` above the steps (`ws-stepmarks` with a `ws-stepmark` per step, and `ws-stepnav`), `ws-steps` around the steps, `ws-leaving` |
 
 A beat with one of these also gets `ws-interactive` (a track-coloured top edge) and a `ws-kind`
 label: Poll, Check, Predict or Walkthrough.
@@ -128,7 +128,8 @@ label: Poll, Check, Predict or Walkthrough.
 - **Polls** are a show-of-hands tally. Choosing an option only selects it; the minus and plus
   buttons count. The notes of the leading option or options appear under the bars. A
   `data-ws-poll-reveal` button hides and shows the tally (`ws-tally-off`).
-- **Steppers** set `data-ws-dir` and fire `ws:step` on each move; see
+- **Steppers** show one step at a time under their controls, all sharing the height of the tallest,
+  so keep step lengths close. They set `data-ws-dir` and fire `ws:step` on each move; see
   [Workshop motion]({{< relref "workshop-motion" >}}).
 - Nothing is remembered: a reload clears every answer and tally.
 
