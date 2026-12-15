@@ -23,11 +23,11 @@ LOW = "low"
 MEDIUM = "medium"
 HIGH = "high"
 FAMILIES = (HAIKU, SONNET, OPUS)
-# Plan decision D6.
+# rung's ladder as the claude target resolves it (`rung ladder --target claude`).
 LADDER = {
     "P0": (HAIKU, LOW),
-    "P1": (HAIKU, MEDIUM),
-    "P2L": (SONNET, LOW),
+    "P1": (HAIKU, LOW),
+    "P2L": (HAIKU, MEDIUM),
     "P2": (SONNET, MEDIUM),
     "P3": (SONNET, HIGH),
     "P3b": (OPUS, LOW),

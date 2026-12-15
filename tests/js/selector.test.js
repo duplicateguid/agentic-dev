@@ -95,10 +95,10 @@ test("no rationale says the coordinator splits or plans the work", () => {
   found.forEach((why) => assert.doesNotMatch(why, /coordinator\s+(?:only\s+)?(?:decomposes|splits|plans)\b/i));
 });
 
-test("a decomposed block is split by a separate planner and run by the coordinator", () => {
+test("a decomposed block is split by a separate planning session and run by the coordinator", () => {
   const large = RULES.rules.find((r) => r.id === RULES.override.decompose_rule);
   for (const why of [RULES.patterns.decompose.why, large.why]) {
-    assert.match(why, /a separate (Opus )?planner splits .*Sonnet \/ medium coordinator only runs the plan/);
+    assert.match(why, /a separate (Opus )?planning session splits .*Sonnet \/ medium coordinator only runs the plan/);
   }
 });
 
@@ -285,6 +285,15 @@ test("hull silhouettes grow with the class", () => {
 });
 
 /* ---------- act 06: markup matches the selector data ---------- */
+
+test("each hull card names the first and last profile its family runs", () => {
+  for (const [family, model] of Object.entries(econ.MODELS)) {
+    const own = RULES.ladder_order.filter((p) => RULES.ladder[p].model_family === family);
+    for (const profile of [own[0], own[own.length - 1]]) {
+      assert.match(model.role, new RegExp(`\\b${profile}\\b`), `${family} ${profile}`);
+    }
+  }
+});
 
 test("the ladder table matches data/rules.js", () => {
   const row = /<tr><td><b>(P\w+)<\/b>[^<]*<\/td><td>(\w+) \/ (\w+)<\/td><td>[^<]*<\/td><td>(\w+)<\/td><\/tr>/g;

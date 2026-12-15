@@ -16,14 +16,14 @@
   var MODELS = {
     haiku: {
       name: "Claude Haiku 5.5", id: "claude-haiku-5-5", hull: "Frigate",
-      role: "Scouting and mechanical edits: P0 and P1.",
+      role: "Scouting, mechanical edits and exact-spec builds: P0 to P2L.",
       ship: { length: 130, turrets: 1, decks: 1 },
       price: { input: 0.10, write5m: 0.125, write1h: 0.20, read: 0.01, output: 0.50 },
       longContext: { over: 100000, price: { input: 0.50, write5m: 0.625, write1h: 1, read: 0.05, output: 2.50 } }
     },
     sonnet: {
       name: "Claude Sonnet 5.5", id: "claude-sonnet-5-5", hull: "Cruiser",
-      role: "The line ship: coordination and everyday builds, P2L to P3.",
+      role: "The line ship: coordination and everyday builds, P2 and P3.",
       ship: { length: 210, turrets: 2, decks: 2 },
       price: { input: 2, write5m: 2.50, write1h: 4, read: 0.10, output: 10 }
     },
@@ -452,8 +452,8 @@
     <thead><tr><th>Profile</th><th>Model / effort</th><th>Use when</th><th>Escalates to</th></tr></thead>
     <tbody>
       <tr><td><b>P0</b> Scout</td><td>Haiku / low</td><td>Read-only exploration, triage, log summarising</td><td>P2L</td></tr>
-      <tr><td><b>P1</b> Mechanical</td><td>Haiku / medium</td><td>Rename, move, format, bump; the build or linter verifies</td><td>P2L</td></tr>
-      <tr><td><b>P2L</b> Build-lite</td><td>Sonnet / low</td><td>Exact spec + existing pattern + verifier</td><td>P2</td></tr>
+      <tr><td><b>P1</b> Mechanical</td><td>Haiku / low</td><td>Rename, move, format, bump; the build or linter verifies</td><td>P2L</td></tr>
+      <tr><td><b>P2L</b> Build-lite</td><td>Haiku / medium</td><td>Exact spec + existing pattern + verifier</td><td>P2</td></tr>
       <tr><td><b>P2</b> Build</td><td>Sonnet / medium</td><td>Default implementation and coordination</td><td>P3</td></tr>
       <tr><td><b>P3</b> Build+</td><td>Sonnet / high</td><td>Hard but verifiable: failing-test repro, novel logic with an oracle</td><td>P4</td></tr>
       <tr><td><b>P3b</b> Judge-lite</td><td>Opus / low</td><td>No automatic verifier, adapting a pattern (+ review)</td><td>P4M</td></tr>
