@@ -332,7 +332,7 @@ Answer with file paths and line numbers in 15 lines or fewer.</pre>
 <div data-ws-beat data-ws-stepper>
   <h3>Walkthrough: the hard practice bug, end to end</h3>
   <p>Work in your practice clone. Save the three role files from the builder, then run <code>task practice:test</code> to see the failing test for <code>practice/hard/</code>. The fifth role is the clone's own <code>reviewer</code>.</p>
-  <ol data-ws-flow="loop">
+  <ol data-ws-flow>
     <li>Parent</li>
     <li>Researcher</li>
     <li>Planner</li>
