@@ -18,15 +18,15 @@ The workshop has two tracks of short acts. Each act mixes explanation with inter
 
 | Act | Title | Track | Minutes |
 |-----|-------|-------|---------|
-| 00 | Opening: where are you on the curve? | Pilot | 4 |
+| 00 | Opening: where are you on the curve? | Pilot | 5 |
 | 01 | Why agents fail, and succeed | Pilot | 12 |
 | 02 | The four primitives | Pilot | 10 |
 | 03 | MCP servers vs. CLIs with a skill | Pilot | 7 |
-| 04 | Coordinating subagents and custom roles | Pilot | 15 |
-| 05 | Shared standards and the seven practices | Fleet Commander | 12 |
-| 06 | Model economics and deterministic selection | Fleet Commander | 12 |
-| 07 | Coordinated fleets: subagents | Fleet Commander | 13 |
-| 08 | Story capstone and adoption | Fleet Commander | 8 |
+| 04 | Coordinating subagents and custom roles | Pilot | 18 |
+| 05 | Shared standards and the seven practices | Fleet Commander | 14 |
+| 06 | Model economics and deterministic selection | Fleet Commander | 15 |
+| 07 | Coordinated fleets: roles, plans and fleet checks | Fleet Commander | 13 |
+| 08 | Story capstone and adoption | Fleet Commander | 10 |
 
 You don't need to install anything to read the workshop: open
 [`docs/static/workshop/index.html`](docs/static/workshop/index.html) in a browser.

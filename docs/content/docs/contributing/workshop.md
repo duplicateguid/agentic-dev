@@ -15,6 +15,7 @@ afterwards, so every takeaway is written on the page itself. The docs site embed
 Related contributor pages:
 
 - [Workshop theme]({{< relref "workshop-theme" >}}): the visual theme and its tokens.
+- [Workshop motion]({{< relref "workshop-motion" >}}): the motion classes, flow diagram and motion switch.
 - [Workshop model selector]({{< relref "workshop-selector" >}}): the model selector behind section 06.
 - [Workshop practice repository]({{< relref "workshop-practice" >}}): the exercises in `practice/` and how they are verified; the answers are in the repository's `answers/` folder.
 
@@ -35,6 +36,34 @@ mise exec -- task check
 `task check` runs `task test` (the Python unit tests in `tests/` and the Node tests in
 `tests/js/` with coverage), `task docs:build` (a minified Hugo build) and `task practice:verify`.
 `mise exec` puts the pinned Node on `PATH`; the selector tests fail rather than skip without it.
+The test that compares the ladder with `rung ladder` is skipped when `rung` is not on `PATH`, as
+in CI, so run `task check` with `rung` installed after touching the ladder.
+
+## Keeping the workshop in step with rung and the playbook
+
+Fleet Commander (sections 05–08) and the prerequisites in section 00 quote from `rung` and from
+`playbook/`. Re-check these when either changes:
+
+| Quoted | Where it shows | Re-check with |
+| --- | --- | --- |
+| Ladder (profile, model and effort) | Section 06, `data/rules.js`, the [model selector page]({{< relref "workshop-selector" >}}) and `tests/fixtures/selector-vectors.json` | `rung ladder --target claude` |
+| Command names and flags: `rung table --file`, `rung select`, `rung ladder`, `rung audit`, `rung skill install` | Sections 00 and 05–08 | `rung --help`, then `rung <command> --help` |
+| Role names: planning session, `coordinator`, `block-worker`, `reviewer`, review-loop coordinator | Sections 04–08 | `ls playbook/agents` |
+| Skill names: `dispatch-block`, `fleet-checks`, `rung` | Sections 05, 07 and 08 | `ls playbook/skills` (`rung` ships its own) |
+| Rules and install tasks | Sections 00, 02 and 05 | `ls playbook/rules`, `task --list` |
+
+Two rules apply to every section:
+
+- **The ladder shown is the one `rung` resolves for the `claude` target**, not the default ladder
+  or one changed by your own `rung` config.
+- **No section may tell a learner to write a path that exists under `.claude/` in this
+  repository.** The clone's `.claude/` links into `playbook/`, so writing there would change the
+  playbook or hide one of its files.
+
+`tests/test_workshop_structure.py` fails on a retired name (`fleet-worker`, `delegate-block`,
+`fleet-hygiene`, `name: planner`), on a Fleet Commander role or skill name that is not in
+`playbook/`, on a code block or callout without a kind, and on a ladder that differs from
+`rung ladder`.
 
 ## Tracks
 
@@ -101,9 +130,11 @@ wording can change freely. Ids start with a digit: use `document.getElementById(
 | `→` / `Space` | Next beat |
 | `←` | Previous beat |
 | `0`–`8` | Jump to section 0–8 |
+| `A`, `B`, `C`… | Choose that option in the current beat's poll or quiz |
 | `K` | Cycle track filter (All → Pilot → Fleet Commander) |
 | `+` / `-` (or `A+` / `A−`) | Increase / decrease text size |
 | `T` | Toggle light / dark theme |
+| `M` | Turn motion off / on |
 | `O` | Show / hide optional beats |
 
 `Space` advances only when a control does not have keyboard focus; a focused button (reached with
@@ -112,8 +143,12 @@ focus, so `Space` keeps advancing. Rail entries are keyboard-reachable with `Tab
 `Enter`. If the clipboard is unavailable (for example inside the docs iframe), a copy button
 shows "Copy failed — select manually".
 
-Theme, text size, track filter and optional-beat preference are remembered in `localStorage`
-where the browser allows it. A remembered filter that is no longer a track id (for example
+A letter that names an option of the current beat takes priority over the same letter's page
+shortcut.
+
+Theme, text size, track filter, motion and optional-beat preference are remembered in
+`localStorage` where the browser allows it. Poll tallies, quiz answers, reveals and stepper
+positions are not remembered: every load starts clean. A remembered filter that is no longer a track id (for example
 `junior`, `intermediate`, `advanced` or `senior` from the earlier three-track layout) falls back
 to `All`.
 
@@ -148,18 +183,23 @@ Declarative components, wired by the engine:
 | Markup | Behaviour |
 | --- | --- |
 | `[data-ws-beat]` | A keyboard stop (card) |
-| `[data-ws-poll]` + `button[data-ws-option]` | Local click tally with a reveal bar chart |
+| `[data-ws-poll]` + `button[data-ws-option]` (optional `data-ws-note`, `data-ws-poll-reveal` button) | Show-of-hands tally with minus, plus, reset and always-visible bars; the leading option's note shows under them. The reveal button, if present, hides and shows the tally |
 | `[data-ws-reveal]` + `button` + `[data-ws-answer]` | "What would you do?" hidden answer |
 | `[data-ws-quiz]` + buttons with `data-correct="true|false"` (optional `data-feedback`) | Instant feedback |
 | `pre[data-ws-copy]` | Copy button (copies the attribute value, or the text) |
 | `details.ws-drawer` | Collapsible reference |
-| `[data-ws-stepper]` + `[data-ws-step]` children | Prev/next stepper |
+| `[data-ws-stepper]` + `[data-ws-step]` children (an `h4` per step) | Prev/next stepper with step markers; fires `ws:step` |
+| `ol[data-ws-flow]` (`="loop"` for a return connector) | Flow diagram, one node per `<li>`; follows a surrounding stepper |
 | `.ws-callout.ws-track-pilot` / `.ws-callout.ws-track-fleet` | Track-coloured callout; put a heading in `<b class="h">` |
 | `[data-ws-optional]` | Beat hidden by `O` |
 
 Track colours come from the CSS variables `--ws-track-pilot` and `--ws-track-fleet`; the classes
 `.ws-track-pilot` and `.ws-track-fleet` set `--ws-track` for the element they are on. These names
 are a contract between the theme and the acts: restyle them freely, but do not rename them.
+
+[Workshop theme]({{< relref "workshop-theme" >}}) covers option lettering, code block and callout
+kinds, family colours and tables; [Workshop motion]({{< relref "workshop-motion" >}}) covers the
+flow diagram and motion classes.
 
 Code markup uses `.code-key`, `.code-string` and `.code-comment`. Use only current model IDs. No
 external scripts, styles or fonts: the workshop must work offline.

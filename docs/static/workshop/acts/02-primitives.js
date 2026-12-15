@@ -16,7 +16,6 @@ Workshop.registerAct({
 .a2-slot i{display:block;font-style:normal;font-size:.72rem;letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
 .a2-s1{grid-area:s1}.a2-s2{grid-area:s2}.a2-s3{grid-area:s3}.a2-s4{grid-area:s4}
 @container (max-width:34rem){.a2-fit{grid-template-columns:minmax(0,1fr);grid-template-areas:"hull" "s1" "s2" "s3" "s4"}.a2-hull{max-width:5rem;justify-self:center}}
-.a2-file{margin:.8rem 0 0;font-size:.8rem;color:var(--mute)}
 </style>
 
 <div data-ws-beat>
@@ -43,22 +42,20 @@ Workshop.registerAct({
     <div class="a2-slot a2-s3"><i>Slot 3 · separate context</i><b>Subagent</b>A role that works in its own window and returns only its result.</div>
     <div class="a2-slot a2-s4"><i>Slot 4 · outside the model</i><b>Hook</b>A program Claude Code runs at a set event. It can block a tool call.</div>
   </div>
-  <div class="ws-callout ws-track-pilot"><b class="h">Rule of thumb</b>Always true → <code>CLAUDE.md</code> or a rule. Sometimes needed → skill. Needs its own head → subagent. Must hold every time → hook.</div>
+  <div class="ws-callout ws-kind-idea ws-track-pilot"><b class="h">Rule of thumb</b>Always true → <code>CLAUDE.md</code> or a rule. Sometimes needed → skill. Needs its own head → subagent. Must hold every time → hook.</div>
   <p><small>Source: <a href="https://code.claude.com/docs/en/features-overview" target="_blank" rel="noopener noreferrer">extend Claude Code</a>.</small></p>
 </div>
 
 <div data-ws-beat>
   <h3>Slot 1: CLAUDE.md and rules</h3>
   <p>Create the files in this section from the root of your practice clone; if Claude does not see a new one, restart the session. Keep <code>CLAUDE.md</code> short: the docs suggest under 200 lines.</p>
-  <p class="a2-file">File: <code>CLAUDE.md</code></p>
-<pre data-ws-copy data-a2-example="claude-md"># Project instructions
+<pre data-ws-kind="file" data-ws-file="CLAUDE.md" data-ws-copy data-a2-example="claude-md"># Project instructions
 
 - Run &#96;task practice:test&#96; before you say a fix is done. It covers every
   exercise: failures in the ones you are not working on are expected.
 - Fix the code, not the tests.</pre>
-  <p>A file in <code>.claude/rules/</code> with <code>paths</code> frontmatter loads only when Claude reads or edits a matching file:</p>
-  <p class="a2-file">File: <code>.claude/rules/practice-python.md</code></p>
-<pre data-ws-copy data-a2-example="rule">---
+  <p>A file in <code>.claude/rules/</code> with <code>paths</code> frontmatter loads only when Claude reads or edits a matching file. In this clone the folder already holds the playbook's rules, linked from <code>playbook/rules/</code>; add yours beside them as a new file and leave the linked ones alone:</p>
+<pre data-ws-kind="file" data-ws-file=".claude/rules/practice-python.md" data-ws-copy data-a2-example="rule">---
 paths:
   - "practice/**/*.py"
 ---
@@ -66,15 +63,14 @@ paths:
 # Practice code
 
 - Standard library only; add no dependencies.</pre>
-  <p>Check what loaded: run <code>/context all</code> and look under <b>Memory files</b>. <code>/memory</code> opens the files for editing.</p>
+  <p>Check what loaded: run <code>/context all</code> and look under <b>Memory files</b>. In this clone you will also see the playbook's five rule files (<code>async-execution.md</code>, <code>code-quality.md</code>, <code>planning.md</code>, <code>pr-hygiene-and-git-safety.md</code>, <code>todo-discipline.md</code>); your line is <code>CLAUDE.md</code>, and <code>practice-python.md</code> joins it once Claude reads a practice file. <code>/memory</code> opens the files for editing.</p>
   <p><small>Source: <a href="https://code.claude.com/docs/en/memory" target="_blank" rel="noopener noreferrer">memory</a>.</small></p>
 </div>
 
 <div data-ws-beat>
   <h3>Slot 2: a skill</h3>
   <p>A skill is a folder with a <code>SKILL.md</code>. The <code>description</code> is what Claude uses to decide when to apply it, so say when to use it.</p>
-  <p class="a2-file">File: <code>.claude/skills/check-fix/SKILL.md</code></p>
-<pre data-ws-copy data-a2-example="skill">---
+<pre data-ws-kind="file" data-ws-file=".claude/skills/check-fix/SKILL.md" data-ws-copy data-a2-example="skill">---
 name: check-fix
 description: Checks a bug fix before it is called done. Use after changing code to fix a bug.
 ---
@@ -84,15 +80,14 @@ description: Checks a bug fix before it is called done. Use after changing code 
 2. Run &#96;git status --short&#96; and &#96;git diff&#96;. List every changed file.
 3. Name any change that the fix does not need.</pre>
   <p>Invoke it yourself, or let Claude load it when your request matches:</p>
-<pre data-ws-copy>/check-fix</pre>
+<pre data-ws-kind="prompt" data-ws-copy>/check-fix</pre>
   <p><small>Source: <a href="https://code.claude.com/docs/en/skills" target="_blank" rel="noopener noreferrer">skills</a>.</small></p>
 </div>
 
 <div data-ws-beat>
   <h3>Slot 3: a subagent</h3>
-  <p>A subagent is a Markdown file: <code>name</code> and <code>description</code> are required, and the body is its system prompt. It starts with a fresh context, without your conversation, which is what you want from a reviewer.</p>
-  <p class="a2-file">File: <code>.claude/agents/diff-reviewer.md</code></p>
-<pre data-ws-copy data-a2-example="agent">---
+  <p>A subagent is a Markdown file: <code>name</code> and <code>description</code> are required, and the body is its system prompt. It starts with a fresh context, without your conversation, which is what you want from a reviewer. The clone already has a <code>reviewer</code> agent from the playbook, used in Fleet Commander, so this one is named <code>diff-reviewer</code>.</p>
+<pre data-ws-kind="file" data-ws-file=".claude/agents/diff-reviewer.md" data-ws-copy data-a2-example="agent">---
 name: diff-reviewer
 description: Reviews uncommitted changes with fresh eyes. Use after a fix, before committing.
 tools: Read, Grep, Glob, Bash
@@ -102,7 +97,7 @@ model: sonnet
 You review a change you did not write. Run &#96;git status --short&#96; and
 &#96;git diff&#96;. Report bugs, missed edge cases and unrelated changes.
 Do not edit anything.</pre>
-<pre data-ws-copy="Use the diff-reviewer subagent to review my uncommitted changes.">&gt; Use the diff-reviewer subagent to review my uncommitted changes.</pre>
+<pre data-ws-kind="prompt" data-ws-copy="Use the diff-reviewer subagent to review my uncommitted changes.">&gt; Use the diff-reviewer subagent to review my uncommitted changes.</pre>
   <p><small>Source: <a href="https://code.claude.com/docs/en/sub-agents" target="_blank" rel="noopener noreferrer">subagents</a>.</small></p>
 </div>
 
@@ -116,8 +111,7 @@ Do not edit anything.</pre>
 <div data-ws-beat>
   <h3>Slot 4: a hook</h3>
   <p>"Fix the code, not the tests" in <code>CLAUDE.md</code> is a request. A <code>PreToolUse</code> hook is enforcement: this one blocks Claude's <code>Edit</code> and <code>Write</code> tools on test files that already exist, and still lets it add new ones. Exit code 2 blocks the call, and Claude sees the message on standard error.</p>
-  <p class="a2-file">File: <code>.claude/settings.json</code></p>
-<pre data-ws-copy data-a2-example="settings">{
+<pre data-ws-kind="file" data-ws-file=".claude/settings.json" data-ws-copy data-a2-example="settings">{
   "hooks": {
     "PreToolUse": [
       {
@@ -132,8 +126,7 @@ Do not edit anything.</pre>
     ]
   }
 }</pre>
-  <p class="a2-file">File: <code>.claude/hooks/protect-tests.py</code></p>
-<pre data-ws-copy data-a2-example="hook">import json
+<pre data-ws-kind="file" data-ws-file=".claude/hooks/protect-tests.py" data-ws-copy data-a2-example="hook">import json
 import os
 import sys
 
@@ -158,7 +151,7 @@ if os.path.basename(path).startswith("test_") and os.path.exists(path):
 </div>
 
 <div data-ws-beat>
-  <div class="ws-callout ws-track-pilot"><b class="h">Next</b>Section 03 applies the same loading-cost lens to external tools: MCP servers versus command-line tools with a skill.</div>
+  <div class="ws-callout ws-kind-next ws-track-pilot"><b class="h">Next</b>Section 03 applies the same loading-cost lens to external tools: MCP servers versus command-line tools with a skill.</div>
 </div>
 `
 });

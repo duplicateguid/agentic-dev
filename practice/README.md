@@ -1,7 +1,18 @@
 # Practice repository
 
 A small Python project with seeded bugs for the workshop's hands-on steps. It needs Python 3,
-[Task](https://taskfile.dev) and no other packages.
+[Task](https://taskfile.dev) and no other packages. The Claude Code sessions you run on it also
+need `rung` 0.4.0 or later on your `PATH`, with its skill installed by `rung skill install`.
+
+## Practising inside a clone that runs under the playbook
+
+This repository's `.claude/rules/`, `.claude/agents/` and `.claude/skills/` are links into
+`playbook/`, so every session you start in your clone already loads the playbook's five rules and
+has its `coordinator`, `block-worker` and `reviewer` agents and its two skills. Nothing needs
+installing for the exercises. The rules ask each session to take model choices from `rung`, which
+is why it is a prerequisite. Add your own files beside the linked ones, and never name a role file
+after a playbook agent: saving `reviewer.md`, `coordinator.md` or `block-worker.md` into
+`.claude/agents/` writes through the link and overwrites the playbook's file.
 
 | Path | Used in | What it holds |
 | --- | --- | --- |

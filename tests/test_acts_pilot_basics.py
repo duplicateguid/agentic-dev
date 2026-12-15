@@ -21,7 +21,7 @@ from _shared import (
 )
 
 OWNED_ACTS = range(0, 3)
-MAX_TOTAL_MINUTES = 26
+MAX_TOTAL_MINUTES = 27
 # Loads act files with a stub engine and prints what they registered, exactly as a browser sees it.
 LOAD_ACTS_JS = (
     "const acts = [];"
@@ -57,6 +57,15 @@ FRONTMATTER_RE = re.compile(r"\A---\n(.*?)\n---\n\s*\S", re.DOTALL)
 FIELD_RE = re.compile(r"^([A-Za-z_-]+):", re.MULTILINE)
 HOOK_BLOCKED = 2
 HOOK_ALLOWED = 0
+CLAUDE_DIR = ROOT / ".claude"
+RUNG_PREREQUISITE = "rung skill install"
+NOTE_ATTR = "data-ws-note"
+MAX_NOTE_LENGTH = 160
+FILE_ATTR = "data-ws-file"
+KIND_ATTR = "data-ws-kind"
+PRE_KINDS = {"shell", "prompt", "file", "output"}
+CALLOUT_KINDS = {"ws-kind-idea", "ws-kind-warn", "ws-kind-next"}
+CAPACITOR_LAYERS = 5
 
 
 class ActHtml(HTMLParser):
@@ -66,6 +75,9 @@ class ActHtml(HTMLParser):
         super().__init__()
         self.pres = []
         self.links = []
+        self.options = []
+        self.callouts = []
+        self.flows = []
         self._pre = None
         self.feed(html)
         self.close()
@@ -75,6 +87,13 @@ class ActHtml(HTMLParser):
             self._pre = {"attrs": dict(attrs), "text": ""}
         elif tag == "a":
             self.links.append(dict(attrs))
+        attributes = dict(attrs)
+        if tag == "button" and "data-ws-option" in attributes:
+            self.options.append(attributes)
+        if "ws-callout" in attributes.get("class", "").split():
+            self.callouts.append(attributes)
+        if tag == "ol" and "data-ws-flow" in attributes:
+            self.flows.append(attributes)
 
     def handle_endtag(self, tag):
         if tag == "pre" and self._pre is not None:
@@ -244,6 +263,91 @@ class CopyableExampleTests(ActTestCase):
                     done = self.run_hook(tool_input)
                     self.assertEqual(done.returncode, status, done.stderr)
                     self.assertEqual(bool(done.stderr), status == HOOK_BLOCKED)
+
+
+def tracked_claude_paths():
+    """Every path under .claude/ in the repository, relative to the root, links included."""
+    if not CLAUDE_DIR.exists():
+        return set()
+    return {path.relative_to(ROOT).as_posix() for path in CLAUDE_DIR.rglob("*")}
+
+
+class PlaybookCloneTests(ActTestCase):
+    def test_every_poll_option_has_a_short_takeaway(self):
+        options = [(act["id"], o) for act, page in zip(self.acts, self.parsed) for o in page.options]
+        self.assertTrue(options)
+        for act_id, option in options:
+            with self.subTest(act=act_id, note=option.get(NOTE_ATTR)):
+                note = option.get(NOTE_ATTR, "")
+                self.assertTrue(note.strip())
+                self.assertLessEqual(len(note), MAX_NOTE_LENGTH)
+
+    def test_opening_names_the_rung_prerequisite(self):
+        opening = self.acts[0]["html"]
+        copyable = [pre["text"] for pre in self.parsed[0].pres]
+        self.assertIn("0.4.0", opening)
+        self.assertIn(RUNG_PREREQUISITE, copyable)
+
+    def test_opening_poll_is_a_show_of_hands(self):
+        self.assertNotIn("stays in this browser", self.acts[0]["html"])
+
+    def test_no_file_to_save_already_exists_under_claude(self):
+        existing = tracked_claude_paths()
+        self.assertTrue(existing, "the clone should ship .claude/")
+        for act, page in zip(self.acts, self.parsed):
+            for pre in page.pres:
+                target = pre["attrs"].get(FILE_ATTR)
+                if target is None:
+                    continue
+                with self.subTest(act=act["id"], file=target):
+                    self.assertNotIn(target, existing)
+
+    def test_existing_paths_check_catches_a_playbook_agent(self):
+        cases = [
+            (".claude/agents/reviewer.md", True),
+            (".claude/rules/planning.md", True),
+            (".claude/agents/diff-reviewer.md", False),
+            (".claude/settings.json", False),
+        ]
+        existing = tracked_claude_paths()
+        for path, present in cases:
+            with self.subTest(path=path):
+                self.assertEqual(path in existing, present)
+
+
+class MarkupConventionTests(ActTestCase):
+    def test_every_pre_has_a_kind_and_file_blocks_name_their_path(self):
+        for act, page in zip(self.acts, self.parsed):
+            for pre in page.pres:
+                attrs = pre["attrs"]
+                with self.subTest(act=act["id"], text=pre["text"][:40]):
+                    self.assertIn(attrs.get(KIND_ATTR), PRE_KINDS)
+                    self.assertEqual(attrs.get(KIND_ATTR) == "file", bool(attrs.get(FILE_ATTR)))
+
+    def test_every_callout_has_one_kind(self):
+        for act, page in zip(self.acts, self.parsed):
+            for callout in page.callouts:
+                classes = set(callout["class"].split())
+                with self.subTest(act=act["id"], classes=sorted(classes)):
+                    self.assertEqual(len(classes & CALLOUT_KINDS), 1)
+
+    def test_file_lines_are_replaced_by_the_kind_header(self):
+        for act in self.acts:
+            with self.subTest(act=act["id"]):
+                self.assertNotIn("File: <code>", act["html"])
+
+    def test_loop_anatomy_is_drawn_as_a_loop(self):
+        self.assertEqual([flow.get("data-ws-flow") for flow in self.parsed[1].flows], ["loop"])
+
+    def test_capacitor_is_one_ring_with_a_layer_per_step(self):
+        html = self.acts[1]["html"]
+        self.assertEqual(html.count('class="a1-cap"'), 1)
+        for step in range(1, CAPACITOR_LAYERS + 1):
+            with self.subTest(step=step):
+                self.assertEqual(html.count(f"a1-layer a1-l{step}"), 1)
+                self.assertEqual(html.count(f'class="a1-s{step}"'), 1)
+                self.assertIn(f".a1-s{step}.on) .a1-l{step}", html)
+        self.assertEqual(html.count('aria-label="Context capacitor:'), CAPACITOR_LAYERS)
 
 
 if __name__ == "__main__":
