@@ -46,6 +46,9 @@ own arrowhead on every flow stroke, because direction must still read with motio
 Reveal answers, quiz feedback and poll takeaways (`.ws-takeaway`) enter the same way without
 carrying `ws-enter`.
 
+The ring runs for a whole step change (`--ws-leave` plus `--ws-t`), fading and growing
+evenly.
+
 The ring is a `::after` pseudo-element on HTML, so `.ws-pulse` gives the element
 `position: relative` unless a rule of yours positions it. An SVG group has no pseudo-element, so
 `motion.js` appends a `path.ws-ring` around its first direct `circle` when the page starts.
@@ -58,6 +61,11 @@ Steppers need no markup.
 - The engine wraps the steps in `.ws-steps`, where they share one grid cell. The stepper is as
   tall as its tallest step, so nothing moves when the step changes, and a short step leaves blank
   space below it. The other steps are invisible and `inert`. Print shows every step in order.
+- Add `data-ws-steps="natural"` to a stepper whose steps are each about a screen long, where a
+  shared height would leave a screen of blank space under a short step. It takes the height of the
+  step on show and the others leave the layout; the content below moves when the step changes, the
+  controls do not. The step fading out is clipped to the incoming step's height. Everything else is
+  the same, and print still shows every step.
 - A step change fades through: the outgoing step fades out where it is (`--ws-leave`), then the
   incoming one fades in from the side it comes from (`--ws-t`, `--ws-slide`).
 - A click during a change ends it at once and starts the new one. `ws-leaving` is removed on
@@ -71,7 +79,7 @@ Section styles use them too, with no durations or curves of their own.
 | Property | Value | Use |
 | --- | --- | --- |
 | `--ws-leave` | `100ms` | A step fading out |
-| `--ws-t` | `200ms` | Entrances, the incoming step, the pulse ring and other `transform` or `opacity` changes |
+| `--ws-t` | `200ms` | Entrances, the incoming step and other `transform` or `opacity` changes |
 | `--ws-colour` | `160ms` | Colour changes |
 | `--ws-ease` | `cubic-bezier(.2,0,0,1)` | Entering and colour changes (decelerating) |
 | `--ws-ease-leave` | `cubic-bezier(.4,0,1,1)` | Leaving (accelerating) |
@@ -79,7 +87,7 @@ Section styles use them too, with no durations or curves of their own.
 | `--ws-rise` | `.25rem` | Entrance distance |
 | `--ws-slide` | `.5rem` | Incoming step's shift |
 | `--ws-dash`, `--ws-gap` | `4` | Dash pattern, in the stroke's own units |
-| `--ws-ring-from`, `--ws-ring-grow` | `.8`, `1.6` | Pulse ring's starting opacity and final scale |
+| `--ws-ring-from`, `--ws-ring-grow` | `.8`, `2` | Pulse ring's starting opacity and final scale |
 
 ## Motion switch
 

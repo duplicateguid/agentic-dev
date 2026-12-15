@@ -59,6 +59,7 @@ const OPENING = `
 </pre><pre data-ws-copy="explicit text" id="explicit">shown</pre><pre data-ws-copy data-ws-kind="output" id="output">done</pre><pre data-ws-copy data-ws-kind="shell" id="shell">ls</pre>
 <div data-ws-beat data-ws-stepper id="stepper"><h3>Steps</h3><div data-ws-step><h4>Step one</h4></div><div data-ws-step><h4>Step two</h4></div></div>
 <div data-ws-stepper id="no-steps"></div>
+<div data-ws-stepper data-ws-steps="natural" id="tall"><div data-ws-step><h4>Short</h4></div><div data-ws-step><h4>Long</h4></div><div data-ws-step><h4>Last</h4></div></div>
 <div data-ws-stepper id="walk"><div data-ws-step><h4>First  <code>one</code></h4></div><div data-ws-step><p>untitled</p></div><div data-ws-step><h4>Third</h4></div></div>
 <div data-ws-beat id="tables"><h3>Why can't a heading be very long and still get a short, readable link for people</h3>
 <table id="wide"><tr><th>A</th><th>B</th><th>C</th><th>D</th></tr><tr><td id="prose">a long cell of prose that has to wrap onto lines</td><td>x</td><td>y</td><td>z</td></tr></table>
@@ -770,6 +771,30 @@ test("after fast clicks one step shows, the rest are inert and none is left leav
     assert.deepEqual(leaving(), [false, false, false], "no transitionend needed");
   } finally {
     delete globalThis.WorkshopMotion;
+    marks[0].click();
+  }
+});
+
+test("a natural stepper is wired like any other: one step on show and one fading", () => {
+  const tall = $("#tall");
+  const steps = $all("#tall [data-ws-step]");
+  const marks = $all("#tall .ws-stepmark");
+  const classes = (name) => steps.map((s) => s.classList.contains(name));
+  const events = watchSteps(tall);
+  globalThis.WorkshopMotion = { enabled: () => true };
+  flush();
+  try {
+    for (const k of [1, 2, 1]) marks[k].click();
+    assert.equal(tall.getAttribute("data-ws-steps"), "natural");
+    assert.deepEqual(classes("on"), [false, true, false]);
+    assert.deepEqual(classes("ws-leaving"), [false, false, true]);
+    assert.deepEqual(steps.map((s) => s.hasAttribute("inert")), [true, false, true]);
+    assert.equal(events.length, 3);
+    flush();
+    assert.deepEqual(classes("ws-leaving"), [false, false, false]);
+  } finally {
+    delete globalThis.WorkshopMotion;
+    delete tall.dispatchEvent;
     marks[0].click();
   }
 });

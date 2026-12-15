@@ -36,6 +36,9 @@ class CapstoneTests(unittest.TestCase):
         self.assertNotIn("practice/hard/", self.text)
         self.assertNotIn("too big for one context", self.text)
 
+    def test_the_capstone_stepper_keeps_natural_step_heights(self):
+        self.assertIn('<div data-ws-beat data-ws-stepper data-ws-steps="natural">', self.text)
+
     def test_steps_run_in_order(self):
         steps = STEP_TITLE_RE.findall(self.text)
         self.assertEqual([number for number, _ in steps], [str(number) for number in range(len(steps))])

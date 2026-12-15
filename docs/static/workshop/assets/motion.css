@@ -1,7 +1,7 @@
 /* Motion layer and flow diagram: documented in docs/content/docs/contributing/workshop-motion.md.
    Keyframes move only transform, opacity and stroke-dashoffset; colours may transition once on a change of
    state; no layout property animates. tests/test_workshop_motion.py pins that. */
-:root{--ws-leave:100ms;--ws-t:200ms;--ws-colour:160ms;--ws-ease:cubic-bezier(.2,0,0,1);--ws-ease-leave:cubic-bezier(.4,0,1,1);--ws-t-march:1.2s;--ws-rise:.25rem;--ws-slide:.5rem;--ws-dash:4;--ws-gap:4;--ws-ring-from:.8;--ws-ring-grow:1.6}
+:root{--ws-leave:100ms;--ws-t:200ms;--ws-colour:160ms;--ws-ease:cubic-bezier(.2,0,0,1);--ws-ease-leave:cubic-bezier(.4,0,1,1);--ws-t-march:1.2s;--ws-rise:.25rem;--ws-slide:.5rem;--ws-dash:4;--ws-gap:4;--ws-ring-from:.8;--ws-ring-grow:2}
 
 @keyframes ws-enter{from{opacity:0;transform:translateY(var(--ws-rise))}}
 @keyframes ws-ring{from{opacity:var(--ws-ring-from);transform:scale(1)}to{opacity:0;transform:scale(var(--ws-ring-grow))}}
@@ -12,11 +12,12 @@
 .ws-enter,[data-ws-answer]:not([hidden]),.ws-feedback:not(:empty),.ws-takeaway:not([hidden]){animation:ws-enter var(--ws-t) var(--ws-ease);animation-composition:add}
 
 /* One ring each time the element gains .on: a pseudo-element on HTML, a .ws-ring path (added by motion.js)
-   inside an SVG group, so the group's own transform is left alone. */
+   inside an SVG group, so the group's own transform is left alone. It lasts a whole step change (leave plus
+   enter) and fades evenly, so that it reads as a ring and not as a flicker. */
 :where(.ws-pulse){position:relative}
-.ws-pulse.on::after{content:"";position:absolute;inset:0;border:2px solid var(--accent);border-radius:inherit;pointer-events:none;opacity:0;animation:ws-ring var(--ws-t) var(--ws-ease)}
+.ws-pulse.on:not(svg *)::after{content:"";position:absolute;inset:0;border:2px solid var(--accent);border-radius:inherit;pointer-events:none;opacity:0;animation:ws-ring calc(var(--ws-leave) + var(--ws-t)) linear}
 .ws-ring{fill:none;stroke:var(--accent);stroke-width:2;pointer-events:none;opacity:0;transform-box:fill-box;transform-origin:center}
-.ws-pulse.on > .ws-ring{animation:ws-ring var(--ws-t) var(--ws-ease)}
+.ws-pulse.on > .ws-ring{animation:ws-ring calc(var(--ws-leave) + var(--ws-t)) linear}
 
 /* Flow strokes: dashed while on, marching only inside the current beat. The animation stays on the stroke and is
    only paused elsewhere, so it does not restart when the beat's classes change. */
