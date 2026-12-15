@@ -461,19 +461,20 @@ test("options get a letter key and start unpressed", () => {
   }
 });
 
-test("a poll is a tally with plus, minus and reset, and shows the leading takeaways", () => {
+test("a poll is a tally: a click on an option adds one, minus takes one back, reset clears", () => {
   const [lessA, lessB] = $all("#poll .ws-less");
-  const [moreA, moreB] = $all("#poll .ws-more");
+  const [alpha, beta] = $all("#poll .ws-choice");
   const empty = { counts: ["0", "0"], shares: ["0%", "0%"], bars: ["0", "0"], notes: [] };
   assert.deepEqual(tally("#poll"), empty, "the tally is visible and empty from the start");
   assert.equal(lessA.disabled, true);
   const cases = [
-    ["first vote", moreA, ["1", "0"], ["100%", "0%"], ["Alpha leads."]],
-    ["a tie shows both", moreB, ["1", "1"], ["50%", "50%"], ["Alpha leads.", "Beta leads."]],
-    ["a new leader", moreB, ["1", "2"], ["33%", "67%"], ["Beta leads."]],
-    ["minus takes one back", lessB, ["1", "1"], ["50%", "50%"], ["Alpha leads.", "Beta leads."]],
-    ["minus to zero", lessA, ["0", "1"], ["0%", "100%"], ["Beta leads."]],
-    ["never below zero", lessA, ["0", "1"], ["0%", "100%"], ["Beta leads."]]
+    ["first click", alpha, ["1", "0"], ["100%", "0%"], ["Alpha leads."]],
+    ["a tie shows both", beta, ["1", "1"], ["50%", "50%"], ["Alpha leads.", "Beta leads."]],
+    ["a second click adds again", beta, ["1", "2"], ["33%", "67%"], ["Beta leads."]],
+    ["a third click adds again", beta, ["1", "3"], ["25%", "75%"], ["Beta leads."]],
+    ["minus takes one back", lessB, ["1", "2"], ["33%", "67%"], ["Beta leads."]],
+    ["minus to zero", lessA, ["0", "2"], ["0%", "100%"], ["Beta leads."]],
+    ["never below zero", lessA, ["0", "2"], ["0%", "100%"], ["Beta leads."]]
   ];
   for (const [name, button, counts, shares, notes] of cases) {
     button.click();
@@ -482,22 +483,33 @@ test("a poll is a tally with plus, minus and reset, and shows the leading takeaw
   }
   assert.equal(lessA.disabled, true);
   assert.equal(lessB.disabled, false);
-  assert.equal(moreA.getAttribute("aria-label"), "One vote more: Alpha");
   clickOn("#poll .ws-reset");
   assert.deepEqual(tally("#poll"), empty);
 });
 
-test("choosing a poll option selects it, a second choice clears it, and neither counts", () => {
-  const [alpha, beta] = $all("#poll .ws-choice");
-  const cases = [[alpha, ["true", "false"]], [beta, ["false", "true"]], [beta, ["false", "false"]]];
-  for (const [option, expected] of cases) {
-    option.click();
-    assert.deepEqual(pressed("#poll .ws-choice"), expected);
-  }
-  assert.deepEqual(tally("#poll").counts, ["0", "0"]);
-  alpha.click();
+test("poll options have no pressed state and no plus button beside them", () => {
+  $("#poll .ws-choice").click();
+  assert.deepEqual(pressed("#poll .ws-choice"), [null, null]);
+  assert.equal($all("#poll .ws-more").length, 0);
+  assert.equal($all("#poll .ws-tally button").length, 2);
+  assert.deepEqual(pressed("#quiz .ws-choice"), ["false", "false", "false"], "quizzes keep theirs");
   clickOn("#poll .ws-reset");
-  assert.deepEqual(pressed("#poll .ws-choice"), ["false", "false"], "reset clears the selection");
+});
+
+test("a poll option is named by its letter, text and count, and each change is announced", () => {
+  const alpha = $("#poll .ws-choice");
+  const announced = () => $("#poll .ws-takeaways .ws-announce").textContent;
+  const cases = [
+    ["one", alpha, "A: Alpha, 1 vote", "Alpha: 1 vote"],
+    ["two", alpha, "A: Alpha, 2 votes", "Alpha: 2 votes"],
+    ["minus", $("#poll .ws-less"), "A: Alpha, 1 vote", "Alpha: 1 vote"],
+    ["reset", $("#poll .ws-reset"), "A: Alpha, 0 votes", "Tally cleared"]
+  ];
+  for (const [name, button, label, message] of cases) {
+    button.click();
+    assert.equal(alpha.getAttribute("aria-label"), label, name);
+    assert.equal(announced(), message, name);
+  }
 });
 
 test("the takeaways and reset sit under the bars, before the rest of the beat", () => {
@@ -510,7 +522,7 @@ test("the takeaways and reset sit under the bars, before the rest of the beat", 
 });
 
 test("a poll without notes, wrapper or options still works", () => {
-  clickOn("#poll-bare .ws-more");
+  clickOn("#poll-bare .ws-choice");
   assert.deepEqual(tally("#poll-bare"), { counts: ["1"], shares: ["100%"], bars: ["1"], notes: [] });
   assert.equal($("#poll-empty .ws-reset"), null);
 });
@@ -612,9 +624,12 @@ test("letter keys choose an option of the current beat only", () => {
   ws.next();
   assert.deepEqual(current(), ["poll"]);
   assert.equal(press("B").defaultPrevented, true);
-  assert.deepEqual(pressed("#poll .ws-choice"), ["false", "true"]);
+  assert.deepEqual(tally("#poll").counts, ["0", "1"]);
   assert.equal(press("a").defaultPrevented, true);
-  assert.deepEqual(pressed("#poll .ws-choice"), ["true", "false"]);
+  assert.equal(press("a").defaultPrevented, true);
+  assert.deepEqual(tally("#poll").counts, ["2", "1"]);
+  assert.equal(press("a", { repeat: true }).defaultPrevented, true);
+  assert.deepEqual(tally("#poll").counts, ["2", "1"], "a held key is one press");
   assert.equal(press("c").defaultPrevented, false, "no third option");
   const before = theme();
   press("t");
@@ -850,7 +865,6 @@ test("sections fade swapped content out with the stepper's own leave", () => {
 test("answers, tallies and steps are never stored", () => {
   const before = JSON.stringify([...stored]);
   clickOn("#poll .ws-choice");
-  clickOn("#poll .ws-more");
   clickOn("#quiz .ws-choice");
   clickOn("#reveal button");
   clickOn("#walk .ws-stepnav button");
