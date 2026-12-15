@@ -105,8 +105,9 @@ already gives an explicit `id` keeps it.
   the first move, after a track change, after scrolling away, or when the beat is hidden) they
   follow the scroll.
 - With no current beat and no sub-title jumped to, the first `←` or `→` only makes a beat current:
-  the first one that starts on screen below the header, or else the one filling the screen. It
-  scrolls no further than needed to show that beat, and moves no stepper. The next press steps or
+  the one showing most of itself between the header and the footer (of its own height, or of that
+  space if it is taller), and the earlier one on a tie. It scrolls no further than needed to show
+  that beat clear of the header and the footer, and moves no stepper. The next press steps or
   moves from there.
 - Opening the workshop with `#<id>` (or changing the hash) scrolls to that heading under the
   sticky header. If the track filter, the optional-beats toggle, a hidden answer or an unselected

@@ -271,6 +271,19 @@ test("the header height follows the header", () => {
   assert.equal(rootStyle("--ws-hdr"), "90px");
 });
 
+test("the footer height is measured, and 0 where the footer is hidden", () => {
+  assert.equal(rootStyle("--ws-foot-h"), undefined, "no footer on this page at start-up");
+  const foot = new Element("footer");
+  foot.className = "ws-foot";
+  document.body.appendChild(foot);
+  for (const [height, expected] of [[60, "60px"], [0, "0px"]]) {
+    foot.offsetHeight = height;
+    observers.resize.callback();
+    assert.equal(rootStyle("--ws-foot-h"), expected);
+  }
+  document.body.removeChild(foot);
+});
+
 /* ---------- filter, font, theme, optional ---------- */
 
 test("a filter hides the other track and states its goal", () => {
@@ -1343,7 +1356,7 @@ function layout(shown) {
 
 const KEYS_BOTH_WAYS = ["ArrowRight", "ArrowLeft"];
 
-test("with no beat current either key selects the first beat showing below the header", () => {
+test("with no beat current either key selects the beat showing most of itself", () => {
   registerKeysAct();
   const cases = [
     ["scrolled to a later section", { "fleet-two": [60, 300] }, "fleet-two"],
@@ -1364,6 +1377,54 @@ test("with no beat current either key selects the first beat showing below the h
       assert.deepEqual(current(), [expected], name + " " + key);
       assert.deepEqual($("#" + expected).scrolled.block, "nearest", name + " " + key);
       restore();
+    }
+  }
+});
+
+const FOOTER_HEIGHT = 37;
+
+/* Puts a footer of the given height at the bottom of an 800px screen until the returned function is called. */
+function footer(height) {
+  const foot = new Element("footer");
+  foot.className = "ws-foot";
+  foot.offsetHeight = height;
+  foot.getBoundingClientRect = () => ({ top: 800 - height, bottom: 800 });
+  document.body.appendChild(foot);
+  return () => document.body.removeChild(foot);
+}
+
+/* Each case: header bottom, screen height, footer height (0 is hidden), beat boxes and the beat chosen. */
+const SCORE_CASES = [
+  ["V3 at 1280x800: 240px of a 245px beat over 423px of a 700px one", 83, 800, FOOTER_HEIGHT,
+    { "fleet-one": [78, 323], "fleet-two": [340, 1040] }, "fleet-one"],
+  ["V3 at 390x844: a nearly whole beat over the top of the next", 0, 844, 0,
+    { "fleet-one": [-8, 368], "fleet-two": [728, 1555] }, "fleet-one"],
+  ["5px under the header with most of itself showing", 52, 800, 0,
+    { "fleet-one": [47, 300], "fleet-two": [320, 1000] }, "fleet-one"],
+  ["two whole beats tie, so the earlier one", 52, 800, 0,
+    { "fleet-one": [60, 300], "fleet-two": [320, 600] }, "fleet-one"],
+  ["a whole beat over one the footer half covers", 52, 800, FOOTER_HEIGHT,
+    { "fleet-one": [-300, 150], "fleet-two": [663, 863] }, "fleet-two"],
+  ["nothing in the band, only under the footer: the next one down", 52, 800, FOOTER_HEIGHT,
+    { "fleet-two": [770, 900] }, "fleet-two"],
+  ["the top of the page picks the first beat", 52, 800, FOOTER_HEIGHT,
+    { intro: [60, 200], repeat: [220, 400] }, "intro"]
+];
+
+test("the starting beat scores the share of itself showing between the header and the footer", () => {
+  for (const [name, headerBottom, height, footHeight, shown, expected] of SCORE_CASES) {
+    for (const key of KEYS_BOTH_WAYS) {
+      reset();
+      const restoreBeats = layout(shown);
+      const restoreHeader = boxes([[".ws-top", 0, headerBottom]]);
+      const removeFooter = footer(footHeight);
+      globalThis.innerHeight = height;
+      press(key);
+      assert.deepEqual(current(), [expected], name + " " + key);
+      globalThis.innerHeight = 800;
+      removeFooter();
+      restoreHeader();
+      restoreBeats();
     }
   }
 });

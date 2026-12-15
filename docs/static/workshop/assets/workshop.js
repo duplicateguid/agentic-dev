@@ -693,13 +693,24 @@
     return 0;
   }
 
-  /* Where a beat key starts with no current beat: the first beat to start on screen below the header, else the
-     one showing from above it, else the next one down (the last, once past them all). */
+  /* The share of the beat showing between top and bottom, out of the most that could show there. */
+  function bandScore(beat, top, bottom) {
+    var box = beat.getBoundingClientRect();
+    var seen = Math.min(box.bottom, bottom) - Math.max(box.top, top);
+    return seen > 0 ? seen / Math.min(box.bottom - box.top, bottom - top) : 0;
+  }
+
+  /* Where a beat key starts with no current beat: the beat scoring highest between the header and the footer,
+     the earlier one on a tie. With none showing there, the next one down (the last, once past them all). */
   function startingBeat(beats) {
-    var header = headerBottom();
-    var ahead = beats.filter(function (b) { return b.getBoundingClientRect().top >= header; })[0];
-    if (ahead && onScreen(ahead)) { return ahead; }
-    return beats.filter(onScreen)[0] || ahead || beats[beats.length - 1];
+    var top = headerBottom();
+    var bottom = global.innerHeight - footerOverlap({ bottom: global.innerHeight });
+    var best = null, high = 0;
+    beats.forEach(function (beat) {
+      var score = bandScore(beat, top, bottom);
+      if (score > high) { best = beat; high = score; }
+    });
+    return best || beats.filter(function (b) { return b.getBoundingClientRect().top >= top; })[0] || beats[beats.length - 1];
   }
 
   function step(dir) {
@@ -1216,18 +1227,25 @@
     if (ctl && typeof ctl.blur === "function") { ctl.blur(); }
   }
 
-  /* The header wraps at narrow widths, so sticky offsets read its real height from --ws-hdr. */
-  function syncHeaderHeight() {
-    var top = $(".ws-top");
-    if (!top) { return; }
-    function sync() { document.documentElement.style.setProperty("--ws-hdr", top.offsetHeight + "px"); }
+  /* The header and the footer's hints wrap, so sticky offsets and scroll margins read their real heights from
+     --ws-hdr and --ws-foot-h. A hidden footer measures 0. */
+  function syncBarHeights() {
+    var bars = [[".ws-top", "--ws-hdr"], [".ws-foot", "--ws-foot-h"]];
+    function sync() {
+      bars.forEach(function (bar) {
+        var el = $(bar[0]);
+        if (el) { document.documentElement.style.setProperty(bar[1], el.offsetHeight + "px"); }
+      });
+    }
     sync();
-    if (global.ResizeObserver) { new global.ResizeObserver(sync).observe(top); } else { global.addEventListener("resize", sync); }
+    if (!global.ResizeObserver) { global.addEventListener("resize", sync); return; }
+    var observer = new global.ResizeObserver(sync);
+    bars.map(function (bar) { return $(bar[0]); }).filter(Boolean).forEach(function (el) { observer.observe(el); });
   }
 
   function start() {
     started = true;
-    syncHeaderHeight();
+    syncBarHeights();
     setTheme(load("theme", document.documentElement.getAttribute("data-theme") || "dark"));
     setFont(Number(load("font", 1)) || 1);
     buildTracks();
