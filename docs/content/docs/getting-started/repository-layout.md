@@ -1,0 +1,33 @@
++++
+title = "Repository layout"
+description = "What each top-level path in the repository holds."
+icon = "account_tree"
+draft = false
+toc = true
+weight = 120
++++
+
+| Path | What it holds |
+|------|---------------|
+| `.claude/` | This repository's Claude Code configuration: its rules, agents and skills are links into `playbook/`, so sessions here run under it |
+| `.github/` | The CI, commit lint, Pages publishing and release workflows, their scripts and the toolchain setup action |
+| `answers/` | Spoilers: the facilitators' answers to the practice exercises, kept out of the docs site |
+| `docs/` | The Hugo site: pages in `content/`, template overrides in `layouts/` and the workshop app in `static/workshop/` |
+| `playbook/` | Shareable Claude Code rules, agents and skills, with their installer, `install.py` |
+| `practice/` | The practice repository: `easy/`, `hard/`, the capstone `story/` and the maintainers' `tools/` |
+| `tests/` | Python `unittest` suites, with the Node tests in `js/` and test data in `fixtures/` |
+| `.gitignore` | Paths Git ignores, including the site build output |
+| `README.md` | The repository's front page |
+| `Taskfile.yml` | The [tasks](../tasks/) for testing, building and installing |
+| `mise.toml` | The Node version used by the tests |
+
+## Inside `docs/static/workshop/`
+
+| Path | What it holds |
+|------|---------------|
+| `index.html` | The page that loads the app |
+| `acts/` | One file for each section of the workshop |
+| `assets/` | The engine, motion layer, model selector and styles |
+| `data/` | The model selector's rules and schema |
+
+The [Contributing](../../contributing/) guides explain how to change each part.
