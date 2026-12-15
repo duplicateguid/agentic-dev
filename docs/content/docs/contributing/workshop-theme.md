@@ -107,6 +107,31 @@ small mark before the `.h` heading.
 | `ws-kind-warn` | A trap or a counter-intuitive fact | `--red`, triangle |
 | `ws-kind-next` | A pointer to another section | `--blue`, chevron |
 
+### Interactive beats
+
+The engine wires these from attributes; a section adds no classes, and every attribute in the
+second column is optional. The engine adds the classes in the last column.
+
+| Beat | Optional attributes | What the engine adds |
+| --- | --- | --- |
+| `data-ws-poll` | `data-ws-note` on an option; a `data-ws-poll-reveal` button | `ws-choice` options, a `ws-bar` row per option with `ws-less`, `ws-more` and `ws-tally`, `ws-takeaway` notes, `ws-reset` |
+| `data-ws-quiz` | `data-feedback` on an option | `ws-choice` options, `ws-mark` (tick or cross and a word), `ws-feedback`, `ws-show-answer` |
+| `data-ws-reveal` | none | `ws-toggle` on the button, whose label becomes "Hide" while open |
+| `data-ws-stepper` | an `h4` per step, used as the marker's name | `ws-stepmarks` with a `ws-stepmark` per step, `ws-stepnav`, `ws-leaving` |
+
+A beat with one of these also gets `ws-interactive` (a track-coloured top edge) and a `ws-kind`
+label: Poll, Check, Predict or Walkthrough.
+
+- **Keys.** Options are lettered `A`, `B`, `C` in order (`data-ws-key`). While the beat is current,
+  the letter chooses that option, so a letter that names an option takes priority over the same
+  letter's page shortcut. Keep a poll or quiz to ten options or fewer.
+- **Polls** are a show-of-hands tally. Choosing an option only selects it; the minus and plus
+  buttons count. The notes of the leading option or options appear under the bars. A
+  `data-ws-poll-reveal` button hides and shows the tally (`ws-tally-off`).
+- **Steppers** set `data-ws-dir` and fire `ws:step` on each move; see
+  [Workshop motion]({{< relref "workshop-motion" >}}).
+- Nothing is remembered: a reload clears every answer and tally.
+
 ### Model families
 
 Wrap a model named in a table cell, diagram label or card in
