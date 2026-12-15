@@ -42,6 +42,20 @@ TRACK_GOAL_RE = re.compile(r"^\s*trackGoal\s*:", re.MULTILINE)
 JS_SUFFIX = ";\n"
 NODE_MISSING = "node is not on PATH: run the suite as `mise exec -- task test`"
 
+# Fleet Commander acts (05, 07, 08) and the strings their test modules share.
+OWNED_ACTS = (5, 7, 8)
+STANDARDS, FLEETS, CAPSTONE = OWNED_ACTS
+SONNET_MEDIUM = "Sonnet / medium"
+OPUS_MEDIUM = "Opus / medium"
+SWITCH_BLOCK_BRANCH = "git switch -c block/"
+DOCS_URL = "https://code.claude.com/docs/en/"
+# The wrong claim the migrated act made: that subagents (in general) skip the parent's guidance.
+SUBAGENTS_SKIP_RE = re.compile(
+    r"sub-?agents?\s+(?:do not|don't|may not|never)\s+(?:inherit|load|see)\s+"
+    r"(?:user-level|the parent's|your)?\s*(?:guidance|instructions|CLAUDE\.md)",
+    re.IGNORECASE,
+)
+
 
 def read(path):
     """Return a file's text."""
@@ -51,6 +65,11 @@ def read(path):
 def act_path(order):
     """Return the path of the act file registered at ``order`` (0-8)."""
     return ACTS / ACT_FILES[order]
+
+
+def act_text(order):
+    """Return the source of an act, by its number (0-8)."""
+    return read(act_path(order))
 
 
 def act_registration(path):
