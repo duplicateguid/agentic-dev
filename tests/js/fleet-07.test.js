@@ -295,6 +295,21 @@ test("with motion off no caption is marked as leaving", (t) => {
   assert.deepEqual(view.snapshot().shown, [1]);
 });
 
+test("the star map's controls sit above the map with a stepper's classes and order", () => {
+  const controls = '<div class="ws-stepbar"><div class="ws-stepnav"><button type="button" data-f7-prev>← Back</button>' +
+    '<span class="ws-steppos mono" data-f7-count></span><button type="button" data-f7-next>Next →</button></div></div>';
+  const at = (needle) => fleets.html.indexOf(needle);
+  assert.ok(at(controls) > 0);
+  assert.ok(at(controls) < at("<div data-f7-map>"), "controls come first");
+  assert.ok(at("<div data-f7-map>") < at("data-f7-caption>"), "the caption stays under the map");
+  assert.match(fleets.html, /\[data-f7-starmap\] \.ws-stepnav\{display:flex;/);
+});
+
+test("lighting a route changes its colour only, never its width", () => {
+  assert.match(fleets.html, /\.f7-route\{[^}]*stroke-width:2;/);
+  assert.match(fleets.html, /\.f7-route\.on\{stroke:var\(--ws-track-fleet\)\}/);
+});
+
 test("a narrow beat swaps the landscape map for the portrait one", () => {
   assert.match(fleets.html, /\.f7-map\.f7-tall\{display:none\}/);
   assert.match(fleets.html, /@container \(max-width:34rem\)\{\.f7-map\.f7-wide\{display:none\}\.f7-map\.f7-tall\{display:block;/);

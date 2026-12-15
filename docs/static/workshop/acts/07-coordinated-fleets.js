@@ -279,9 +279,10 @@
     html: String.raw`
 <style>
   .f7-map{display:block;width:100%;height:auto;margin:.4rem 0;border-radius:10px;border:1px solid var(--line);background:radial-gradient(ellipse at 30% 40%,color-mix(in srgb,var(--ws-track-fleet) 14%,var(--panel2)),var(--panel2) 70%)}
+  [data-f7-starmap] .ws-stepnav{display:flex;gap:.4rem;align-items:center}
   .f7-dust{fill:var(--mute);opacity:.5}
   .f7-route{stroke:var(--line);stroke-width:2;stroke-dasharray:4 6;transition:stroke var(--ws-colour) var(--ws-ease)}
-  .f7-route.on{stroke:var(--ws-track-fleet);stroke-width:3}
+  .f7-route.on{stroke:var(--ws-track-fleet)}
   .f7-head{fill:var(--line);transition:fill var(--ws-colour) var(--ws-ease)}
   .f7-head.on{fill:var(--ws-track-fleet)}
   .f7-head.f7-hidden{visibility:hidden}
@@ -417,12 +418,12 @@ Scope / definition of done:
 <div data-ws-beat data-f7-starmap>
   <h3>Story fleet: the star map</h3>
   <p>Step through one story from prompt to <code>main</code>. Each stage lights the stars that act, and the jump routes the work travels in the direction it moves.</p>
+  <div class="ws-stepbar"><div class="ws-stepnav"><button type="button" data-f7-prev>← Back</button><span class="ws-steppos mono" data-f7-count></span><button type="button" data-f7-next>Next →</button></div></div>
   <div data-f7-map></div>
   <div class="ws-callout ws-kind-idea ws-track-fleet ws-enter" data-f7-caption>
     <div class="f7-captions" data-f7-captions aria-hidden="true"></div>
     <span class="f7-live" data-f7-live aria-live="polite"></span>
   </div>
-  <div class="ws-stepnav"><button type="button" data-f7-prev>← Back</button> <span class="mono" data-f7-count></span> <button type="button" data-f7-next>Next →</button></div>
 </div>
 
 <div data-ws-beat>
