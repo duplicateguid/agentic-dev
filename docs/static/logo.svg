@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 200" role="img" aria-label="agentic-dev logo: Fleet in formation">
+<rect width="640" height="200" rx="18" fill="#0a111d"/>
+<g fill="#7f8ea3"><circle cx="40" cy="30" r="1.2"/><circle cx="600" cy="50" r="1.4"/><circle cx="520" cy="170" r="1"/><circle cx="120" cy="175" r="1.2"/><circle cx="330" cy="22" r="1"/><circle cx="580" cy="130" r="1"/></g>
+<path transform="translate(125 85) scale(1.6)" d="M0-26 L16 20 L0 10 L-16 20Z" fill="none" stroke="#ffb347" stroke-width="1.88" stroke-linejoin="round"/><path transform="translate(70 125) scale(1)" d="M0-26 L16 20 L0 10 L-16 20Z" fill="none" stroke="#3fd6c6" stroke-width="3.00" stroke-linejoin="round"/><path transform="translate(180 125) scale(1)" d="M0-26 L16 20 L0 10 L-16 20Z" fill="none" stroke="#3fd6c6" stroke-width="3.00" stroke-linejoin="round"/><path d="M70 150v22M125 112v60M180 150v22" stroke="#24354d" stroke-width="2" stroke-dasharray="4 6"/>
+<text x="250" y="105" font-family="ui-monospace,Menlo,Consolas,monospace" font-size="44" font-weight="700" fill="#e8eef7">agentic<tspan fill="#ffb347">-dev</tspan></text>
+<text x="252" y="138" font-family="ui-monospace,Menlo,Consolas,monospace" font-size="15" fill="#7f8ea3">one pilot, then a fleet</text>
+</svg>
