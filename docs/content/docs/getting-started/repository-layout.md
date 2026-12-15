@@ -12,7 +12,7 @@ weight = 120
 | `.claude/` | This repository's Claude Code configuration: its rules, agents and skills are links into `playbook/`, so sessions here run under it |
 | `.github/` | The CI, commit lint, Pages publishing and release workflows, their scripts and the toolchain setup action |
 | `answers/` | Spoilers: the facilitators' answers to the practice exercises, kept out of the docs site |
-| `docs/` | The Hugo site: pages in `content/`, template overrides in `layouts/` and the workshop app in `static/workshop/` |
+| `docs/` | The Hugo site, using the [Lotus Docs](https://github.com/colinwilson/lotusdocs) theme (a Hugo module, versioned in `docs/go.mod`): pages in `content/`, template overrides in `layouts/` and the workshop app in `static/workshop/` |
 | `playbook/` | Shareable Claude Code rules, agents and skills, with their installer, `install.py` |
 | `practice/` | The practice repository: `easy/`, `hard/`, the capstone `story/` and the maintainers' `tools/` |
 | `tests/` | Python `unittest` suites, with the Node tests in `js/` and test data in `fixtures/` |
