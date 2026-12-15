@@ -23,6 +23,8 @@ that pin its behaviour.
 | `docs/static/workshop/acts/06-economics-and-selection.js` | The section itself: prices, cost calculator, hull-class visual and the selector explorer. |
 | `tests/fixtures/selector-vectors.json` | Parity vectors: requests and the responses or errors they must produce. |
 | `tests/test_selector.py` | Checks the data files and that the vectors cover every profile and rejection path. |
+| `tests/fixtures/rung-claude.json` | Snapshot of rung's ladder and rule ids for the `claude` target. |
+| `tests/test_selector_rung_parity.py` | Compares `rules.js` with the snapshot, and the snapshot with an installed rung. |
 | `tests/js/selector.test.js` | Runs every vector through `selector.js`, unit-tests its edges and exercises section 06's cost model and wiring. |
 
 Both data files must keep the exact shape `window.WORKSHOP_RULES = <JSON>;` (and
@@ -86,12 +88,29 @@ the workshop teaches: update section 06's ladder table in the same change (a tes
 The workshop's selector is its own Claude-only copy of the rules in `rung`, which is the authority.
 Section 06 ends with a beat on running `rung` itself; its example descriptor is `RUNG_BLOCKS` in
 the act file, and a test runs it through the selector so the result the prose quotes stays right.
-The ladder here is rung 0.4.1's as the `claude` target resolves it. rung's `targets` and `pricing`
-sections are not copied. To compare:
+### The snapshot
+
+`tests/fixtures/rung-claude.json` holds what rung reports for the `claude` target: the ladder
+(profile, family and effort), the rule ids in order and the rung version it came from. The tests
+hold `rules.js` to it, so CI needs no rung:
+
+- the ladder and its order match the snapshot's;
+- the rule ids and their order match;
+- each difference kept on purpose (listed below) still holds.
+
+When `rung` is on your `PATH`, one more test compares the snapshot with what that copy reports now
+and fails if they differ. Without it, the test is skipped and says why. To refresh the snapshot:
 
 ```bash
-rung --version
-rung ladder --target claude
+task selector:snapshot
+```
+
+The task reads rung's built-in rules, not your user config. Review the diff, then bring `rules.js`,
+the ladder table on this page and section 06 into line with it until `task check` passes.
+
+The snapshot does not cover rule conditions or messages. To compare those by hand:
+
+```bash
 rung config show
 rung schema request
 rung select --target claude < block.json
@@ -101,10 +120,17 @@ rung select --target claude < block.json
 `profile`, `model_family` and `effort` should match what `rung select --target claude` returns for
 the same request.
 
-One difference is deliberate. rung adds its price note from `flag_context_over` on rule `R3.5`, so
-the note follows the rule whatever family it ends on. The workshop keeps `higher_price_over` on the
-Haiku family, so the note follows the price: it appears on any Haiku result over 100,000 tokens (for
-example a mechanical edit under `R5`) and not once an exploration has escalated to Sonnet.
+### Differences kept on purpose
+
+| Difference | Reason |
+| --- | --- |
+| No `targets` section | The workshop teaches Claude only, so the ladder already has the `claude` target applied (`P1` and `P2L` are `haiku`). |
+| No `pricing` section | Section 06 keeps its own price table for the cost calculator. |
+| Its own `version` | It versions the workshop's data format. |
+| `higher_price_over` on the Haiku family, not `flag_context_over` on rule `R3.5` | The price note follows the price: it appears on any Haiku result over 100,000 tokens (for example a mechanical edit under `R5`) and not once an exploration has escalated to Sonnet. |
+| Reworded rationales on `R2` and `decompose` | They say that a planning session splits the block, as the workshop teaches. |
+
+The test keeps the same list in `ALLOWED_DIFFERENCES`.
 
 ## The request (descriptor)
 
@@ -192,7 +218,7 @@ fresh-context Opus / high review, a Sonnet / medium fix), `max_cycles`, `closing
 
 | Key | Purpose |
 | --- | --- |
-| `version` | Data format version (`0.6` since the ladder was synced to rung 0.4.1: see Keeping in step with rung). |
+| `version` | Data format version (see Keeping in step with rung). |
 | `loop_cap` | Copied into every response. |
 | `effort_order`, `verifier_order` | Orderings used for clamping and `verifier_*` comparisons. |
 | `review_when_code_profiles` | Profiles that always need an independent review when they write code. |

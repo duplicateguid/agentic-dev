@@ -1,0 +1,68 @@
+{
+  "rung_version": "0.4.1",
+  "ladder": [
+    {
+      "profile": "P0",
+      "model_family": "haiku",
+      "effort": "low"
+    },
+    {
+      "profile": "P1",
+      "model_family": "haiku",
+      "effort": "low"
+    },
+    {
+      "profile": "P2L",
+      "model_family": "haiku",
+      "effort": "medium"
+    },
+    {
+      "profile": "P2",
+      "model_family": "sonnet",
+      "effort": "medium"
+    },
+    {
+      "profile": "P3",
+      "model_family": "sonnet",
+      "effort": "high"
+    },
+    {
+      "profile": "P3b",
+      "model_family": "opus",
+      "effort": "low"
+    },
+    {
+      "profile": "P4M",
+      "model_family": "opus",
+      "effort": "medium"
+    },
+    {
+      "profile": "P4",
+      "model_family": "opus",
+      "effort": "high"
+    }
+  ],
+  "rule_ids": [
+    "R1",
+    "R2",
+    "R2b",
+    "R3.0a",
+    "R3.0b",
+    "R3.1",
+    "R3.2",
+    "R3.3",
+    "R3.4",
+    "R3.5",
+    "R4a",
+    "R4b",
+    "R5",
+    "R6.1",
+    "R6.2",
+    "R7.1",
+    "R7.2",
+    "R7.3",
+    "R8.1",
+    "R8.3",
+    "R8.2"
+  ]
+}
