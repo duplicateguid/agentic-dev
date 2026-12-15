@@ -13,7 +13,7 @@ weight = 200
 |------|---------|
 | `docs/hugo.toml` | Site title, theme settings, menu and minimum Hugo version |
 | `docs/go.mod` | Versions of the Hugo theme modules |
-| `Taskfile.yml` | The `test`, `docs:build` and `check` tasks |
+| `Taskfile.yml` | The repository's [tasks](../getting-started/tasks/), including testing, building and installing the playbook |
 | `practice/Taskfile.yml` | The `practice:` tasks for the practice repository |
 | `mise.toml` | The Node version used by the tests |
 | `.github/workflows/` | CI, GitHub Pages publishing and releases (see below) |
@@ -21,16 +21,9 @@ weight = 200
 
 ## Publishing under a subpath
 
-Set `baseURL` to the published address, including the path, either in `docs/hugo.toml` or on
-the command line:
-
-```bash
-task docs:build -- --baseURL https://example.org/agentic-dev/
-```
-
-`docs:build` fails on any Hugo warning, including deprecations raised by the theme. To silence one
-from the theme, override its template under `docs/layouts/` (as
-`docs/layouts/partials/docs/footer/flexsearch.html` does) rather than relaxing the build.
+Set `baseURL` to the published address, including the path, either in `docs/hugo.toml` or
+[on the command line](../getting-started/tasks/#building-for-another-address). Any Hugo warning
+[fails the build](../getting-started/troubleshooting/#a-hugo-warning-fails-the-build).
 
 ## Continuous integration and publishing
 
