@@ -1,17 +1,13 @@
 "use strict";
-/* Fleet Commander act logic (block B4): act 05's practice tabs and act 07's star map.
-   Loads the act files with a stub Workshop and drives their init against fake DOM elements. */
+/* Act 07 (coordinated fleets) logic: the star map's stages, labels and layouts (block B0).
+   Loads the act file with a stub Workshop and drives its init against fake DOM elements. */
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("node:path");
+const { loadAct } = require("./helpers/act-loader");
+const { element, root, lit } = require("./helpers/fake-element");
 
-const ACTS = path.join(__dirname, "..", "..", "docs", "static", "workshop", "acts");
-const ON = "on";
-const TAB = "data-a5-tab";
-const CARD = "data-a5-card";
 const NODE = "data-f7-node";
 const ROUTE = "data-f7-route";
-const CARD_COUNT = 7;
 const STAGE_COUNT = 9;
 const SONNET_MEDIUM = "Sonnet / medium";
 const LAYOUTS = ["wide", "tall"];
@@ -22,49 +18,9 @@ const SUB_SIZE = 12;
 /* Average glyph width as a share of the font size, for the estimated text boxes. */
 const GLYPH_WIDTH = 0.55;
 
-const registered = {};
-const windowHandlers = {};
-globalThis.window = { addEventListener: (type, fn) => { windowHandlers[type] = fn; } };
-globalThis.Workshop = { registerAct: (def) => { registered[def.id] = def; } };
-require(path.join(ACTS, "05-shared-standards.js"));
-require(path.join(ACTS, "07-coordinated-fleets.js"));
-
-const standards = registered["act-05"];
-const fleets = registered["act-07"];
+const fleets = loadAct("07-coordinated-fleets.js", "07");
 const map = fleets.starMap;
 const data = map.data;
-
-/* A minimal element: attributes, a class set, click handlers, hidden, text and HTML. */
-function element(attrs) {
-  const el = { attrs: Object.assign({}, attrs), classes: new Set(), handlers: {}, hidden: false,
-    textContent: "", innerHTML: "" };
-  el.getAttribute = (name) => (name in el.attrs ? el.attrs[name] : null);
-  el.setAttribute = (name, value) => { el.attrs[name] = String(value); };
-  el.addEventListener = (type, fn) => { el.handlers[type] = fn; };
-  el.click = () => el.handlers.click();
-  el.classList = { toggle: (name, on) => { if (on) { el.classes.add(name); } else { el.classes.delete(name); } } };
-  return el;
-}
-
-function root(selector, box) {
-  return { querySelector: (s) => (s === selector ? box : null) };
-}
-
-function lit(elements, attr) {
-  return elements.filter((el) => el.classes.has(ON)).map((el) => el.getAttribute(attr)).sort();
-}
-
-function indexes(count) {
-  return Array.from({ length: count }, (_, i) => String(i));
-}
-
-function mountPillars() {
-  const tabs = indexes(CARD_COUNT).map((i) => element({ [TAB]: i }));
-  const cards = indexes(CARD_COUNT).map((i) => element({ [CARD]: i }));
-  const box = { querySelectorAll: (s) => (s === "[" + TAB + "]" ? tabs : cards) };
-  standards.init(root("[data-a5-pillars]", box));
-  return { tabs, cards, visible: () => cards.filter((c) => !c.hidden).map((c) => c.getAttribute(CARD)) };
-}
 
 function mountStarMap() {
   const parts = {};
@@ -109,28 +65,6 @@ function overlaps(boxes) {
   const hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
   return boxes.flatMap((a, i) => boxes.slice(i + 1).filter((b) => hit(a, b)).map((b) => a.text + " / " + b.text));
 }
-
-test("act 05 init ignores a root without the practice tabs", () => {
-  assert.doesNotThrow(() => standards.init({ querySelector: () => null }));
-});
-
-test("act 05 tabs show one card and mark one tab selected", () => {
-  const view = mountPillars();
-  view.tabs[3].click();
-  assert.deepEqual(view.visible(), ["3"]);
-  assert.deepEqual(lit(view.tabs, TAB), ["3"]);
-  assert.deepEqual(view.tabs.map((t) => t.getAttribute("aria-selected")),
-    indexes(CARD_COUNT).map((i) => String(i === "3")));
-});
-
-test("act 05 prints every card and restores the selection afterwards", () => {
-  const view = mountPillars();
-  view.tabs[5].click();
-  windowHandlers.beforeprint();
-  assert.equal(view.visible().length, CARD_COUNT);
-  windowHandlers.afterprint();
-  assert.deepEqual(view.visible(), ["5"]);
-});
 
 test("star map node labels name each role's model", () => {
   const subs = Object.fromEntries(data.nodes.map((n) => [n.id, n.sub]));
