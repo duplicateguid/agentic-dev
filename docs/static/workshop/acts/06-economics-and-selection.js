@@ -5,9 +5,10 @@
   "use strict";
 
   var PRICING_URL = "https://platform.claude.com/docs/en/about-claude/pricing";
-  var PRICES_CHECKED = "2026-12-10";
-  var PRICES_CHECKED_TEXT = "10 December 2026";
-  var HAIKU = "haiku", SONNET = "sonnet", OPUS = "opus";
+  var PRICES_CHECKED = "2026-12-14";
+  var PRICES_CHECKED_TEXT = "14 December 2026";
+  var HAIKU = "haiku", SONNET = "sonnet", OPUS = "opus", FABLE = "fable";
+  /* The families the selector picks from. Fable is priced below but is off the ladder. */
   var FAMILIES = [HAIKU, SONNET, OPUS];
   var MTOK = 1000000;
   var K = 1000;
@@ -32,8 +33,15 @@
       role: "Heavy guns for planning, review and risky work: P3b to P4.",
       ship: { length: 290, turrets: 3, decks: 3 },
       price: { input: 4, write5m: 5, write1h: 8, read: 0.20, output: 20 }
+    },
+    fable: {
+      name: "Claude Fable 5.2", id: "claude-fable-5-2", hull: "Dreadnought",
+      role: "The flagship, off the ladder: a person orders it explicitly.",
+      ship: { length: 370, turrets: 4, decks: 4 },
+      price: { input: 8, write5m: 10, write1h: 16, read: 0.20, output: 40 }
     }
   };
+  var PRICED = Object.keys(MODELS);
   var PRICE_COLUMNS = [
     ["input", "Base input"], ["write5m", "5-minute cache write"], ["write1h", "1-hour cache write"],
     ["read", "Cache read"], ["output", "Output"]
@@ -103,53 +111,63 @@
 
   function familyLabel(family) { return MODELS[family] ? MODELS[family].name : String(family); }
 
+  /* `text` marked with a model family's colour and shape. */
+  function fam(family, text) { return '<span class="ws-fam ws-fam-' + family + '">' + text + "</span>"; }
+
+  var NUM = ' class="ws-num"';
+
   function priceRow(label, price) {
-    return "<tr><td>" + label + "</td>" + PRICE_COLUMNS.map(function (c) {
-      return "<td>" + priceText(price[c[0]]) + "</td>";
+    return '<tr><th scope="row">' + label + "</th>" + PRICE_COLUMNS.map(function (c) {
+      return "<td" + NUM + ">" + priceText(price[c[0]]) + "</td>";
     }).join("") + "</tr>";
   }
 
   function priceTable() {
-    var rows = FAMILIES.map(function (f) {
+    var rows = PRICED.map(function (f) {
       var m = MODELS[f];
-      var row = priceRow("<b>" + m.name + "</b> <code>" + m.id + "</code>", m.price);
+      var row = priceRow(fam(f, m.name) + " <code>" + m.id + "</code>", m.price);
       if (m.longContext) {
-        row += priceRow(m.name + ", prompts over " + (m.longContext.over / K) + "K tokens", m.longContext.price);
+        row += priceRow(fam(f, m.name) + ", prompts over " + (m.longContext.over / K) + "K tokens", m.longContext.price);
       }
       return row;
     }).join("");
     return '<table class="econ-prices"><thead><tr><th>Model (USD per million tokens)</th>' +
-      PRICE_COLUMNS.map(function (c) { return "<th>" + c[1] + "</th>"; }).join("") +
+      PRICE_COLUMNS.map(function (c) { return "<th" + NUM + ">" + c[1] + "</th>"; }).join("") +
       "</tr></thead><tbody>" + rows + "</tbody></table>";
   }
 
-  /* Side-view silhouette: a raked hull, `decks` superstructure levels, `turrets` gun turrets. */
+  /* Side-view silhouette on a canvas wide enough for the longest class, so the cards keep the classes' relative
+     sizes: a raked hull, `decks` superstructure levels, `turrets` gun turrets. */
+  var HULL_W = 400, HULL_H = 74, DECK = 50;
+  var STROKE = '" stroke="currentColor" stroke-width="2"/>';
+
   function hullSvg(ship) {
-    var w = 320, deck = 40, left = (w - ship.length) / 2, right = left + ship.length;
+    var left = (HULL_W - ship.length) / 2, right = left + ship.length, keel = DECK + 14;
     var mid = left + ship.length * 0.45, tower = ship.length * 0.16;
-    var parts = ['<polygon class="econ-hull-body" points="' + left + "," + deck + " " + (right + 10) + "," + (deck - 4) +
-      " " + (right - 8) + ",54 " + (left + 8) + ',54"/>'];
+    var parts = ['<polygon class="econ-hull-body" points="' + left + "," + DECK + " " + (right + 10) + "," + (DECK - 4) +
+      " " + (right - 8) + "," + keel + " " + (left + 8) + "," + keel + '"/>'];
     for (var d = 0; d < ship.decks; d++) {
       var dw = tower - d * 8;
-      parts.push('<rect x="' + (mid - dw / 2) + '" y="' + (deck - 8 * (d + 1)) + '" width="' + dw + '" height="8" rx="1"/>');
+      parts.push('<rect x="' + (mid - dw / 2) + '" y="' + (DECK - 8 * (d + 1)) + '" width="' + dw + '" height="8" rx="1"/>');
     }
-    parts.push('<line x1="' + mid + '" y1="' + (deck - 8 * ship.decks) + '" x2="' + mid + '" y2="' +
-      (deck - 8 * ship.decks - 14) + '" stroke="currentColor" stroke-width="2"/>');
+    var top = DECK - 8 * ship.decks;
+    parts.push('<line x1="' + mid + '" y1="' + top + '" x2="' + mid + '" y2="' + (top - 14) + STROKE);
+    var turretX = [right - 34, left + 22, right - 62, left + 50];
     for (var t = 0; t < ship.turrets; t++) {
-      var tx = t === 0 ? right - 34 : (t === 1 ? left + 22 : right - 62);
-      parts.push('<rect x="' + tx + '" y="' + (deck - 6) + '" width="14" height="6" rx="2"/>' +
-        '<line x1="' + (tx + 14) + '" y1="' + (deck - 4) + '" x2="' + (tx + 26) + '" y2="' + (deck - 5) +
-        '" stroke="currentColor" stroke-width="2"/>');
+      var tx = turretX[t];
+      parts.push('<rect x="' + tx + '" y="' + (DECK - 6) + '" width="14" height="6" rx="2"/>' +
+        '<line x1="' + (tx + 14) + '" y1="' + (DECK - 4) + '" x2="' + (tx + 26) + '" y2="' + (DECK - 5) + STROKE);
     }
-    parts.push('<path class="econ-hull-sea" d="M0 58 Q20 54 40 58 T80 58 T120 58 T160 58 T200 58 T240 58 T280 58 T320 58"/>');
-    return '<svg viewBox="0 0 320 64" aria-hidden="true" focusable="false" fill="currentColor">' + parts.join("") + "</svg>";
+    parts.push('<path class="econ-hull-sea" d="M0 68 Q25 64 50 68 T100 68 T150 68 T200 68 T250 68 T300 68 T350 68 T400 68"/>');
+    return '<svg viewBox="0 0 ' + HULL_W + " " + HULL_H + '" aria-hidden="true" focusable="false" fill="currentColor">' +
+      parts.join("") + "</svg>";
   }
 
   function hullCards() {
-    return '<div class="econ-hulls">' + FAMILIES.map(function (f) {
+    return '<div class="econ-hulls">' + PRICED.map(function (f) {
       var m = MODELS[f];
-      return '<figure class="econ-hull ws-card" data-econ-hull="' + f + '">' + hullSvg(m.ship) +
-        '<figcaption><span class="econ-hull-k">' + m.hull + "</span><b>" + m.name + "</b><br>" + m.role +
+      return '<figure class="econ-hull ws-card ws-fam-' + f + '" data-econ-hull="' + f + '">' + hullSvg(m.ship) +
+        '<figcaption><span class="econ-hull-k">' + m.hull + "</span><b>" + fam(f, m.name) + "</b><br>" + m.role +
         "<br><small>" + priceText(m.price.input) + " in · " + priceText(m.price.output) + " out per million tokens</small>" +
         "</figcaption></figure>";
     }).join("") + "</div>";
@@ -236,7 +254,7 @@
     return d;
   }
 
-  function pair(family, effort) { return "<code>" + familyLabel(family) + "</code> / " + effort; }
+  function pair(family, effort) { return fam(family, "<code>" + familyLabel(family) + "</code>") + " / " + effort; }
 
   function loopText(r) {
     if (!r.steps) { return ""; }
@@ -335,11 +353,11 @@
     a: [["aCtx", "Average context (K tokens)", 20, 300, 10, 150], ["aCalls", "Calls", 10, 300, 10, 120],
       ["aRetry", RETRIES, 1, 3, 0.1, 1.5]],
     b: [["cCtx", "Coordinator context (K)", 10, 150, 5, 40], ["cCalls", "Coordinator calls", 5, 150, 5, 40],
-      ["oCalls", "Opus planner + reviewer calls (≈" + FLEET.plannerContext / K + "K context each)", 0, 100, 5, 30],
-      ["workers", "Sonnet workers (≈" + FLEET.workerCalls + " calls × " + FLEET.workerContext / K + "K each)", 1, 15, 1, 6],
+      ["oCalls", fam(OPUS, "Opus") + " planning + reviewer calls (≈" + FLEET.plannerContext / K + "K context each)", 0, 100, 5, 30],
+      ["workers", fam(SONNET, "Sonnet") + " workers (≈" + FLEET.workerCalls + " calls × " + FLEET.workerContext / K + "K each)", 1, 15, 1, 6],
       ["bRetry", RETRIES, 1, 3, 0.1, 1.2]]
   };
-  var A_MODELS = [OPUS, SONNET];
+  var A_MODELS = [OPUS, SONNET, FABLE];
 
   function calcDefaults() {
     var v = { aModel: A_MODELS[0] };
@@ -349,6 +367,7 @@
   var CALC_DEFAULTS = calcDefaults();
   var DEFAULT_RUN = compare(CALC_DEFAULTS);
   var SONNET_RUN = compare(Object.assign({}, CALC_DEFAULTS, { aModel: SONNET }));
+  var FABLE_RUN = compare(Object.assign({}, CALC_DEFAULTS, { aModel: FABLE }));
 
   function sliderHtml(s) {
     return "<label>" + s[1] + ' <input type="range" min="' + s[2] + '" max="' + s[3] + '" step="' + s[4] +
@@ -363,37 +382,43 @@
     }).join("") + "</select></label>";
   }
 
-  function callout(title, body) {
-    return '<div class="ws-callout ws-track-fleet"><b class="h">' + title + "</b>" + body + "</div>";
+  function callout(kind, title, body) {
+    return '<div class="ws-callout ws-track-fleet ws-kind-' + kind + '"><b class="h">' + title + "</b>" + body + "</div>";
   }
 
   var HAIKU_LONG = MODELS[HAIKU].longContext;
 
+  /* The smallest descriptor rung accepts: every required field, one block. */
+  var RUNG_BLOCKS = JSON.stringify([{
+    id: "csv-export", work_kind: IMPLEMENT, writes_code: true, verifier: UNIT_TESTS, spec_precision: CLEAR,
+    novelty: ADAPT_PATTERN, risk_domains: [], independent_seams: 1, est_context_tokens: 40000, depth: 0, attempt: 0
+  }], null, 2);
+
   var STYLE = String.raw`<style>
-.econ-hulls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.8rem;align-items:end;margin:.6rem 0}
+.econ-hulls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.8rem;align-items:end;margin:.6rem 0}
 .econ-hull{margin:0;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;gap:.4rem}
-.econ-hull svg{display:block;width:100%;height:auto;color:var(--ws-track,var(--accent))}
+.econ-hull svg{display:block;width:100%;height:auto;color:var(--fam,var(--ws-track,var(--accent)))}
 .econ-hull .econ-hull-sea{fill:none;stroke:currentColor;stroke-width:1.5;opacity:.45}
 .econ-hull-body{opacity:.9}
 .econ-hull-k{display:block;font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ws-track,var(--mute))}
 .econ-hull figcaption{font-size:.85rem}
 .econ-hull figcaption,[data-econ-result]{overflow-wrap:anywhere}
-.econ-prices td:not(:first-child),.econ-prices th:not(:first-child){text-align:right;font-variant-numeric:tabular-nums}
 [data-econ-calc] :is(input,select),[data-econ-explorer] select{max-width:100%}
 [data-econ-calc] .ws-card,[data-econ-explorer] .ws-card{min-width:0}
-@container (max-width:34rem){.econ-hulls{grid-template-columns:1fr}}
+@container (max-width:52rem){.econ-hulls{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container (max-width:24rem){.econ-hulls{grid-template-columns:1fr}}
 </style>`;
 
   var html = STYLE + String.raw`
 <div data-ws-beat>
   <h3>Why story-scale fleets burn budget</h3>
   <p>Teams new to fleets assume the bill is driven by <i>which</i> model they pick. It mostly is not. Every call re-sends the session's context, and every retry pays for all of it again:</p>
-  ${callout("Cost per call = uncached input × input price + cache writes × write price + cache reads × read price + output × output price",
+  ${callout("idea", "Cost per call = uncached input × input price + cache writes × write price + cache reads × read price + output × output price",
     "Session cost ≈ cost per call × calls × retries. With the calculator's defaults below, one session that drags " +
     CALC_DEFAULTS.aCtx + "K tokens through " + CALC_DEFAULTS.aCalls + " calls costs " + money(SONNET_RUN.a) +
     " even on Sonnet: more than the " + money(SONNET_RUN.b) + " fleet that runs part of its work on Opus in short, fresh-context sessions.")}
   <ul>
-    <li><b>Cache reads</b> are the cheap part: re-reading a cached prefix costs a twentieth of the input price on Sonnet and Opus, a tenth on Haiku. Context still grows every turn with review churn, CI logs and rebases, and every call reads all of it.</li>
+    <li><b>Cache reads</b> are the cheap part: re-reading a cached prefix costs a twentieth of the input price on Sonnet and Opus, a tenth on Haiku, a fortieth on Fable. Context still grows every turn with review churn, CI logs and rebases, and every call reads all of it.</li>
     <li><b>Cache writes</b> cost more than plain input: 1.25× for the 5-minute cache, 2× for the 1-hour cache. New turns are written, and so is the whole prefix again whenever the cache expired while the session sat waiting on CI.</li>
     <li><b>Output</b> is the most expensive token: five times the input price on every model here.</li>
     <li><b>Calls</b> grow with the length of work a single session owns; <b>retries</b> multiply everything.</li>
@@ -401,21 +426,21 @@
 </div>
 
 <div data-ws-beat>
-  <h3>Three hull classes</h3>
-  <p>The selector picks one of three model families. Think of them as hull classes: the bigger ship hits harder and costs more to sail, so you send the smallest one that can win the engagement and still notice when it loses.</p>
+  <h3>Four hull classes</h3>
+  <p>Think of model families as hull classes: the bigger ship hits harder and costs more to sail, so you send the smallest one that can win the engagement and still notice when it loses. Three classes are on the ladder. The fourth, ${fam(FABLE, "Fable")}, is the flagship a person orders explicitly: the selector never picks it, and the playbook forbids it unless asked.</p>
   ${hullCards()}
-  <p>Per token, Opus costs ${ratioText(OPUS)} Sonnet and Haiku ${ratioText(HAIKU)} of it. Above ${HAIKU_LONG.over / K}K-token prompts Haiku's long-context prices apply and it costs ${ratioText(HAIKU, HAIKU_LONG.price)} of Sonnet. Effort is set separately: it changes how much a model thinks and writes (and so how many output tokens you pay for), not its price per token.</p>
+  <p>Per token, Opus costs ${ratioText(OPUS)} Sonnet, Fable ${ratioText(FABLE)} and Haiku ${ratioText(HAIKU)} of it. Above ${HAIKU_LONG.over / K}K-token prompts Haiku's long-context prices apply and it costs ${ratioText(HAIKU, HAIKU_LONG.price)} of Sonnet. Effort is set separately: it changes how much a model thinks and writes (and so how many output tokens you pay for), not its price per token.</p>
   ${priceTable()}
   <p><small>Prices from the <a href="${PRICING_URL}">Claude API pricing page</a>, checked ${PRICES_CHECKED_TEXT}. Batch processing halves them; US-only inference adds 10%. Re-check before using them for a real decision.</small></p>
 </div>
 
 <div data-ws-beat data-ws-reveal>
   <h3>Predict first: which story run is cheaper?</h3>
-  <p><b>A:</b> one Opus session implements a 6-task story end to end. <b>B:</b> a lean Sonnet / medium coordinator + a short Opus planner and fresh-context Opus reviewers + Sonnet workers, one per task.</p>
+  <p><b>A:</b> one Opus session implements a 6-task story end to end. <b>B:</b> a lean Sonnet / medium coordinator + a short Opus planning session and fresh-context Opus reviewers + Sonnet workers, one per task.</p>
   <p>B uses <i>more</i> sessions and still runs Opus. Which is cheaper, and by roughly how much?</p>
   <button>Reveal</button>
   <div data-ws-answer>
-    <p><b>B, by roughly three times (the calculator's defaults show ${(DEFAULT_RUN.a / DEFAULT_RUN.b).toFixed(1)}×).</b> A's context balloons with every task, log and review round; every call re-reads it, every expired cache re-writes it, and all of it is billed at Opus rates. B keeps long-lived coordination lean on Sonnet and uses Opus in <i>short</i> sessions that start from focused handoffs. Try it in the calculator on the next beat, then switch A to Sonnet: a cheaper model does not rescue a bloated session.</p>
+    <p><b>B, by roughly three times (the calculator's defaults show ${(DEFAULT_RUN.a / DEFAULT_RUN.b).toFixed(1)}×).</b> A's context balloons with every task, log and review round; every call re-reads it, every expired cache re-writes it, and all of it is billed at Opus rates. B keeps long-lived coordination lean on Sonnet and uses Opus in <i>short</i> sessions that start from focused handoffs. Try it in the calculator on the next beat, then switch A to Sonnet: a cheaper model does not rescue a bloated session. A bloated flagship session is worse still: the same A on Fable costs ${money(FABLE_RUN.a)} with the defaults, ${(FABLE_RUN.a / FABLE_RUN.b).toFixed(1)}× the fleet.</p>
   </div>
 </div>
 
@@ -433,16 +458,16 @@
       ${slidersHtml("a")}
     </div>
     <div class="ws-card">
-      <b>B · lean Sonnet / medium coordinator + short Opus planner and reviewers + Sonnet workers</b><br>
+      <b>B · lean ${fam(SONNET, "Sonnet")} / medium coordinator + short ${fam(OPUS, "Opus")} planning session and reviewers + ${fam(SONNET, "Sonnet")} workers</b><br>
       ${slidersHtml("b")}
     </div>
   </div>
   <div class="ws-bars">
     <div class="ws-bar"><span class="t">${SCENARIO_A}</span><span class="f"><i style="--p:0"></i></span><span class="n"></span></div>
-    <div class="ws-bar"><span class="t">B · lean Sonnet and Opus fleet</span><span class="f"><i style="--p:0"></i></span><span class="n"></span></div>
+    <div class="ws-bar"><span class="t">B · lean ${fam(SONNET, "Sonnet")} and ${fam(OPUS, "Opus")} fleet</span><span class="f"><i style="--p:0"></i></span><span class="n"></span></div>
   </div>
   <p data-econ-verdict></p>
-  ${callout("Takeaway", "Shrinking context and calls per session beats choosing a cheaper model by habit. Run a lean Sonnet / medium coordinator, give short Opus planners and fresh-context Opus reviewers focused handoffs, let Sonnet workers build, and do not build a fleet for work that one short session can verify.")}
+  ${callout("idea", "Takeaway", "Shrinking context and calls per session beats choosing a cheaper model by habit. Run a lean Sonnet / medium coordinator, give short Opus planning sessions and fresh-context Opus reviewers focused handoffs, let Sonnet workers build, and do not build a fleet for work that one short session can verify.")}
 </div>
 
 <div data-ws-beat>
@@ -451,17 +476,18 @@
   <table>
     <thead><tr><th>Profile</th><th>Model / effort</th><th>Use when</th><th>Escalates to</th></tr></thead>
     <tbody>
-      <tr><td><b>P0</b> Scout</td><td>Haiku / low</td><td>Read-only exploration, triage, log summarising</td><td>P2L</td></tr>
-      <tr><td><b>P1</b> Mechanical</td><td>Haiku / low</td><td>Rename, move, format, bump; the build or linter verifies</td><td>P2L</td></tr>
-      <tr><td><b>P2L</b> Build-lite</td><td>Haiku / medium</td><td>Exact spec + existing pattern + verifier</td><td>P2</td></tr>
-      <tr><td><b>P2</b> Build</td><td>Sonnet / medium</td><td>Default implementation and coordination</td><td>P3</td></tr>
-      <tr><td><b>P3</b> Build+</td><td>Sonnet / high</td><td>Hard but verifiable: failing-test repro, novel logic with an oracle</td><td>P4</td></tr>
-      <tr><td><b>P3b</b> Judge-lite</td><td>Opus / low</td><td>No automatic verifier, adapting a pattern (+ review)</td><td>P4M</td></tr>
-      <tr><td><b>P4M</b> Reason-lite</td><td>Opus / medium</td><td>Planning without elevated risk, no-risk reviews, novel unverified work</td><td>P4</td></tr>
-      <tr><td><b>P4</b> Reason</td><td>Opus / high</td><td>Security review, risky reviews, risky planning</td><td>human</td></tr>
+      <tr><th scope="row"><b>P0</b> Scout</th><td>${fam(HAIKU, "Haiku")} / low</td><td>Read-only exploration, triage, log summarising</td><td>P2L</td></tr>
+      <tr><th scope="row"><b>P1</b> Mechanical</th><td>${fam(HAIKU, "Haiku")} / low</td><td>Rename, move, format, bump; the build or linter verifies</td><td>P2L</td></tr>
+      <tr><th scope="row"><b>P2L</b> Build-lite</th><td>${fam(HAIKU, "Haiku")} / medium</td><td>Exact spec + existing pattern + verifier</td><td>P2</td></tr>
+      <tr><th scope="row"><b>P2</b> Build</th><td>${fam(SONNET, "Sonnet")} / medium</td><td>Default implementation and coordination</td><td>P3</td></tr>
+      <tr><th scope="row"><b>P3</b> Build+</th><td>${fam(SONNET, "Sonnet")} / high</td><td>Hard but verifiable: failing-test repro, novel logic with an oracle</td><td>P4</td></tr>
+      <tr><th scope="row"><b>P3b</b> Judge-lite</th><td>${fam(OPUS, "Opus")} / low</td><td>No automatic verifier, adapting a pattern (+ review)</td><td>P4M</td></tr>
+      <tr><th scope="row"><b>P4M</b> Reason-lite</th><td>${fam(OPUS, "Opus")} / medium</td><td>Planning without elevated risk, no-risk reviews, novel unverified work</td><td>P4</td></tr>
+      <tr><th scope="row"><b>P4</b> Reason</th><td>${fam(OPUS, "Opus")} / high</td><td>Security review, risky reviews, risky planning</td><td>human</td></tr>
     </tbody>
   </table>
-  ${callout("Why effort is rationed", "Effort buys deliberation where nothing else catches a mistake, and it is paid for in output tokens, the most expensive kind. Work behind a strong verifier often needs less: the verifier is cheaper than unstructured deliberation. Reserve <code>xhigh</code> and <code>max</code> for explicit human decisions.")}
+  <p class="econ-off-ladder"><small>Off the ladder: ${fam(FABLE, "Fable")}. No profile selects it and no failure escalates to it; a person asks for it by name.</small></p>
+  ${callout("idea", "Why effort is rationed", "Effort buys deliberation where nothing else catches a mistake, and it is paid for in output tokens, the most expensive kind. Work behind a strong verifier often needs less: the verifier is cheaper than unstructured deliberation. Reserve <code>xhigh</code> and <code>max</code> for explicit human decisions.")}
 </div>
 
 <div data-ws-beat>
@@ -470,15 +496,15 @@
   <table>
     <thead><tr><th>Rule</th><th>When</th><th>Result</th></tr></thead>
     <tbody>
-      <tr><td>R0</td><td><code>attempt ≥ 1</code></td><td>Ambiguity → <code>refine_spec</code>; otherwise step up the ladder; too many attempts or past P4 → human; an exhausted review loop → human</td></tr>
-      <tr><td>R1</td><td>Spec ambiguous (not review/explore/plan)</td><td><code>refine_spec</code></td></tr>
-      <tr><td>R2</td><td>Large implementation/debug/test (≥ 3 seams or &gt; 150K context)</td><td><code>decompose</code> at depth 0; <code>refine_spec</code> deeper</td></tr>
-      <tr><td>R3.x</td><td>plan · coordinate · review · security review · explore</td><td>P4M/P4 · P2 · P4M/P4 · P4 · P0</td></tr>
-      <tr><td>R4a/b</td><td>Code with a risk domain</td><td><code>review_loop</code>, or P3 + an independent Opus / high review</td></tr>
-      <tr><td>R5</td><td>No code understanding needed, build verifies</td><td>P1</td></tr>
-      <tr><td>R6</td><td>Debug: with repro → P3; without → review loop if it writes code, else P4</td><td>P3 / <code>review_loop</code> / P4</td></tr>
-      <tr><td>R7</td><td>No automatic verifier</td><td>P2 / P3b / P4M + independent review</td></tr>
-      <tr><td>R8</td><td>Verified: exact+pattern → P2L; novel/partial → P3; else P2</td><td>P2L / P3 / P2</td></tr>
+      <tr><th scope="row">R0</th><td><code>attempt ≥ 1</code></td><td>Ambiguity → <code>refine_spec</code>; otherwise step up the ladder; too many attempts or past P4 → human; an exhausted review loop → human</td></tr>
+      <tr><th scope="row">R1</th><td>Spec ambiguous (not review/explore/plan)</td><td><code>refine_spec</code></td></tr>
+      <tr><th scope="row">R2</th><td>Large implementation/debug/test (≥ 3 seams or &gt; 150K context)</td><td><code>decompose</code> at depth 0; <code>refine_spec</code> deeper</td></tr>
+      <tr><th scope="row">R3.x</th><td>plan · coordinate · review · security review · explore</td><td>P4M/P4 · P2 · P4M/P4 · P4 · P0</td></tr>
+      <tr><th scope="row">R4a/b</th><td>Code with a risk domain</td><td><code>review_loop</code>, or P3 + an independent ${fam(OPUS, "Opus")} / high review</td></tr>
+      <tr><th scope="row">R5</th><td>No code understanding needed, build verifies</td><td>P1</td></tr>
+      <tr><th scope="row">R6</th><td>Debug: with repro → P3; without → review loop if it writes code, else P4</td><td>P3 / <code>review_loop</code> / P4</td></tr>
+      <tr><th scope="row">R7</th><td>No automatic verifier</td><td>P2 / P3b / P4M + independent review</td></tr>
+      <tr><th scope="row">R8</th><td>Verified: exact+pattern → P2L; novel/partial → P3; else P2</td><td>P2L / P3 / P2</td></tr>
     </tbody>
   </table>
 </div>
@@ -486,11 +512,16 @@
 <div data-ws-beat>
   <h3>R4: critical vs ordinary risk, and the review loop</h3>
   <p>Some mistakes are <b>silent</b>: tests rarely catch them. <code>security</code>, <code>auth</code>, <code>crypto</code> and <code>secrets</code> are treated as critical domains here and always loop. <code>public_api</code>, <code>data_migration</code>, <code>concurrency</code>, <code>infra_deploy</code> and <code>billing</code> loop when uncertain; otherwise a Sonnet / high implementation receives an independent Opus / high review.</p>
+  <p><b>Review-loop coordinator</b>: a Sonnet / medium role owns the branch, integration checks and handoffs. Its long-lived context stays lean.</p>
   <div data-ws-stepper>
-    <div data-ws-step><b>Review-loop coordinator</b>: a Sonnet / medium role owns the branch, integration checks and handoffs. Its long-lived context stays lean.</div>
-    <div data-ws-step><b>1 · Implement</b>: a focused worker on Opus, at medium effort for novel work and low effort otherwise.</div>
-    <div data-ws-step><b>2 · Review</b>: a <i>fresh-context</i> Opus / high reviewer sees only the diff and brief. No author bias.</div>
-    <div data-ws-step><b>3 · Fix</b>: Sonnet / medium applies only the review findings. At most two fix cycles plus a closing review; still blocking → <b>human</b>. An exhausted loop is never blindly retried as another loop.</div>
+    <ol data-ws-flow="loop">
+      <li>Implement · ${fam(OPUS, "Opus")}</li>
+      <li>Review · ${fam(OPUS, "Opus")} / high</li>
+      <li>Fix · ${fam(SONNET, "Sonnet")} / medium</li>
+    </ol>
+    <div data-ws-step><h4>Implement</h4>A focused worker on Opus, at medium effort for novel work and low effort otherwise.</div>
+    <div data-ws-step><h4>Review</h4>A <i>fresh-context</i> Opus / high reviewer sees only the diff and brief. No author bias.</div>
+    <div data-ws-step><h4>Fix</h4>Sonnet / medium applies only the review findings. At most two fix cycles plus a closing review; still blocking → <b>human</b>. An exhausted loop is never blindly retried as another loop.</div>
   </div>
 </div>
 
@@ -510,15 +541,29 @@
   <div class="ws-grid">${controlsHtml()}</div>
   <p data-econ-prompt></p>
   <button type="button" data-econ-reveal>Reveal selector result</button>
-  <div data-econ-result hidden></div>
-  ${callout("Resolving a real model", "The selector emits a model family (<code>haiku</code>, <code>sonnet</code> or <code>opus</code>) and an effort. Resolve the family to the current model ID (when these prices were checked: " +
+  <div data-econ-result class="ws-enter" hidden></div>
+  ${callout("warn", "Resolving a real model", "The selector, here and in <code>rung</code>, emits a model family (<code>haiku</code>, <code>sonnet</code> or <code>opus</code>) and an effort, never a model ID. Resolve the family to the current model (when these prices were checked: " +
     FAMILIES.map(function (f) { return "<code>" + MODELS[f].id + "</code>"; }).join(", ") +
     "), record the exact model and effort used, and set both explicitly in every delegation. If either silently inherits a default, the plan and the audit disagree with reality.")}
+</div>
+
+<div data-ws-beat>
+  <h3>Run it for real: rung</h3>
+  <p>The explorer above runs the workshop's copy of the rules. <code>rung</code> is the authority: size real blocks with it. Describe each block in a file, then ask for the table.</p>
+  <pre data-ws-copy data-ws-kind="file" data-ws-file="blocks.json">${RUNG_BLOCKS}</pre>
+  <pre data-ws-copy data-ws-kind="shell">rung table --file blocks.json
+rung ladder</pre>
+  <p>This block matches R8.2: P2, ${fam(SONNET, "sonnet")} / medium, next on failure P3. <code>rung ladder</code> prints every profile with its model family, effort and escalation. Claude Code is detected for you; in another terminal add <code>--target claude</code>.</p>
+  <p><b>Escalating.</b> When an attempt fails, do not pick a bigger model by hand. Add one to <code>attempt</code>, say what happened in <code>prior_failure</code>, and select again:</p>
+  <pre data-ws-kind="file" data-ws-file="blocks.json (changed fields)">"attempt": 1, "prior_failure": "validation_failed"</pre>
+  <p>The same block now gets rule R0: P3, ${fam(SONNET, "sonnet")} / high, and a review loop if that fails too.</p>
+  <p><b>Bad input.</b> <code>rung</code> exits with code 2 and names the JSON path of the bad field:</p>
+  <pre data-ws-kind="output">error: $[0].attempt: -1 is below minimum 0</pre>
 </div>
 `;
 
   var economics = {
-    PRICING_URL: PRICING_URL, PRICES_CHECKED: PRICES_CHECKED, MODELS: MODELS, FLEET: FLEET, CALC_DEFAULTS: CALC_DEFAULTS,
+    PRICING_URL: PRICING_URL, PRICES_CHECKED: PRICES_CHECKED, MODELS: MODELS, RUNG_BLOCKS: RUNG_BLOCKS, FLEET: FLEET, CALC_DEFAULTS: CALC_DEFAULTS,
     rates: rates, callCost: callCost, sessionCost: sessionCost, compare: compare, verdict: verdict,
     money: money, priceText: priceText, familyLabel: familyLabel, ratioText: ratioText, hullSvg: hullSvg,
     PRESETS: PRESETS, presetValues: presetValues, descriptorFrom: descriptorFrom, describe: describe, resultView: resultView
@@ -530,7 +575,7 @@
     track: "fleet",
     title: "Model economics & deterministic selection",
     kicker: "Price the context, the calls and the retries; pick the cheapest model whose failure you can detect",
-    minutes: 12,
+    minutes: 15,
     optional: false,
     html: html,
     init: function (root, ws) {
