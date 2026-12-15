@@ -114,7 +114,7 @@ second column is optional. The engine adds the classes in the last column.
 
 | Beat | Optional attributes | What the engine adds |
 | --- | --- | --- |
-| `data-ws-poll` | `data-ws-note` on an option; a `data-ws-poll-reveal` button | `ws-choice` options, a `ws-bar` row per option with `ws-less`, `ws-more` and `ws-tally`, `ws-takeaway` notes, `ws-reset` |
+| `data-ws-poll` | `data-ws-note` on an option; a `data-ws-poll-reveal` button | `ws-choice` options, a `ws-bar` row per option with `ws-less` and `ws-tally`, `ws-takeaway` notes, `ws-announce`, `ws-reset` |
 | `data-ws-quiz` | `data-feedback` on an option | `ws-choice` options, `ws-mark` (tick or cross and a word), `ws-feedback`, `ws-show-answer` |
 | `data-ws-reveal` | none | `ws-toggle` on the button, whose label becomes "Hide" while open |
 | `data-ws-stepper` | an `h4` per step, used as the marker's name | a `ws-stepbar` above the steps (`ws-stepmarks` with a `ws-stepmark` per step, and `ws-stepnav`), `ws-steps` around the steps, `ws-leaving` |
@@ -125,8 +125,10 @@ label: Poll, Check, Predict or Walkthrough.
 - **Keys.** Options are lettered `A`, `B`, `C` in order (`data-ws-key`). While the beat is current,
   the letter chooses that option, so a letter that names an option takes priority over the same
   letter's page shortcut. Keep a poll or quiz to ten options or fewer.
-- **Polls** are a show-of-hands tally. Choosing an option only selects it; the minus and plus
-  buttons count. The notes of the leading option or options appear under the bars. A
+- **Polls** are a show-of-hands tally. Each click on an option, or press of its letter, adds one to
+  it; there is no selected state. The minus button beside a count corrects a miscount and Reset
+  clears them all. An option's accessible name carries its letter, text and count, and each change
+  is announced (`ws-announce`, visually hidden). The notes of the leading option or options appear under the bars. A
   `data-ws-poll-reveal` button hides and shows the tally (`ws-tally-off`).
 - **Steppers** show one step at a time under their controls, all sharing the height of the tallest,
   so keep step lengths close. Where the steps are each about a screen long, add

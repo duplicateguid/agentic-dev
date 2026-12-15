@@ -33,6 +33,7 @@
   var FIRST_CHOICE_CODE = "A".charCodeAt(0);
   var PRESSED = "aria-pressed";
   var LIVE = "aria-live";
+  var TALLY_CLEARED = "Tally cleared";
   var LEAVING = "ws-leaving";
   /* Sent to the current beat before a beat key moves on; see advance(). */
   var ADVANCE_EVENT = "ws:advance";
@@ -163,10 +164,9 @@
     option.classList.add("ws-choice");
     option.setAttribute("data-ws-key", letter);
     option.setAttribute("aria-keyshortcuts", letter);
-    option.setAttribute(PRESSED, "false");
   }
 
-  /* Selects chosen and no other option; null clears the selection. */
+  /* Marks chosen as pressed and no other option; null presses none. Polls have no pressed state. */
   function selectChoice(options, chosen) {
     options.forEach(function (o) { o.setAttribute(PRESSED, String(o === chosen)); });
   }
@@ -184,13 +184,16 @@
     var option = currentChoices()[e.key.toUpperCase().charCodeAt(0) - FIRST_CHOICE_CODE];
     if (!option) { return false; }
     e.preventDefault();
-    option.click();
+    /* A held key is one press, so it adds one vote to a poll. */
+    if (!e.repeat) { option.click(); }
     return true;
   }
 
   /* ---------- poll: a show-of-hands tally ---------- */
 
-  /* Moves the option into a row that holds its minus, count, percentage, plus and bar. */
+  function votesText(n) { return n + (n === 1 ? " vote" : " votes"); }
+
+  /* Moves the option, which adds a vote when clicked, into a row with its minus, count, percentage and bar. */
   function tallyRow(option, onChange) {
     var name = option.textContent.trim();
     var row = make("div", "ws-bar");
@@ -200,12 +203,12 @@
     var track = make("span", "f");
     var fill = document.createElement("i");
     var less = makeButton("ws-less", "−", "One vote fewer: " + name, function () { onChange(-1); });
-    var more = makeButton("ws-more", "+", "One vote more: " + name, function () { onChange(1); });
+    option.addEventListener("click", function () { onChange(1); });
     option.parentNode.insertBefore(row, option);
-    [less, count, more, pct].forEach(function (part) { tally.appendChild(part); });
+    [less, count, pct].forEach(function (part) { tally.appendChild(part); });
     track.appendChild(fill);
     [option, tally, track].forEach(function (part) { row.appendChild(part); });
-    return { row: row, less: less, count: count, pct: pct, fill: fill };
+    return { row: row, option: option, name: name, less: less, count: count, pct: pct, fill: fill };
   }
 
   function takeawayFor(option) {
@@ -226,6 +229,8 @@
       row.pct.textContent = Math.round(share * 100) + "%";
       row.fill.style.setProperty("--p", String(share));
       row.less.disabled = counts[i] === 0;
+      row.option.setAttribute("aria-label",
+        row.option.getAttribute("data-ws-key") + ": " + row.name + ", " + votesText(counts[i]));
     });
     notes.forEach(function (note, i) {
       if (note) { note.hidden = top === 0 || counts[i] !== top; }
@@ -244,29 +249,27 @@
     var counts = opts.map(function () { return 0; });
     opts.forEach(prepareChoice);
     var notes = opts.map(takeawayFor);
+    var status = make("p", "ws-announce");
     var rows = opts.map(function (option, i) {
       return tallyRow(option, function (delta) {
         counts[i] = Math.max(0, counts[i] + delta);
         drawTally(rows, notes, counts);
+        status.textContent = rows[i].name + ": " + votesText(counts[i]);
       });
     });
     var takeaways = make("div", "ws-takeaways");
     takeaways.setAttribute(LIVE, "polite");
+    takeaways.appendChild(status);
     notes.forEach(function (note) { if (note) { takeaways.appendChild(note); } });
     var reset = makeButton("ws-reset", "Reset", "", function () {
       counts = counts.map(function () { return 0; });
-      selectChoice(opts, null);
       drawTally(rows, notes, counts);
+      status.textContent = TALLY_CLEARED;
     });
     var list = rows[0].row.parentNode;
     list.classList.add("ws-bars");
     insertAfter(takeaways, list === el ? rows[rows.length - 1].row : list);
     insertAfter(reset, takeaways);
-    opts.forEach(function (option) {
-      option.addEventListener("click", function () {
-        selectChoice(opts, option.getAttribute(PRESSED) === "true" ? null : option);
-      });
-    });
     wirePollReveal(el);
     drawTally(rows, notes, counts);
   }
@@ -345,6 +348,7 @@
       if (!ok && right) { insertAfter(show, fb); }
     }
     opts.forEach(prepareChoice);
+    selectChoice(opts, null);
     opts.forEach(function (o) { o.addEventListener("click", function () { choose(o); }); });
   }
 

@@ -141,7 +141,7 @@ wording can change freely. Ids start with a digit: use `document.getElementById(
 | `→` / `Space` | Next stage of the current beat's stepper or star map, then next beat |
 | `←` | Previous stage, then previous beat |
 | `0`–`8` | Jump to section 0–8 |
-| `A`, `B`, `C`… | Choose that option in the current beat's poll or quiz |
+| `A`, `B`, `C`… | Choose that option in the current beat's quiz, or add one to it in a poll |
 | `K` | Cycle track filter (All → Pilot → Fleet Commander) |
 | `+` / `-` (or `A+` / `A−`) | Increase / decrease text size |
 | `T` | Toggle light / dark theme |
@@ -200,7 +200,7 @@ Declarative components, wired by the engine:
 | Markup | Behaviour |
 | --- | --- |
 | `[data-ws-beat]` | A keyboard stop (card) |
-| `[data-ws-poll]` + `button[data-ws-option]` (optional `data-ws-note`, `data-ws-poll-reveal` button) | Show-of-hands tally with minus, plus, reset and always-visible bars; the leading option's note shows under them. The reveal button, if present, hides and shows the tally |
+| `[data-ws-poll]` + `button[data-ws-option]` (optional `data-ws-note`, `data-ws-poll-reveal` button) | Show-of-hands tally: each click on an option or press of its letter adds one, with minus, reset and always-visible bars; the leading option's note shows under them. The reveal button, if present, hides and shows the tally |
 | `[data-ws-reveal]` + `button` + `[data-ws-answer]` | "What would you do?" hidden answer |
 | `[data-ws-quiz]` + buttons with `data-correct="true|false"` (optional `data-feedback`) | Instant feedback, shown in one place after the last option so no option moves |
 | `pre[data-ws-copy]` | Copy button (copies the attribute value, or the text) |
