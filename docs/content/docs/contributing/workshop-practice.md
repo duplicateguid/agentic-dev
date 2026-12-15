@@ -26,6 +26,20 @@ from the workshop by doing so.
 
 Everything uses the Python 3 standard library. `practice/README.md` holds the learner instructions.
 
+Learners also need `rung` 0.4.0 or later on their `PATH` and `rung skill install`: section 00 of the
+workshop states it, because the clone's rules ask every session to take its model choices from
+`rung`.
+
+## Practising under the playbook
+
+A learner's clone runs under the playbook: `.claude/rules/`, `.claude/agents/` and
+`.claude/skills/` are tracked links into `playbook/`, so every session loads its five rules and
+has `coordinator`, `block-worker` and `reviewer`. The exercises install nothing. Learners add their
+own files beside the linked ones; a role file must never be named after a playbook agent, because
+saving it into `.claude/agents/` writes through the link and overwrites `playbook/agents/`.
+`tests/test_acts_pilot_basics.py` checks that sections 00 to 02 never ask for a file whose path
+already exists under `.claude/`.
+
 ## Tasks
 
 Run these from the repository root.
