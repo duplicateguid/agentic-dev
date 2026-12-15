@@ -223,6 +223,9 @@ details.ws-drawer summary{cursor:pointer;color:var(--mute);letter-spacing:.04em}
 [data-ws-step]{display:none}[data-ws-step].on{display:block}
 .ws-steps{display:grid;grid-template-columns:minmax(0,1fr)}
 @media screen{.ws-steps > [data-ws-step]{display:block;grid-area:1/1;min-width:0;visibility:hidden;opacity:0}.ws-steps > [data-ws-step].on{visibility:visible;opacity:1}}
+/* A stepper with data-ws-steps="natural" takes the height of the step on show. The step fading out is laid
+   over the incoming one and clipped to it, so it takes no space and spills over nothing. */
+@media screen{[data-ws-steps=natural] .ws-steps{position:relative}[data-ws-steps=natural] .ws-steps > [data-ws-step]:not(.on):not(.ws-leaving){display:none}[data-ws-steps=natural] .ws-steps > [data-ws-step].ws-leaving{position:absolute;inset:0;overflow:hidden}}
 .ws-stepmarks{display:flex;flex-wrap:wrap;gap:.3rem}
 .ws-stepmarks button{min-width:44px;min-height:44px;font-family:var(--mono);border-radius:4px}
 

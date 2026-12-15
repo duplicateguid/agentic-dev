@@ -129,7 +129,8 @@ label: Poll, Check, Predict or Walkthrough.
   buttons count. The notes of the leading option or options appear under the bars. A
   `data-ws-poll-reveal` button hides and shows the tally (`ws-tally-off`).
 - **Steppers** show one step at a time under their controls, all sharing the height of the tallest,
-  so keep step lengths close. They set `data-ws-dir` and fire `ws:step` on each move; see
+  so keep step lengths close. Where the steps are each about a screen long, add
+  `data-ws-steps="natural"` so the stepper takes the height of the step on show. They set `data-ws-dir` and fire `ws:step` on each move; see
   [Workshop motion]({{< relref "workshop-motion" >}}).
 - Nothing is remembered: a reload clears every answer and tally.
 

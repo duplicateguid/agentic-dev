@@ -18,6 +18,9 @@ ANIMATION_RE = re.compile(r"(?<![\w-])animation:([^;}]+)")
 LITERAL_TIME_RE = re.compile(r"(?<![\w.-])\d*\.?\d+m?s\b")
 # The starfield drift is the page's backdrop, not part of the motion layer.
 DRIFT = "ws-drift "
+RING_TIMING = "animation:ws-ring calc(var(--ws-leave) + var(--ws-t)) linear}"
+HTML_RING = ".ws-pulse.on:not(svg *)::after{"
+NATURAL = "[data-ws-steps=natural] .ws-steps"
 STILL = ("animation:none!important", "transition:none!important")
 REDUCED = "@media (prefers-reduced-motion:reduce){"
 SWITCHED_OFF = ":root[data-ws-motion=off] *,"
@@ -119,9 +122,29 @@ class MotionStylesheetTests(unittest.TestCase):
         self.assertIn("stroke-dasharray", line_starting(self.css, ".ws-flow-line{"))
 
     def test_the_pulse_is_a_ring_that_leaves_the_element_opaque(self):
-        self.assertIn("animation:ws-ring ", line_starting(self.css, ".ws-pulse.on::after{"))
-        self.assertIn("animation:ws-ring ", line_starting(self.css, ".ws-pulse.on > .ws-ring{"))
+        for prefix in (HTML_RING, ".ws-pulse.on > .ws-ring{"):
+            with self.subTest(rule=prefix):
+                self.assertIn(RING_TIMING, line_starting(self.css, prefix))
         self.assertNotIn(".ws-pulse.on{", self.css)
+
+    def test_the_ring_fades_and_grows_over_its_whole_run(self):
+        root = line_starting(self.css, ":root{")
+        for token in ("--ws-ring-from:.8;", "--ws-ring-grow:2}"):
+            with self.subTest(token=token):
+                self.assertIn(token, root)
+
+    def test_svg_groups_get_no_pseudo_element_ring(self):
+        rings = [line for line in self.css.splitlines() if "::after" in line and "ws-ring" in line]
+        self.assertEqual(len(rings), 1)
+        self.assertTrue(rings[0].startswith(HTML_RING))
+
+    def test_a_natural_stepper_lays_out_only_the_step_on_show(self):
+        rule = line_starting(self.base, "@media screen{" + NATURAL)
+        for part in (f"{NATURAL}{{position:relative}}",
+                     f"{NATURAL} > [data-ws-step]:not(.on):not(.ws-leaving){{display:none}}",
+                     f"{NATURAL} > [data-ws-step].ws-leaving{{position:absolute;inset:0;overflow:hidden}}"):
+            with self.subTest(part=part):
+                self.assertIn(part, rule)
 
     def test_card_rows_stretch(self):
         self.assertIn("align-items:stretch", line_starting(self.base, ".ws-grid{"))
