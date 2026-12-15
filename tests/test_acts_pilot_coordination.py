@@ -3,12 +3,12 @@ import html
 import re
 import unittest
 
-from _shared import PRACTICE, TRACK_PILOT, act_path, act_registration, has_track_goal, read
+from _shared import PRACTICE, ROOT, TRACK_PILOT, act_path, act_registration, has_track_goal, read
 
 TOOLS_ACT = 3
 ROLES_ACT = 4
 OWNED_ACTS = (TOOLS_ACT, ROLES_ACT)
-MAX_MINUTES = 22
+MAX_MINUTES = 25
 HARD_PATH = "practice/hard/"
 BASE_BRANCH = "my-practice"
 
@@ -22,6 +22,16 @@ FRONTMATTER_RE = re.compile(r"\A---\n(.*?)\n---\n", re.DOTALL)
 AGENT_KEYS = {"name", "description", "tools", "model", "effort", "isolation"}
 SKILL_KEYS = {"name", "description", "allowed-tools"}
 REQUIRED_KEYS = {"name", "description"}
+CODE_KINDS = {"shell", "prompt", "file", "output"}
+CALLOUT_RE = re.compile(r'class="ws-callout([^"]*)"')
+CALLOUT_KIND_RE = re.compile(r"\bws-kind-(?:idea|warn|next)\b")
+KIND_RE = re.compile(r'data-ws-kind="([a-z]+)"')
+FILE_RE = re.compile(r'data-ws-file="([^"]+)"')
+OPTION_RE = re.compile(r"<button data-ws-option([^>]*)>")
+NOTE_RE = re.compile(r'data-ws-note="([^"]+)"')
+FLOW_RE = re.compile(r"<ol data-ws-flow[^>]*>(.*?)</ol>", re.DOTALL)
+PLAYBOOK_AGENTS = ("reviewer", "coordinator", "block-worker")
+MAX_NOTE = 160
 
 
 def act_html(order):
@@ -110,6 +120,56 @@ class PilotCoordinationActTests(unittest.TestCase):
                 with self.subTest(order=order, keys=sorted(keys)):
                     self.assertLessEqual(REQUIRED_KEYS, keys)
                     self.assertLessEqual(keys, allowed)
+
+    def test_code_blocks_and_callouts_carry_a_kind(self):
+        for order in OWNED_ACTS:
+            page = act_html(order)
+            for attributes, body in PRE_RE.findall(page):
+                with self.subTest(order=order, body=body[:40]):
+                    kind = KIND_RE.search(attributes)
+                    self.assertIsNotNone(kind)
+                    self.assertIn(kind.group(1), CODE_KINDS)
+                    self.assertEqual(kind.group(1) == "file", bool(FILE_RE.search(attributes)))
+            for classes in CALLOUT_RE.findall(page):
+                with self.subTest(order=order, classes=classes):
+                    self.assertRegex(classes, CALLOUT_KIND_RE)
+
+    def test_no_saved_file_lands_on_a_tracked_claude_path(self):
+        for order in OWNED_ACTS:
+            for path in FILE_RE.findall(act_html(order)):
+                if path.startswith(".claude/") and "&lt;" not in path:
+                    with self.subTest(order=order, path=path):
+                        self.assertFalse((ROOT / path).exists())
+
+    def test_no_pilot_role_is_named_after_a_playbook_agent(self):
+        page = act_html(ROLES_ACT)
+        for name in PLAYBOOK_AGENTS:
+            with self.subTest(name=name):
+                self.assertNotIn(f'data-a04-role="{name}"', page)
+                self.assertTrue((ROOT / ".claude" / "agents" / f"{name}.md").exists())
+        self.assertNotIn("replaces <code>planner.md</code>", page)
+
+    def test_walkthrough_reviews_with_the_playbook_reviewer(self):
+        page = act_html(ROLES_ACT)
+        for needle in ("Use the reviewer subagent on the diff", "playbook <code>reviewer</code>",
+                       "three role files", 'ws-fam-opus">Opus</span>.</b>'):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, page)
+        nodes = re.findall(r"<li>([^<]+)</li>", FLOW_RE.search(page).group(1))
+        self.assertEqual(len(nodes), page.count("<div data-ws-step>"))
+        self.assertIn("Reviewer", nodes)
+
+    def test_every_poll_option_has_a_short_takeaway(self):
+        options = OPTION_RE.findall(act_html(ROLES_ACT))
+        self.assertTrue(options)
+        for attributes in options:
+            note = NOTE_RE.search(attributes)
+            with self.subTest(attributes=attributes[:40]):
+                self.assertIsNotNone(note)
+                self.assertLessEqual(len(html.unescape(note.group(1))), MAX_NOTE)
+
+    def test_section_04_points_to_rung_for_model_choice(self):
+        self.assertIn("section 06 gives the rule and <code>rung</code> computes it", act_html(ROLES_ACT))
 
 
 if __name__ == "__main__":

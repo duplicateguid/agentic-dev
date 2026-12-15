@@ -20,7 +20,11 @@ const HIGH = "high";
 const OK = "ok";
 const WARN = "warn";
 const INFO = "info";
-const ROLE_NAMES = ["researcher", "planner", "implementer", "reviewer"];
+const ROLE_NAMES = ["researcher", "planner", "implementer"];
+const PLAYBOOK_AGENTS = ["reviewer", "coordinator", "block-worker"];
+const RIGHT = "right";
+const WRONG = "wrong";
+const ENTER = "ws-enter";
 const REQUIRED_KEYS = ["name", "description"];
 const OPTIONAL_KEYS = ["tools", "model", "effort", "isolation"];
 const READ_TOOLS = "Read, Grep, Glob";
@@ -84,8 +88,7 @@ test("role presets use real models with the agreed efforts", () => {
   const cases = [
     ["researcher", HAIKU, LOW, true],
     ["planner", OPUS, MEDIUM, true],
-    ["implementer", SONNET, MEDIUM, false],
-    ["reviewer", OPUS, HIGH, true]
+    ["implementer", SONNET, MEDIUM, false]
   ];
   assert.deepEqual(Object.keys(lib.ROLES), ROLE_NAMES);
   assert.deepEqual(lib.TIERS, [HAIKU, SONNET, OPUS]);
@@ -117,16 +120,17 @@ test("every generated file has name, description and only documented optional ke
   }
 });
 
-test("read-only roles get reading tools, the reviewer also Bash for the diff", () => {
-  const cases = [
-    ["researcher", READ_TOOLS],
-    ["planner", READ_TOOLS],
-    ["implementer", READ_TOOLS],
-    ["reviewer", `${READ_TOOLS}, Bash`]
-  ];
-  for (const [role, expected] of cases) {
+test("read-only roles get reading tools only", () => {
+  for (const role of ROLE_NAMES) {
     const choice = { ...lib.preset(role), readOnly: true };
-    assert.equal(parseAgentFile(lib.renderRole(role, choice)).fields.tools, expected, role);
+    assert.equal(parseAgentFile(lib.renderRole(role, choice)).fields.tools, READ_TOOLS, role);
+  }
+});
+
+test("the builder offers no role named after a playbook agent", () => {
+  for (const name of PLAYBOOK_AGENTS) {
+    assert.equal(name in lib.ROLES, false, name);
+    assert.doesNotMatch(roles.html, new RegExp(`data-a04-role="${name}"`), name);
   }
 });
 
@@ -140,11 +144,11 @@ test("the inspector flags boundary, model and worktree choices", () => {
   const cases = [
     ["implementer", { readOnly: true }, [WARN], /cannot implement/],
     ["planner", { readOnly: false }, [WARN], /should not edit files/],
-    ["reviewer", { model: HAIKU }, [WARN], /Haiku is a risky default/],
+    ["planner", { model: HAIKU }, [WARN], /Haiku is a risky default/],
     ["researcher", { model: OPUS, effort: HIGH }, [INFO], /rarely needs Opus/],
     ["researcher", { model: OPUS, effort: LOW }, [OK], /Looks sound/],
     ["implementer", { isolate: true }, [INFO], /remote's default branch.*no remote, from local HEAD/],
-    ["reviewer", { model: HAIKU, readOnly: false }, [WARN, WARN], /should not edit/]
+    ["planner", { model: HAIKU, readOnly: false }, [WARN, WARN], /should not edit/]
   ];
   for (const [role, change, levels, message] of cases) {
     const found = lib.inspectRole(role, { ...lib.preset(role), ...change });
@@ -183,10 +187,13 @@ test("the builder renders the chosen role and follows its controls", () => {
   assert.equal(parts.preview.textContent, lib.renderRole("researcher", lib.preset("researcher")));
   assert.match(parts.inspect.innerHTML, /Inspector: OK/);
 
-  tabs[3].fire(CLICK);
-  assert.equal(parts.path.textContent, ".claude/agents/reviewer.md");
-  assert.deepEqual([parts.model.value, parts.effort.value, parts.readonly.checked], [OPUS, HIGH, true]);
-  assert.equal(tabs[3].attributes["aria-selected"], "true");
+  assert.ok(parts.preview.classes.has(ENTER));
+  assert.ok(parts.inspect.classes.has(ENTER));
+
+  tabs[1].fire(CLICK);
+  assert.equal(parts.path.textContent, ".claude/agents/planner.md");
+  assert.deepEqual([parts.model.value, parts.effort.value, parts.readonly.checked], [OPUS, MEDIUM, true]);
+  assert.equal(tabs[1].attributes["aria-selected"], "true");
   assert.equal(tabs[0].attributes["aria-selected"], "false");
 
   parts.model.value = HAIKU;
@@ -299,11 +306,12 @@ function sortDom() {
 const optionsOf = (row) => row.children[1].children;
 const feedbackOf = (row) => row.children[2].textContent;
 
+const marksOf = (button) => button.children.map((c) => c.textContent).join("");
+
 test("the card sort scores the first answer only and marks the right one", () => {
   const { root, host, score } = sortDom();
   globalThis.document = { createElement: () => element() };
   tools.init(root);
-  delete globalThis.document;
   assert.equal(host.children.length, 10);
   assert.equal(score.textContent, "0 / 10");
 
@@ -311,6 +319,8 @@ test("the card sort scores the first answer only and marks the right one", () =>
   optionsOf(first)[0].fire(CLICK);
   assert.equal(score.textContent, "1 / 10");
   assert.match(feedbackOf(first), /^✓ /);
+  assert.ok(optionsOf(first)[0].classes.has(RIGHT));
+  assert.equal(marksOf(optionsOf(first)[0]), " ✓ Correct");
   optionsOf(first)[1].fire(CLICK);
   assert.equal(score.textContent, "1 / 10");
 
@@ -318,21 +328,26 @@ test("the card sort scores the first answer only and marks the right one", () =>
   optionsOf(second)[0].fire(CLICK);
   assert.equal(score.textContent, "1 / 10");
   assert.match(feedbackOf(second), /^✗ Skill — /);
-  assert.match(optionsOf(second)[0].style.outline, /--red/);
-  assert.match(optionsOf(second)[1].style.outline, /--green/);
+  const cases = [[optionsOf(second)[0], WRONG, " ✗ Not quite"], [optionsOf(second)[1], RIGHT, " ✓ Correct"]];
+  for (const [button, kind, text] of cases) {
+    assert.ok(button.classes.has(kind), kind);
+    assert.equal(button.className, "ws-choice");
+    assert.equal(marksOf(button), text);
+  }
+  delete globalThis.document;
 });
 
 test("every sort option is the answer to some card", () => {
   const { root, host } = sortDom();
   globalThis.document = { createElement: () => element() };
   tools.init(root);
-  delete globalThis.document;
   const answers = new Set();
   for (const row of host.children) {
     optionsOf(row)[0].fire(CLICK);
-    const marked = optionsOf(row).findIndex((b) => /--green/.test(b.style.outline));
+    const marked = optionsOf(row).findIndex((b) => b.classes.has(RIGHT));
     answers.add(marked);
   }
+  delete globalThis.document;
   assert.equal(answers.size, optionsOf(host.children[0]).length);
 });
 
