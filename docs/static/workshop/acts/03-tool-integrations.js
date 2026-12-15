@@ -13,6 +13,8 @@
     bashPreviewChars: 2000
   };
   var VIA_MCP = "mcp";
+  var VIAS = [VIA_MCP, "cli"];
+  var SERVER_COUNTS = [1, 2, 4];
   var SIZES = [
     { label: "20 rows, 3 fields", chars: 2000 },
     { label: "200 rows, every field", chars: 45000 },
@@ -65,9 +67,10 @@
     ["Block writes to externally owned test folders in one repository.", 3, "A project-level hook enforces it."],
     ["Steps for preparing a quarterly documentation release.", 1, "Niche and occasional: a skill."]
   ];
-  var RIGHT = "right", WRONG = "wrong";
-  var MARKS = { right: "\u2713 Correct", wrong: "\u2717 Not quite" };
   var CHECK_DONE = "✓ Pilot midpoint reached — on to Section 04.";
+  var WRONG_LEAD = "✗ Not quite. Use ";
+  /* The label the engine adds to its own interactive beats; the sort and the checklist are wired here. */
+  var KIND_BADGE = '<span class="ws-kind">Check</span>';
 
   function press(buttons, chosen) {
     buttons.forEach(function (b, i) {
@@ -100,15 +103,6 @@
     render();
   }
 
-  /* Marks a sort option as the quizzes do: a class for the colour plus a tick or cross and a word. */
-  function mark(el, kind) {
-    el.classList.toggle(kind, true);
-    var tag = document.createElement("span");
-    tag.className = "ws-mark";
-    tag.textContent = " " + MARKS[kind];
-    el.appendChild(tag);
-  }
-
   function buildCard(card, index, answer) {
     var row = document.createElement("div");
     row.className = "ws-card a03-sort";
@@ -118,6 +112,7 @@
     opts.className = "ws-options a03-opts";
     var feedback = document.createElement("small");
     feedback.className = "ws-feedback";
+    feedback.setAttribute("aria-live", "polite");
     var done = false;
     OPTS.forEach(function (label, i) {
       var b = document.createElement("button");
@@ -128,9 +123,9 @@
         if (done) { return; }
         done = true;
         var ok = i === card[1];
-        mark(b, ok ? RIGHT : WRONG);
-        if (!ok) { mark(opts.children[card[1]], RIGHT); }
-        feedback.textContent = (ok ? "✓ " : "✗ " + OPTS[card[1]] + " — ") + card[2];
+        Workshop.markOption(b, ok);
+        if (!ok) { Workshop.markOption(opts.children[card[1]], true); }
+        feedback.textContent = (ok ? "✓ " : WRONG_LEAD + OPTS[card[1]] + ": ") + card[2];
         answer(ok);
       });
       opts.appendChild(b);
@@ -150,6 +145,19 @@
     function answer(ok) { if (ok) { right += 1; } show(); }
     CARDS.forEach(function (card, i) { host.appendChild(buildCard(card, i, answer)); });
     show();
+  }
+
+  /* Every text the visualizer can show, so its cards keep the height of the longest. */
+  function resultTexts() {
+    var texts = [];
+    VIAS.forEach(function (via) {
+      SIZES.forEach(function (size) { texts.push(describeResult(via, size.chars).text); });
+    });
+    return texts;
+  }
+
+  function sizerHtml(texts) {
+    return texts.map(function (t) { return '<p aria-hidden="true">' + t + "</p>"; }).join("");
   }
 
   function wireChecklist(root) {
@@ -182,11 +190,12 @@
 .a03-sort p{margin:0 0 .4rem}
 .a03-sort button.ws-choice{display:inline-block;width:auto;padding-left:.8rem}
 .a03-sort button.ws-choice::before{content:none}
-.a03-sort button.ws-choice.right{border-color:var(--green);box-shadow:inset 0 0 0 2px var(--green);background:color-mix(in srgb,var(--green) 18%,var(--panel2))}
-.a03-sort button.ws-choice.wrong{border-color:var(--red);box-shadow:inset 0 0 0 2px var(--red);background:color-mix(in srgb,var(--red) 18%,var(--panel2))}
 .a03-check label{display:block;min-height:44px;padding:.4rem 0}
 .a03-meter{height:10px;background-color:var(--line);overflow:hidden}
-.a03-meter i{display:block;height:100%;background-color:var(--ws-track-pilot);transform-origin:left;transform:scaleX(0);transition:transform .3s}
+.a03-meter i{display:block;height:100%;background-color:var(--ws-track-pilot);transform-origin:left;transform:scaleX(0);transition:transform var(--ws-t) var(--ws-ease)}
+.a03-stack{display:grid;grid-template-columns:minmax(0,1fr)}
+.a03-stack > *{grid-area:1/1;min-width:0}
+.a03-stack > [aria-hidden]{visibility:hidden}
 </style>
 
 <div data-ws-beat>
@@ -260,8 +269,8 @@ Ask only for the fields you need and cap every list.
     <button type="button" aria-pressed="false" data-a03-servers="4">4</button>
   </div>
   <div class="ws-grid">
-    <div class="ws-card">Result in context<div class="a03-meter"><i data-a03-bar></i></div><p data-a03-result aria-live="polite"></p></div>
-    <div class="ws-card">Choosing a tool<p data-a03-overlap aria-live="polite"></p></div>
+    <div class="ws-card">Result in context<div class="a03-meter"><i data-a03-bar></i></div><div class="a03-stack"><p data-a03-result aria-live="polite"></p>${sizerHtml(resultTexts())}</div></div>
+    <div class="ws-card">Choosing a tool<div class="a03-stack"><p data-a03-overlap aria-live="polite"></p>${sizerHtml(SERVER_COUNTS.map(describeOverlap))}</div></div>
   </div>
   <p><small>Row sizes are illustrative and tokens assume about 4 characters each. The limits are Claude Code's defaults for successful text results: an MCP result over 25,000 tokens or 50,000 characters goes to a file (a warning shows above 10,000 tokens, and a server can raise its own tool's character limit); Bash output over about 30,000 characters goes to a file with a short preview.</small></p>
   <div class="ws-callout ws-kind-idea ws-track-pilot"><b class="h">The takeaway</b>The caps are a safety net, not a budget. The costly case is the middle one: big enough to hurt, small enough to stay. Bound the request at the source with a limit, a field list or paging.</div>
@@ -274,14 +283,16 @@ Ask only for the fields you need and cap every list.
   <div data-ws-answer>Run <code>/context all</code> to see what is really filling the window: with schemas deferred, large results are a likelier culprit than idle servers. Ask for bounded output, switch off the servers this task does not need in <code>/mcp</code>, and say in CLAUDE.md which tool searches which system. Where a good CLI exists, replace the server with it and a short skill.</div>
 </div>
 
-<div data-ws-beat>
+<div data-ws-beat class="ws-interactive">
+  ${KIND_BADGE}
   <h3>Exercise: sort the card</h3>
   <p>For each scenario, pick what you would reach for. Your score updates as you go.</p>
   <div data-a03-cards></div>
   <p><b data-a03-score aria-live="polite"></b> <small>(this session only)</small></p>
 </div>
 
-<div data-ws-beat>
+<div data-ws-beat class="ws-interactive">
+  ${KIND_BADGE}
   <h3>Pilot midpoint checkpoint</h3>
   <p>Before you split the work across agents, you should have <b>fixed one bug end to end in a single Claude Code session, with an objective check and your own review of the diff</b>. Tick as you go (not saved — clears on reload):</p>
   <div class="a03-check" data-a03-check>

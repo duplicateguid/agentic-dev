@@ -5,6 +5,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
+const { loadEngine } = require("./helpers/engine-api");
 
 const ACTS = path.join(__dirname, "..", "..", "docs", "static", "workshop", "acts");
 const GENERIC_TIERS = /\b(fast|efficient|balanced|reasoning|model_tier)\b/i;
@@ -25,15 +26,18 @@ const PLAYBOOK_AGENTS = ["reviewer", "coordinator", "block-worker"];
 const RIGHT = "right";
 const WRONG = "wrong";
 const ENTER = "ws-enter";
+const FILE_ATTR = "data-ws-file";
 const REQUIRED_KEYS = ["name", "description"];
 const OPTIONAL_KEYS = ["tools", "model", "effort", "isolation"];
 const READ_TOOLS = "Read, Grep, Glob";
 const VIA_MCP = "mcp";
 const VIA_CLI = "cli";
 
+const { markOption } = loadEngine({});
+
 function loadAct(file) {
   let def = null;
-  globalThis.Workshop = { registerAct: (registered) => { def = registered; } };
+  globalThis.Workshop = { registerAct: (registered) => { def = registered; }, markOption };
   require(path.join(ACTS, file));
   return def;
 }
@@ -54,7 +58,10 @@ function element(attributes = {}) {
     classes: new Set(),
     selectors: {},
     lists: {},
-    classList: { toggle: (name, on) => (on ? el.classes.add(name) : el.classes.delete(name)) },
+    classList: {
+      add: (name) => { el.classes.add(name); },
+      toggle: (name, on) => (on ? el.classes.add(name) : el.classes.delete(name))
+    },
     getAttribute: (name) => (name in el.attributes ? el.attributes[name] : null),
     setAttribute: (name, value) => { el.attributes[name] = String(value); },
     appendChild: (child) => { el.children.push(child); },
@@ -170,7 +177,7 @@ function builderDom() {
   const tabs = ROLE_NAMES.map((role) => element({ "data-a04-role": role }));
   box.lists["[data-a04-role]"] = tabs;
   const parts = {};
-  for (const name of ["model", "effort", "readonly", "isolate", "path", "preview", "inspect"]) {
+  for (const name of ["model", "effort", "readonly", "isolate", "file", "preview", "inspect"]) {
     parts[name] = element();
     box.selectors[`[data-a04-${name}]`] = parts[name];
   }
@@ -182,7 +189,7 @@ function builderDom() {
 test("the builder renders the chosen role and follows its controls", () => {
   const { root, tabs, parts } = builderDom();
   roles.init(root);
-  assert.equal(parts.path.textContent, ".claude/agents/researcher.md");
+  assert.equal(parts.file.attributes[FILE_ATTR], ".claude/agents/researcher.md");
   assert.equal(parts.model.value, HAIKU);
   assert.equal(parts.preview.textContent, lib.renderRole("researcher", lib.preset("researcher")));
   assert.match(parts.inspect.innerHTML, /Inspector: OK/);
@@ -191,7 +198,7 @@ test("the builder renders the chosen role and follows its controls", () => {
   assert.ok(parts.inspect.classes.has(ENTER));
 
   tabs[1].fire(CLICK);
-  assert.equal(parts.path.textContent, ".claude/agents/planner.md");
+  assert.equal(parts.file.attributes[FILE_ATTR], ".claude/agents/planner.md");
   assert.deepEqual([parts.model.value, parts.effort.value, parts.readonly.checked], [OPUS, MEDIUM, true]);
   assert.equal(tabs[1].attributes["aria-selected"], "true");
   assert.equal(tabs[0].attributes["aria-selected"], "false");
@@ -327,7 +334,7 @@ test("the card sort scores the first answer only and marks the right one", () =>
   const second = host.children[1];
   optionsOf(second)[0].fire(CLICK);
   assert.equal(score.textContent, "1 / 10");
-  assert.match(feedbackOf(second), /^✗ Skill — /);
+  assert.match(feedbackOf(second), /^✗ Not quite\. Use Skill: Long and only sometimes needed/);
   const cases = [[optionsOf(second)[0], WRONG, " ✗ Not quite"], [optionsOf(second)[1], RIGHT, " ✓ Correct"]];
   for (const [button, kind, text] of cases) {
     assert.ok(button.classes.has(kind), kind);
@@ -335,6 +342,34 @@ test("the card sort scores the first answer only and marks the right one", () =>
     assert.equal(marksOf(button), text);
   }
   delete globalThis.document;
+});
+
+test("each card announces its feedback politely", () => {
+  const { root, host } = sortDom();
+  globalThis.document = { createElement: () => element() };
+  tools.init(root);
+  for (const row of host.children) {
+    assert.equal(row.children[2].getAttribute("aria-live"), "polite");
+  }
+  delete globalThis.document;
+});
+
+test("the card sort takes its marks and mark styles from the engine", () => {
+  assert.doesNotMatch(tools.html, /button\.ws-choice\.(right|wrong)/);
+  assert.match(tools.html, /\.a03-sort button\.ws-choice::before\{content:none\}/);
+  assert.match(tools.html, /\.a03-sort button\.ws-choice\{[^}]*width:auto/);
+});
+
+test("the card sort and the checklist carry the engine's kind label", () => {
+  for (const title of ["Exercise: sort the card", "Pilot midpoint checkpoint"]) {
+    const beat = `<div data-ws-beat class="ws-interactive">\n  <span class="ws-kind">Check</span>\n  <h3>${title}</h3>`;
+    assert.ok(tools.html.includes(beat), title);
+  }
+});
+
+test("the role builder names its file only in the code block's header", () => {
+  assert.match(roles.html, /data-ws-file="\.claude\/agents\/researcher\.md" data-a04-file>/);
+  assert.doesNotMatch(roles.html, /data-a04-path|&lt;role&gt;\.md/);
 });
 
 test("every sort option is the answer to some card", () => {
@@ -366,4 +401,50 @@ test("the midpoint checklist reports progress and completion", () => {
     box.fire(CHANGE);
   }
   assert.match(status.textContent, /Pilot midpoint reached/);
+});
+
+const unescapeAttr = (text) => text.replace(/&lt;/g, "<").replace(/&quot;/g, "\"").replace(/&amp;/g, "&");
+const longestLines = (text) => text.split("\n").length;
+
+test("the role preview reserves the height of every role's longest file", () => {
+  const sizers = [...roles.html.matchAll(/data-a04-size="([^"]*)"><\/code>/g)].map((m) => unescapeAttr(m[1]));
+  assert.equal(sizers.length, ROLE_NAMES.length);
+  ROLE_NAMES.forEach((role, i) => {
+    assert.equal(sizers[i], lib.renderRole(role, { ...lib.preset(role), readOnly: true, isolate: true }), role);
+    for (const isolate of [true, false]) {
+      assert.ok(longestLines(lib.renderRole(role, { ...lib.preset(role), isolate })) <= longestLines(sizers[i]), role);
+    }
+  });
+});
+
+test("the inspector reserves the height of every set of findings", () => {
+  const { root, tabs, parts } = builderDom();
+  roles.init(root);
+  const reserved = (html) => roles.html.includes(`<div aria-hidden="true">${html}</div>`);
+  for (const [i] of ROLE_NAMES.entries()) {
+    tabs[i].fire(CLICK);
+    for (const model of lib.TIERS) {
+      for (const effort of lib.EFFORTS) {
+        for (const flags of [[false, false], [false, true], [true, false], [true, true]]) {
+          parts.model.value = model;
+          parts.effort.value = effort;
+          [parts.readonly.checked, parts.isolate.checked] = flags;
+          parts.model.fire(CHANGE);
+          assert.ok(reserved(parts.inspect.innerHTML), parts.inspect.innerHTML);
+        }
+      }
+    }
+  }
+});
+
+test("the visualizer's cards reserve every text they can show", () => {
+  const texts = [VIA_MCP, VIA_CLI].flatMap((via) => SIZES.map((size) => describeResult(via, size.chars).text))
+    .concat([1, 2, 4].map(describeOverlap));
+  for (const text of texts) {
+    assert.ok(tools.html.includes(`<p aria-hidden="true">${text}</p>`), text);
+  }
+});
+
+test("the result meter moves on the shared tokens", () => {
+  assert.match(tools.html, /transition:transform var\(--ws-t\) var\(--ws-ease\)\}/);
 });

@@ -46,7 +46,7 @@ Use the variables, never literal colours, so a section follows both themes.
 | `--star` | `#cfe3ff` | not used | Starfield |
 | `--panel-lift` | `#121f31` | `#fff` | The current beat's lifted panel |
 | `--current` | `#e6f0fc` | `#1d2b3e` | The current beat's bar and edge (neutral, never amber) |
-| `--lift` | `none` | soft shadow | Lifts beats from the page |
+| `--lift` | `0 0 #0000` (no visible shadow) | soft shadow | Lifts beats from the page. Never `none`: it sits inside a shadow list, which `none` would invalidate |
 | `--chip` | `#17253a` | `#e6edf7` | Inline code chips |
 | `--head` | `#1a2940` | `#dbe5f2` | Table header rows and code header bars |
 | `--row` | `#0e1828` | `#f1f5fa` | Alternate table rows |
@@ -114,10 +114,10 @@ second column is optional. The engine adds the classes in the last column.
 
 | Beat | Optional attributes | What the engine adds |
 | --- | --- | --- |
-| `data-ws-poll` | `data-ws-note` on an option; a `data-ws-poll-reveal` button | `ws-choice` options, a `ws-bar` row per option with `ws-less`, `ws-more` and `ws-tally`, `ws-takeaway` notes, `ws-reset` |
+| `data-ws-poll` | `data-ws-note` on an option; a `data-ws-poll-reveal` button | `ws-choice` options, a `ws-bar` row per option with `ws-less` and `ws-tally`, `ws-takeaway` notes, `ws-announce`, `ws-reset` |
 | `data-ws-quiz` | `data-feedback` on an option | `ws-choice` options, `ws-mark` (tick or cross and a word), `ws-feedback`, `ws-show-answer` |
 | `data-ws-reveal` | none | `ws-toggle` on the button, whose label becomes "Hide" while open |
-| `data-ws-stepper` | an `h4` per step, used as the marker's name | `ws-stepmarks` with a `ws-stepmark` per step, `ws-stepnav`, `ws-leaving` |
+| `data-ws-stepper` | an `h4` per step, used as the marker's name | a `ws-stepbar` above the steps (`ws-stepmarks` with a `ws-stepmark` per step, and `ws-stepnav`), `ws-steps` around the steps, `ws-leaving` |
 
 A beat with one of these also gets `ws-interactive` (a track-coloured top edge) and a `ws-kind`
 label: Poll, Check, Predict or Walkthrough.
@@ -125,10 +125,14 @@ label: Poll, Check, Predict or Walkthrough.
 - **Keys.** Options are lettered `A`, `B`, `C` in order (`data-ws-key`). While the beat is current,
   the letter chooses that option, so a letter that names an option takes priority over the same
   letter's page shortcut. Keep a poll or quiz to ten options or fewer.
-- **Polls** are a show-of-hands tally. Choosing an option only selects it; the minus and plus
-  buttons count. The notes of the leading option or options appear under the bars. A
+- **Polls** are a show-of-hands tally. Each click on an option, or press of its letter, adds one to
+  it; there is no selected state. The minus button beside a count corrects a miscount and Reset
+  clears them all. An option's accessible name carries its letter, text and count, and each change
+  is announced (`ws-announce`, visually hidden). The notes of the leading option or options appear under the bars. A
   `data-ws-poll-reveal` button hides and shows the tally (`ws-tally-off`).
-- **Steppers** set `data-ws-dir` and fire `ws:step` on each move; see
+- **Steppers** show one step at a time under their controls, all sharing the height of the tallest,
+  so keep step lengths close. Where the steps are each about a screen long, add
+  `data-ws-steps="natural"` so the stepper takes the height of the step on show. They set `data-ws-dir` and fire `ws:step` on each move; see
   [Workshop motion]({{< relref "workshop-motion" >}}).
 - Nothing is remembered: a reload clears every answer and tally.
 
@@ -147,6 +151,10 @@ row `<th scope="row">`. Zebra rows, hover, the header row and print need no extr
 header row is a row of `<th>` without `scope="row"`.
 
 ## Type and measure
+
+Buttons, selects and inputs inherit the page font, so they follow the text size. Buttons are set
+slightly smaller than body text. At 820px and narrower, a heading's `#` link sits after the
+heading text instead of in the left margin.
 
 Prose, lists and callouts stop near 90 characters a line; tables, grids, code blocks and
 `[data-ws-flow]` diagrams use the whole stage. Beat titles (`h3`) are 1.45rem and `h4` is
@@ -179,8 +187,12 @@ hairlines. Do not clip buttons or links, because `clip-path` also clips their fo
 
 The starfield is a single pseudo-element on `body` that drifts by one 400px tile in a loop. Under
 `prefers-reduced-motion: reduce` it is removed, transitions are turned off and any other animation,
-including section-local ones, jumps to its end state. Print output omits the starfield and the
-page chrome.
+including section-local ones, jumps to its end state.
+
+Print output omits the starfield, the page chrome and the step controls (every `.ws-stepbar`, so
+put a hand-built widget's controls in one). It shows every step and answer, marks each quiz's
+correct option with a tick and the word Correct, and prints each poll option's `data-ws-note`
+under the option.
 
 ## Contrast
 

@@ -9,7 +9,7 @@ Workshop.registerAct({
   minutes: 10,
   optional: false,
   html: String.raw`
-<div data-ws-beat data-ws-stepper>
+<div data-ws-beat data-ws-stepper data-ws-steps="natural">
   <h3>Capstone: a story fleet on practice/story/</h3>
   <p><code>practice/story/</code> holds a three-task story for a gift counter (read its <code>README.md</code>). No task is hard on its own. What you practise is the shape: two tasks run side by side, the third has to wait until one of them is in its base tree, and the results are integrated and proved. Run it with the playbook's roles: a planning session, the <code>coordinator</code>, up to two <code>block-worker</code>s and the <code>reviewer</code>. Done means <code>task practice:test-story</code> passes on the integration branch, with evidence for every block and a clean <code>rung audit</code>.</p>
   <ol data-ws-flow>

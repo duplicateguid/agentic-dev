@@ -225,6 +225,8 @@
   var CUSTOM_PROMPT = "Custom descriptor: predict, then reveal.";
   var NOT_LOADED = "Selector not loaded (assets/selector.js, data/rules.js, data/schema.js).";
   var REJECTED = "Rejected as invalid input: ";
+  var JOIN = "; ";
+  var REVEAL_LABEL = "Reveal selector result", HIDE_LABEL = "Hide";
 
   function controlsHtml() {
     return Object.keys(FIELDS).map(function (k) {
@@ -235,6 +237,15 @@
 
   function presetsHtml() {
     return PRESETS.map(function (p, i) { return '<button type="button" data-econ-p="' + i + '">' + p[0] + "</button>"; }).join("");
+  }
+
+  function promptHtml(i) { return "<b>Predict:</b> " + PRESETS[i][2]; }
+
+  /* Hidden copies of every preset prompt and the custom one, so the prompt keeps one height. */
+  function promptSizers() {
+    return PRESETS.map(function (p, i) { return promptHtml(i); }).concat(CUSTOM_PROMPT).map(function (text) {
+      return '<p aria-hidden="true">' + text + "</p>";
+    }).join("");
   }
 
   /* ---------- selector explorer helpers (pure) ---------- */
@@ -281,6 +292,85 @@
     return { html: describe(result) };
   }
 
+  /* ---------- the longest result, part by part (pure) ---------- */
+
+  function longest(texts) {
+    return texts.reduce(function (a, b) { return b.length > a.length ? b : a; }, "");
+  }
+
+  function fill(template, key, value) { return template.replace("{" + key + "}", value); }
+
+  /* The profile whose model and effort print longest. */
+  function widestOf(rules, profiles) {
+    var printed = profiles.map(function (p) {
+      var e = rules.ladder[p];
+      return { family: e.model_family, effort: e.effort, text: familyLabel(e.model_family) + e.effort };
+    });
+    var text = longest(printed.map(function (p) { return p.text; }));
+    return printed.filter(function (p) { return p.text === text; })[0];
+  }
+
+  /* The longest reason of a rule that delegates, with the notes an override and an escalation append. */
+  function longestWhy(rules, profile) {
+    var esc = rules.escalation;
+    var echo = " (novelty=" + longest(FIELDS.novelty) + ", spec_precision=" + longest(FIELDS.spec_precision) +
+      ", verifier=" + longest(FIELDS.verifier) + ")";
+    var override = JOIN + fill(longest([rules.override.profile_note, esc.override_note]), "profile", profile);
+    var attempts = String(esc.max_attempt - 1);
+    var escalated = longest([fill(esc.loop_escalation_note, "attempt", attempts),
+      "escalated " + attempts + " step(s) after failure"]);
+    return longest(rules.rules.filter(function (r) { return r.then.pattern !== "refine_spec"; }).map(function (r) {
+      var skipped = rules.override.single_skips.indexOf(r.id) !== -1;
+      return r.why + (r.echo_inputs ? echo : "") + (skipped ? "" : override);
+    })) + JOIN + escalated;
+  }
+
+  /* The longest reason of a result that delegates nothing. */
+  function longestStopWhy(rules) {
+    var esc = rules.escalation;
+    var refusals = rules.rules.filter(function (r) { return r.then.pattern === "refine_spec"; })
+      .map(function (r) { return r.why; });
+    return longest(refusals.concat(esc.ambiguity_why, esc.exhausted_why, esc.off_ladder_why, esc.loop_exhausted_why));
+  }
+
+  /* One made-up result per shape (single model, review loop, no delegation), each part at its longest.
+     No rule produces these exactly; they bound what describe() can print. */
+  function longestResults(rules) {
+    var profiles = Object.keys(rules.ladder);
+    var profile = longest(profiles);
+    var widest = widestOf(rules, profiles);
+    var effort = longest(rules.effort_order);
+    var family = longest(FAMILIES);
+    var rule = rules.override.rule + "(" + longest(rules.rules.map(function (r) { return r.id; })) + ")";
+    var unit = longest(["child_session", "task_agent"]);
+    var why = longestWhy(rules, profile);
+    var next = longest(profiles.concat("human", "review_loop"));
+    var tokens = longest(FIELDS.est_context_tokens);
+    var context = " Context " + tokens + " exceeds " + rules.families.haiku.higher_price_over +
+      " tokens (higher " + HAIKU + " price tier).";
+    var loop = rules.patterns.review_loop;
+    var coordinator = widestOf(rules, [loop.coordinator_profile]);
+    var steps = [["implement", Object.keys(loop.implement.by_novelty).map(function (k) { return loop.implement.by_novelty[k]; })],
+      ["review", [loop.review.profile]], ["fix", [loop.fix.profile]]].map(function (s) {
+      var w = widestOf(rules, s[1]);
+      return { step: s[0], model_family: w.family, effort: w.effort };
+    });
+    return [{
+      rule: rule, pattern: "decompose", profile: profile, model_family: widest.family, effort: effort, unit: unit,
+      rationale: family + "-" + effort + " (" + profile + ") via " + rule + ": " + why + "." + context,
+      requires_independent_review: true, next_on_failure: next
+    }, {
+      rule: rule, pattern: "review_loop", unit: unit,
+      coordinator: { model_family: coordinator.family, effort: coordinator.effort }, steps: steps,
+      rationale: "review_loop (" + loop.persona + " " + family + "-" + effort + ") via " + rule + ": " + why +
+        JOIN + loop.why + ".",
+      requires_independent_review: true, next_on_failure: "human"
+    }, {
+      rule: rule, pattern: "refine_spec",
+      rationale: "refine_spec via " + rule + ": " + longestStopWhy(rules) + "."
+    }];
+  }
+
   /* ---------- DOM wiring ---------- */
 
   function initCalc(box) {
@@ -314,33 +404,64 @@
     render();
   }
 
+  function selectView(ws, values) {
+    return resultView(ws && ws.select ? ws.select(descriptorFrom(values)) : null);
+  }
+
+  /* The result box is as tall as the longest result the rules can produce, before and after revealing. */
+  function sizeResult(box, ws) {
+    var rules = ws && ws.select && window.WORKSHOP_RULES;
+    var results = rules ? longestResults(rules) : [];
+    box.querySelector("[data-econ-sizes]").innerHTML = results.map(function (r) {
+      return "<div>" + describe(r) + "</div>";
+    }).join("");
+  }
+
+  /* The line above the result. An edited descriptor has nothing left to predict once the result is open. */
+  function promptFor(preset, open) {
+    if (preset !== null) { return promptHtml(preset); }
+    return open ? "" : CUSTOM_PROMPT;
+  }
+
+  function showResult(out, view) {
+    if (view.html) { out.innerHTML = view.html; } else { out.textContent = view.text; }
+  }
+
+  /* Closed, the explorer asks for a prediction; open, the result follows every preset and field change. */
   function initExplorer(box, ws) {
     if (!box) { return; }
     var out = box.querySelector("[data-econ-result]");
     var prompt = box.querySelector("[data-econ-prompt]");
+    var toggle = box.querySelector("[data-econ-reveal]");
     var selects = box.querySelectorAll("[data-econ-f]");
-    function hide() { out.hidden = true; }
+    var preset = 0, open = false;
+    function selected() {
+      var d = {};
+      selects.forEach(function (s) { d[s.dataset.econF] = s.value; });
+      return d;
+    }
+    function render() {
+      out.hidden = !open;
+      toggle.textContent = open ? HIDE_LABEL : REVEAL_LABEL;
+      toggle.setAttribute("aria-expanded", String(open));
+      prompt.innerHTML = promptFor(preset, open);
+      if (open) { showResult(out, selectView(ws, selected())); }
+    }
     function applyPreset(i) {
       var d = presetValues(i);
       selects.forEach(function (s) { s.value = d[s.dataset.econF]; });
-      prompt.innerHTML = "<b>Predict:</b> " + PRESETS[i][2];
-      hide();
-    }
-    function reveal() {
-      var d = {};
-      selects.forEach(function (s) { d[s.dataset.econF] = s.value; });
-      var view = resultView(ws && ws.select ? ws.select(descriptorFrom(d)) : null);
-      out.hidden = false;
-      if (view.html) { out.innerHTML = view.html; } else { out.textContent = view.text; }
+      preset = i;
+      render();
     }
     box.querySelectorAll("[data-econ-p]").forEach(function (b) {
       b.addEventListener("click", function () { applyPreset(+b.dataset.econP); });
     });
     selects.forEach(function (s) {
-      s.addEventListener("change", function () { prompt.textContent = CUSTOM_PROMPT; hide(); });
+      s.addEventListener("change", function () { preset = null; render(); });
     });
-    box.querySelector("[data-econ-reveal]").addEventListener("click", reveal);
+    toggle.addEventListener("click", function () { open = !open; render(); });
     applyPreset(0);
+    sizeResult(box, ws);
   }
 
   /* ---------- calculator controls and worked numbers ---------- */
@@ -395,8 +516,8 @@
   }], null, 2);
 
   var STYLE = String.raw`<style>
-.econ-hulls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.8rem;align-items:end;margin:.6rem 0}
-.econ-hull{margin:0;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;gap:.4rem}
+.econ-hulls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.8rem;align-items:stretch;margin:.6rem 0}
+.econ-hull{margin:0;min-width:0;display:flex;flex-direction:column;justify-content:flex-start;gap:.4rem}
 .econ-hull svg{display:block;width:100%;height:auto;color:var(--fam,var(--ws-track,var(--accent)))}
 .econ-hull .econ-hull-sea{fill:none;stroke:currentColor;stroke-width:1.5;opacity:.45}
 .econ-hull-body{opacity:.9}
@@ -407,6 +528,9 @@
 [data-econ-calc] .ws-card,[data-econ-explorer] .ws-card{min-width:0}
 @container (max-width:52rem){.econ-hulls{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @container (max-width:24rem){.econ-hulls{grid-template-columns:1fr}}
+.econ-stack,[data-econ-sizes]{display:grid;grid-template-columns:minmax(0,1fr)}
+.econ-stack > *,[data-econ-sizes] > *{grid-area:1/1;min-width:0}
+[data-econ-sizes],.econ-stack > [aria-hidden]{visibility:hidden}
 </style>`;
 
   var html = STYLE + String.raw`
@@ -539,9 +663,9 @@
   <p>These five blocks come from decomposing one multi-task story. Pick a preset, <b>predict</b> the profile and rule, then reveal. Change any field afterwards to see what flips the result. This runs the workshop's selector rules, not a mock.</p>
   <div class="ws-options">${presetsHtml()}</div>
   <div class="ws-grid">${controlsHtml()}</div>
-  <p data-econ-prompt></p>
-  <button type="button" data-econ-reveal>Reveal selector result</button>
-  <div data-econ-result class="ws-enter" hidden></div>
+  <div class="econ-stack"><p data-econ-prompt></p>${promptSizers()}</div>
+  <button type="button" data-econ-reveal>${REVEAL_LABEL}</button>
+  <div class="econ-stack"><div data-econ-result class="ws-enter" hidden></div><div data-econ-sizes aria-hidden="true"></div></div>
   ${callout("warn", "Resolving a real model", "The selector, here and in <code>rung</code>, emits a model family (<code>haiku</code>, <code>sonnet</code> or <code>opus</code>) and an effort, never a model ID. Resolve the family to the current model (when these prices were checked: " +
     FAMILIES.map(function (f) { return "<code>" + MODELS[f].id + "</code>"; }).join(", ") +
     "), record the exact model and effort used, and set both explicitly in every delegation. If either silently inherits a default, the plan and the audit disagree with reality.")}

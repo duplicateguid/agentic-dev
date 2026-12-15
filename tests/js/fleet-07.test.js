@@ -14,6 +14,7 @@ const FWD = "fwd";
 const REV = "rev";
 const STEP_EVENT = "ws:step";
 const STAGE_COUNT = 9;
+const LEAVING = "ws-leaving";
 const SONNET_MEDIUM = "Sonnet / medium";
 const LAYOUTS = ["wide", "tall"];
 /* The beat's content box on a 390px phone, in CSS pixels. */
@@ -29,11 +30,12 @@ const data = map.data;
 
 function mountStarMap() {
   const parts = {};
-  ["map", "caption", "count", "prev", "next"].forEach((k) => { parts["[data-f7-" + k + "]"] = element(); });
+  ["map", "captions", "live", "count", "prev", "next"].forEach((k) => { parts["[data-f7-" + k + "]"] = element(); });
   const nodes = data.nodes.map((n) => element({ [NODE]: n.id }));
   const routes = data.routes.map((r) => element({ [ROUTE]: map.routeKey(r) }));
   const heads = data.routes.flatMap((r) => ["end", "start"].map((end) => element({ [HEAD]: map.routeKey(r), [END]: end })));
-  const lists = { ["[" + NODE + "]"]: nodes, ["[" + ROUTE + "]"]: routes, ["[" + HEAD + "]"]: heads };
+  const captions = data.stages.map(() => element());
+  const lists = { "[data-f7-stage]": captions, ["[" + NODE + "]"]: nodes, ["[" + ROUTE + "]"]: routes, ["[" + HEAD + "]"]: heads };
   const events = [];
   const box = element();
   box.querySelector = (s) => parts[s];
@@ -43,14 +45,16 @@ function mountStarMap() {
   const has = (els, cls) => els.filter((el) => el.classes.has(cls));
   const snapshot = () => ({
     count: parts["[data-f7-count]"].textContent,
-    caption: parts["[data-f7-caption]"].textContent,
+    caption: parts["[data-f7-live]"].textContent,
+    shown: captions.flatMap((el, i) => (el.classes.has("on") ? [i] : [])),
     nodes: lit(nodes, NODE),
     routes: lit(routes, ROUTE),
     reversed: has(routes, "ws-flow-rev").map((el) => el.getAttribute(ROUTE)).sort(),
     heads: has(heads, "on").map((el) => el.getAttribute(HEAD) + ":" + el.getAttribute(END)).sort(),
     hidden: has(heads, "f7-hidden").length
   });
-  return { parts, box, events, snapshot, press: (k, times) => { for (let i = 0; i < times; i++) { parts["[data-f7-" + k + "]"].click(); } } };
+  const leaving = () => captions.flatMap((el, i) => (el.classes.has(LEAVING) ? [i] : []));
+  return { parts, box, events, captions, leaving, snapshot, press: (k, times) => { for (let i = 0; i < times; i++) { parts["[data-f7-" + k + "]"].click(); } } };
 }
 
 /* The bounding box of every arrowhead polygon in a rendered layout. */
@@ -76,7 +80,7 @@ function textBox(x, baseline, size, text) {
 
 /* The estimated box of every star's label and sub-label. */
 function textBoxes(svg) {
-  const stars = svg.matchAll(/translate\((\d+) (\d+)\)"><circle r="9"><\/circle><text y="(-?\d+)">([^<]*)<\/text><text class="f7-sub" y="(\d+)">([^<]*)<\/text>/g);
+  const stars = svg.matchAll(/translate\((\d+) (\d+)\)"><circle r="9"><\/circle><text y="(-?\d+)">([^<]*)<\/text><text class="f7-sub[^"]*" y="(\d+)">([^<]*)<\/text>/g);
   return Array.from(stars).flatMap(([, x, y, labelY, label, subY, sub]) => [
     textBox(Number(x), Number(y) + Number(labelY), LABEL_SIZE, label),
     textBox(Number(x), Number(y) + Number(subY), SUB_SIZE, sub)
@@ -221,15 +225,137 @@ test("arrowheads stay inside each layout and never collide with a star label", (
   }
 });
 
-test("the map's motion uses the shared classes and slides its caption", () => {
+test("the map's lit colours and opacity use their own durations and the caption fades through", () => {
+  const colour = "var(--ws-colour) var(--ws-ease)";
+  assert.ok(fleets.html.includes(".f7-route{stroke:var(--line);stroke-width:2;stroke-dasharray:4 6;transition:stroke " + colour + "}"));
+  assert.ok(fleets.html.includes(".f7-head{fill:var(--line);transition:fill " + colour + "}"));
+  assert.ok(fleets.html.includes("transition:fill " + colour + ",stroke " + colour + ",opacity var(--ws-t) var(--ws-ease)}"));
+  assert.doesNotMatch(fleets.html, /(transition|animation):[^;}]*\d*\.?\d+m?s\b/);
   assert.match(fleets.html, /class="ws-callout ws-kind-idea ws-track-fleet ws-enter" data-f7-caption/);
-  assert.match(fleets.html, /\[data-f7-starmap\]\[data-ws-dir\] \[data-f7-caption\]\.f7-slide\{animation:ws-slide-in /);
+  assert.match(fleets.html, /\.f7-captions > div\.on\{animation:ws-slide-in var\(--ws-t\) var\(--ws-ease\) var\(--ws-leave\) backwards\}/);
+  assert.match(fleets.html, /\.f7-captions > div\.ws-leaving\{visibility:visible;transition:opacity var\(--ws-leave\) var\(--ws-ease-leave\)\}/);
   assert.doesNotMatch(fleets.html, /\.f7-route\.on\{[^}]*stroke-dasharray/);
+});
+
+test("model labels carry their family's colour and mark, other labels neither", () => {
+  const families = { plan: ["opus", "\u25C6"], coord: ["sonnet", "\u25A0"], rev: ["opus", "\u25C6"] };
+  for (const layout of layoutsOf(map.render(data))) {
+    for (const node of data.nodes) {
+      const [family, mark] = families[node.id] || [];
+      const classes = family ? "f7-sub f7-model ws-fam-" + family : "f7-sub";
+      const line = '<text class="' + classes + '" y="33">' + (mark ? mark + " " : "") + map.escapeText(node.sub) + "</text>";
+      assert.ok(layout.svg.includes(line), layout.name + " " + node.id);
+    }
+    assert.equal((layout.svg.match(/f7-model/g) || []).length, Object.keys(families).length, layout.name);
+  }
+  assert.match(fleets.html, /\.f7-star text\.f7-model\{fill:var\(--fam\);/);
+});
+
+test("labels are outlined in the background colour, over the routes", () => {
+  assert.match(fleets.html, /\.f7-star text\{[^}]*paint-order:stroke;stroke:var\(--panel2\);stroke-width:6px;/);
+  for (const layout of layoutsOf(map.render(data))) {
+    assert.ok(layout.svg.lastIndexOf("<line") < layout.svg.indexOf("<text"), layout.name);
+  }
+});
+
+test("print lists every stage's caption, numbered, under the map", () => {
+  const print = fleets.html.split("\n").find((line) => line.trim().startsWith("@media print{"));
+  assert.match(print, /\.f7-captions\{display:block;/);
+  assert.match(print, /\.f7-captions > div\{display:list-item;list-style:decimal;visibility:visible;opacity:1\}/);
+});
+
+test("every stage's caption shares one cell, so the caption keeps the longest one's height", () => {
+  const view = mountStarMap();
+  const html = view.parts["[data-f7-captions]"].innerHTML;
+  assert.equal((html.match(/<div data-f7-stage>/g) || []).length, STAGE_COUNT);
+  data.stages.forEach((stage) => assert.ok(html.includes(map.escapeText(stage.text))));
+  assert.match(fleets.html, /\.f7-captions\{display:grid;/);
+  assert.match(fleets.html, /\.f7-captions > div\{grid-area:1\/1;[^}]*visibility:hidden;opacity:0\}/);
+  assert.match(fleets.html, /data-f7-live aria-live="polite"/);
+});
+
+function withMotion(t, enabled) {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  globalThis.window.WorkshopMotion = { enabled: () => enabled };
+  t.after(() => { delete globalThis.window.WorkshopMotion; });
+}
+
+test("the outgoing caption leaves until its transition ends or the fallback runs", (t) => {
+  withMotion(t, true);
+  const view = mountStarMap();
+  assert.deepEqual(view.leaving(), [], "nothing leaves on the first paint");
+  view.press("next", 1);
+  assert.deepEqual(view.leaving(), [0]);
+  const first = view.captions[0];
+  first.handlers.transitionend({ target: {} });
+  assert.deepEqual(view.leaving(), [0], "a child's transition does not end the leave");
+  first.handlers.transitionend({ target: first });
+  assert.deepEqual(view.leaving(), []);
+  view.press("next", 1);
+  t.mock.timers.tick(200);
+  assert.deepEqual(view.leaving(), []);
+});
+
+test("fast clicks leave one caption shown and none stuck leaving", (t) => {
+  withMotion(t, true);
+  const view = mountStarMap();
+  view.press("next", 5);
+  assert.deepEqual(view.snapshot().shown, [5]);
+  assert.deepEqual(view.leaving(), [4]);
+  t.mock.timers.tick(200);
+  assert.deepEqual(view.leaving(), []);
+});
+
+test("a click past the end does not restart the caption", (t) => {
+  withMotion(t, true);
+  const view = mountStarMap();
+  view.press("prev", 1);
+  assert.deepEqual(view.leaving(), []);
+  assert.deepEqual(view.snapshot().shown, [0]);
+});
+
+test("with motion off no caption is marked as leaving", (t) => {
+  withMotion(t, false);
+  const view = mountStarMap();
+  view.press("next", 1);
+  assert.deepEqual(view.leaving(), []);
+  assert.deepEqual(view.snapshot().shown, [1]);
+});
+
+test("the star map's controls sit above the map with a stepper's classes and order", () => {
+  const controls = '<div class="ws-stepbar"><div class="ws-stepnav"><button type="button" data-f7-prev>← Back</button>' +
+    '<span class="ws-steppos mono" data-f7-count></span><button type="button" data-f7-next>Next →</button></div></div>';
+  const at = (needle) => fleets.html.indexOf(needle);
+  assert.ok(at(controls) > 0);
+  assert.ok(at(controls) < at("<div data-f7-map>"), "controls come first");
+  assert.ok(at("<div data-f7-map>") < at("data-f7-caption>"), "the caption stays under the map");
+  assert.match(fleets.html, /\[data-f7-starmap\] \.ws-stepnav\{display:flex;/);
+});
+
+test("lighting a route changes its colour only, never its width", () => {
+  assert.match(fleets.html, /\.f7-route\{[^}]*stroke-width:2;/);
+  assert.match(fleets.html, /\.f7-route\.on\{stroke:var\(--ws-track-fleet\)\}/);
 });
 
 test("a narrow beat swaps the landscape map for the portrait one", () => {
   assert.match(fleets.html, /\.f7-map\.f7-tall\{display:none\}/);
   assert.match(fleets.html, /@container \(max-width:34rem\)\{\.f7-map\.f7-wide\{display:none\}\.f7-map\.f7-tall\{display:block;/);
+});
+
+test("the beat keys move the star map a stage and take the key only while it can move", () => {
+  const view = mountStarMap();
+  const advance = (dir) => {
+    let taken = false;
+    view.box.handlers["ws:advance"]({ detail: { dir }, preventDefault: () => { taken = true; } });
+    return [taken, view.snapshot().shown[0]];
+  };
+  assert.deepEqual(advance("back"), [false, 0], "first stage");
+  assert.deepEqual(advance("forward"), [true, 1]);
+  assert.deepEqual(advance("back"), [true, 0]);
+  view.press("next", STAGE_COUNT - 2);
+  assert.deepEqual(advance("forward"), [true, STAGE_COUNT - 1]);
+  assert.deepEqual(advance("forward"), [false, STAGE_COUNT - 1], "last stage");
+  assert.equal(view.events.at(-1).detail.dir, "forward", "each move is announced like a click");
 });
 
 test("act 07 init ignores a root without the star map", () => {
@@ -265,12 +391,10 @@ test("act 07 navigation lights a reversed route against its drawing", () => {
   assert.deepEqual(gate.heads, ["coord-int:end", "coord-q:start"]);
 });
 
-test("act 07 navigation announces each move like a stepper and restarts the caption slide", () => {
+test("act 07 navigation announces each move like a stepper", () => {
   const view = mountStarMap();
-  const caption = view.parts["[data-f7-caption]"];
   view.press("next", 1);
   assert.equal(view.box.getAttribute("data-ws-dir"), "forward");
-  assert.ok(caption.classes.has("f7-slide"));
   const [moved] = view.events;
   assert.equal(moved.type, STEP_EVENT);
   assert.equal(moved.bubbles, true);

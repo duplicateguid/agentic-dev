@@ -33,7 +33,12 @@
   var FIRST_CHOICE_CODE = "A".charCodeAt(0);
   var PRESSED = "aria-pressed";
   var LIVE = "aria-live";
+  var TALLY_CLEARED = "Tally cleared";
   var LEAVING = "ws-leaving";
+  /* Sent to the current beat before a beat key moves on; see advance(). */
+  var ADVANCE_EVENT = "ws:advance";
+  /* Longer than motion.css's --ws-leave, so it only acts when no transitionend came. */
+  var LEAVE_FALLBACK_MS = 150;
   var MARK_CLASS = "ws-mark";
   var RIGHT_MARK = "\u2713 Correct";
   var WRONG_MARK = "\u2717 Not quite";
@@ -51,6 +56,10 @@
   var started = false;
   /* Non-beat element (a TOC-jumped heading) that ← / → step from when no beat is current. */
   var cursor = null;
+  /* What the last move to a beat scrolled to: a sub-title inside it, when one was jumped to. */
+  var beatTarget = null;
+  /* The beat the engine is still scrolling to from off screen; it is not cleared before it shows. */
+  var arriving = null;
 
   function $(sel, root) { return (root || document).querySelector(sel); }
   function $all(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
@@ -155,10 +164,9 @@
     option.classList.add("ws-choice");
     option.setAttribute("data-ws-key", letter);
     option.setAttribute("aria-keyshortcuts", letter);
-    option.setAttribute(PRESSED, "false");
   }
 
-  /* Selects chosen and no other option; null clears the selection. */
+  /* Marks chosen as pressed and no other option; null presses none. Polls have no pressed state. */
   function selectChoice(options, chosen) {
     options.forEach(function (o) { o.setAttribute(PRESSED, String(o === chosen)); });
   }
@@ -176,13 +184,16 @@
     var option = currentChoices()[e.key.toUpperCase().charCodeAt(0) - FIRST_CHOICE_CODE];
     if (!option) { return false; }
     e.preventDefault();
-    option.click();
+    /* A held key is one press, so it adds one vote to a poll. */
+    if (!e.repeat) { option.click(); }
     return true;
   }
 
   /* ---------- poll: a show-of-hands tally ---------- */
 
-  /* Moves the option into a row that holds its minus, count, percentage, plus and bar. */
+  function votesText(n) { return n + (n === 1 ? " vote" : " votes"); }
+
+  /* Moves the option, which adds a vote when clicked, into a row with its minus, count, percentage and bar. */
   function tallyRow(option, onChange) {
     var name = option.textContent.trim();
     var row = make("div", "ws-bar");
@@ -192,12 +203,12 @@
     var track = make("span", "f");
     var fill = document.createElement("i");
     var less = makeButton("ws-less", "−", "One vote fewer: " + name, function () { onChange(-1); });
-    var more = makeButton("ws-more", "+", "One vote more: " + name, function () { onChange(1); });
+    option.addEventListener("click", function () { onChange(1); });
     option.parentNode.insertBefore(row, option);
-    [less, count, more, pct].forEach(function (part) { tally.appendChild(part); });
+    [less, count, pct].forEach(function (part) { tally.appendChild(part); });
     track.appendChild(fill);
     [option, tally, track].forEach(function (part) { row.appendChild(part); });
-    return { row: row, less: less, count: count, pct: pct, fill: fill };
+    return { row: row, option: option, name: name, less: less, count: count, pct: pct, fill: fill };
   }
 
   function takeawayFor(option) {
@@ -218,6 +229,8 @@
       row.pct.textContent = Math.round(share * 100) + "%";
       row.fill.style.setProperty("--p", String(share));
       row.less.disabled = counts[i] === 0;
+      row.option.setAttribute("aria-label",
+        row.option.getAttribute("data-ws-key") + ": " + row.name + ", " + votesText(counts[i]));
     });
     notes.forEach(function (note, i) {
       if (note) { note.hidden = top === 0 || counts[i] !== top; }
@@ -236,29 +249,27 @@
     var counts = opts.map(function () { return 0; });
     opts.forEach(prepareChoice);
     var notes = opts.map(takeawayFor);
+    var status = make("p", "ws-announce");
     var rows = opts.map(function (option, i) {
       return tallyRow(option, function (delta) {
         counts[i] = Math.max(0, counts[i] + delta);
         drawTally(rows, notes, counts);
+        status.textContent = rows[i].name + ": " + votesText(counts[i]);
       });
     });
     var takeaways = make("div", "ws-takeaways");
     takeaways.setAttribute(LIVE, "polite");
+    takeaways.appendChild(status);
     notes.forEach(function (note) { if (note) { takeaways.appendChild(note); } });
     var reset = makeButton("ws-reset", "Reset", "", function () {
       counts = counts.map(function () { return 0; });
-      selectChoice(opts, null);
       drawTally(rows, notes, counts);
+      status.textContent = TALLY_CLEARED;
     });
     var list = rows[0].row.parentNode;
     list.classList.add("ws-bars");
     insertAfter(takeaways, list === el ? rows[rows.length - 1].row : list);
     insertAfter(reset, takeaways);
-    opts.forEach(function (option) {
-      option.addEventListener("click", function () {
-        selectChoice(opts, option.getAttribute(PRESSED) === "true" ? null : option);
-      });
-    });
     wirePollReveal(el);
     drawTally(rows, notes, counts);
   }
@@ -306,12 +317,11 @@
     });
   }
 
-  /* Moves the live region under the option, then fills it so the change is announced. */
+  /* Empties the live region first, so the same words are announced again. */
   function explain(feedback, option) {
     var ok = isCorrect(option);
     feedback.textContent = "";
     feedback.classList.toggle("bad", !ok);
-    insertAfter(feedback, option);
     feedback.textContent = option.getAttribute("data-feedback") || (ok ? RIGHT_FEEDBACK : WRONG_FEEDBACK);
   }
 
@@ -320,6 +330,8 @@
     var fb = $(".ws-feedback", el);
     if (!fb) { fb = make("div", "ws-feedback"); el.appendChild(fb); }
     fb.setAttribute(LIVE, "polite");
+    /* One place after the last option, so choosing moves no option. */
+    if (opts.length) { insertAfter(fb, opts[opts.length - 1]); }
     var right = opts.filter(isCorrect)[0];
     var show = makeButton("ws-show-answer", "Show answer", "", function () {
       markOption(right, true);
@@ -336,6 +348,7 @@
       if (!ok && right) { insertAfter(show, fb); }
     }
     opts.forEach(prepareChoice);
+    selectChoice(opts, null);
     opts.forEach(function (o) { o.addEventListener("click", function () { choose(o); }); });
   }
 
@@ -392,16 +405,24 @@
   /* motion.js loads after this file, so ask when the step happens. */
   function motionOn() { return Boolean(global.WorkshopMotion && global.WorkshopMotion.enabled()); }
 
-  /* With motion off no transitionend fires, so the outgoing step is never marked as leaving. */
-  function markLeaving(steps, outgoing) {
-    steps.forEach(function (s) { s.classList.remove(LEAVING); });
-    if (motionOn()) { outgoing.classList.add(LEAVING); }
-  }
-
-  function endLeaving(step) {
-    step.addEventListener("transitionend", function (e) {
-      if (e.target === step) { step.classList.remove(LEAVING); }
+  /* Returns leave(outgoing) for items that share one cell: it marks the outgoing one as leaving until its own
+     transition ends. With motion off no transitionend fires, so nothing is marked. A transition that starts from an
+     invisible item fires none either, so a timer ends it too. */
+  function leaver(items) {
+    var timer = 0;
+    function settle() { items.forEach(function (item) { item.classList.remove(LEAVING); }); }
+    items.forEach(function (item) {
+      item.addEventListener("transitionend", function (e) {
+        if (e.target === item) { item.classList.remove(LEAVING); }
+      });
     });
+    return function (outgoing) {
+      global.clearTimeout(timer);
+      settle();
+      if (!motionOn()) { return; }
+      outgoing.classList.add(LEAVING);
+      timer = global.setTimeout(settle, LEAVE_FALLBACK_MS);
+    };
   }
 
   function stepMarker(step, index, count, onPick) {
@@ -413,7 +434,10 @@
   }
 
   function showStep(steps, marks, position, index) {
-    steps.forEach(function (s, k) { s.classList.toggle("on", k === index); });
+    steps.forEach(function (s, k) {
+      s.classList.toggle("on", k === index);
+      if (k === index) { s.removeAttribute("inert"); } else { s.setAttribute("inert", ""); }
+    });
     marks.forEach(function (mark, k) {
       mark.classList.toggle("on", k === index);
       if (k === index) { mark.setAttribute(ARIA_CURRENT, "step"); } else { mark.removeAttribute(ARIA_CURRENT); }
@@ -421,10 +445,27 @@
     position.textContent = (index + 1) + " / " + steps.length;
   }
 
+  /* Puts the steps in one box, which the stylesheet lays out as a single cell. */
+  function stackSteps(steps) {
+    var stack = make("div", "ws-steps");
+    steps[0].parentNode.insertBefore(stack, steps[0]);
+    steps.forEach(function (s) { stack.appendChild(s); });
+    return stack;
+  }
+
+  /* The controls go above everything that holds a step, so they never move. */
+  function placeControls(el, bar, stack) {
+    var block = stack;
+    while (block.parentNode !== el) { block = block.parentNode; }
+    el.insertBefore(bar, block);
+  }
+
   function wireStepper(el) {
     var steps = $all("[data-ws-step]", el);
     if (!steps.length) { return; }
     var i = 0;
+    var leave = leaver(steps);
+    var bar = make("div", "ws-stepbar");
     var row = make("div", "ws-stepmarks");
     var nav = make("div", "ws-stepnav");
     nav.innerHTML = '<button type="button" data-dir="-1">◀ Prev</button><span class="ws-steppos mono"></span><button type="button" data-dir="1">Next ▶</button>';
@@ -432,23 +473,36 @@
     var marks = steps.map(function (s, k) { return stepMarker(s, k, steps.length, go); });
     function go(target) {
       var next = Math.max(0, Math.min(steps.length - 1, target));
-      if (next === i) { return; }
+      if (next === i) { return false; }
       var dir = next > i ? "forward" : "back";
       var outgoing = steps[i];
       i = next;
       el.setAttribute("data-ws-dir", dir);
-      markLeaving(steps, outgoing);
+      leave(outgoing);
       showStep(steps, marks, position, i);
       el.dispatchEvent(new global.CustomEvent("ws:step", { bubbles: true, detail: { index: i, count: steps.length, dir: dir } }));
+      return true;
     }
     marks.forEach(function (mark) { row.appendChild(mark); });
-    el.appendChild(row);
-    el.appendChild(nav);
-    steps.forEach(endLeaving);
+    bar.appendChild(row);
+    bar.appendChild(nav);
+    placeControls(el, bar, stackSteps(steps));
     $all("button", nav).forEach(function (b) {
       b.addEventListener("click", function () { go(i + Number(b.getAttribute("data-dir"))); });
     });
     showStep(steps, marks, position, i);
+    listenForAdvance(el, function (by) { return go(i + by); });
+  }
+
+  /* A stepper takes the beat keys of the beat it is in. Listeners run in wiring order, which is document order,
+     so the first stepper that can still move takes the key. One that is not on show is passed over. */
+  function listenForAdvance(el, move) {
+    var beat = el.closest(BEAT_SEL);
+    if (!beat) { return; }
+    beat.addEventListener(ADVANCE_EVENT, function (e) {
+      if (e.defaultPrevented || el.offsetParent === null || el.closest("[inert]")) { return; }
+      if (move(e.detail.dir === "forward" ? 1 : -1)) { e.preventDefault(); }
+    });
   }
 
   function wireComponents(root) {
@@ -576,25 +630,52 @@
 
   function clearCurrent() { $all("." + CURRENT).forEach(function (b) { b.classList.remove(CURRENT); }); }
 
+  /* How much of the box the fixed footer covers; the footer is hidden on narrow screens. */
+  function footerOverlap(box) {
+    var foot = $(".ws-foot");
+    if (!foot || !foot.offsetHeight) { return 0; }
+    return Math.max(0, box.bottom - foot.getBoundingClientRect().top);
+  }
+
+  /* Brings the item into the rail's view (block: nearest). Only the rail scrolls: scrollIntoView would
+     also move the page. The padding lets the last items scroll clear of the footer. */
+  function showInRail(li) {
+    var rail = $("#ws-rail");
+    var covered = footerOverlap(rail.getBoundingClientRect());
+    rail.style.setProperty("padding-bottom", covered ? covered + "px" : "");
+    var box = rail.getBoundingClientRect(), item = li.getBoundingClientRect();
+    var below = item.bottom - (box.bottom - covered);
+    if (item.top < box.top) {
+      rail.scrollTop -= box.top - item.top;
+    } else if (below > 0) {
+      rail.scrollTop += below;
+    }
+  }
+
   function markActive(order) {
     $all("#ws-rail li").forEach(function (li) {
       var a = Number(li.getAttribute("data-order")) === order;
       li.classList.toggle("active", a);
-      if (a) { li.setAttribute(ARIA_CURRENT, "true"); } else { li.removeAttribute(ARIA_CURRENT); }
+      if (a) { li.setAttribute(ARIA_CURRENT, "true"); showInRail(li); } else { li.removeAttribute(ARIA_CURRENT); }
     });
   }
 
-  /* scrollTarget defaults to the beat; a section jump passes the section so its title stays visible. */
-  function focusBeat(beat, scrollTarget) {
+  /* scrollTarget defaults to the beat; a section jump passes the section so its title stays visible.
+     block defaults to "start"; "nearest" scrolls only as far as the beat and its scroll margin need. */
+  function focusBeat(beat, scrollTarget, block) {
     clearCurrent();
     cursor = null;
+    beatTarget = scrollTarget || null;
+    arriving = onScreen(beat) ? null : beat;
     beat.classList.add(CURRENT);
-    (scrollTarget || beat).scrollIntoView({ block: "start", behavior: scrollMode() });
+    (scrollTarget || beat).scrollIntoView({ block: block || "start", behavior: scrollMode() });
     /* Move focus with the highlight so keyboard and screen-reader users keep their place. */
     beat.setAttribute("tabindex", "-1");
     beat.focus({ preventScroll: true });
     var act = beat.closest(".ws-act");
     if (act) { markActive(Number(act.getAttribute("data-order"))); }
+    /* Nothing may scroll, so name the beat now rather than on the next scroll. */
+    queueToc(false);
   }
 
   /* Index of the beat to move to when the current beat is no longer visible (e.g. hidden by O). */
@@ -612,21 +693,55 @@
     return 0;
   }
 
+  /* The share of the beat showing between top and bottom, out of the most that could show there. */
+  function bandScore(beat, top, bottom) {
+    var box = beat.getBoundingClientRect();
+    var seen = Math.min(box.bottom, bottom) - Math.max(box.top, top);
+    return seen > 0 ? seen / Math.min(box.bottom - box.top, bottom - top) : 0;
+  }
+
+  /* Where a beat key starts with no current beat: the beat scoring highest between the header and the footer,
+     the earlier one on a tie. With none showing there, the next one down (the last, once past them all). */
+  function startingBeat(beats) {
+    var top = headerBottom();
+    var bottom = global.innerHeight - footerOverlap({ bottom: global.innerHeight });
+    var best = null, high = 0;
+    beats.forEach(function (beat) {
+      var score = bandScore(beat, top, bottom);
+      if (score > high) { best = beat; high = score; }
+    });
+    return best || beats.filter(function (b) { return b.getBoundingClientRect().top >= top; })[0] || beats[beats.length - 1];
+  }
+
   function step(dir) {
     var beats = visibleBeats();
     if (!beats.length) { return; }
     var cur = $("." + CURRENT) || cursor;
     var idx = cur ? beats.indexOf(cur) : -1;
     var next;
+    if (!cur) {
+      /* This press only selects what the reader is looking at. */
+      var start = startingBeat(beats);
+      state.beat = beats.indexOf(start);
+      focusBeat(start, null, "nearest");
+      return;
+    }
     if (idx >= 0) {
       next = Math.max(0, Math.min(beats.length - 1, idx + dir));
-    } else if (cur) {
-      next = nearestFrom(cur, beats, dir);
     } else {
-      next = 0;
+      next = nearestFrom(cur, beats, dir);
     }
     state.beat = next;
     focusBeat(beats[next]);
+  }
+
+  /* A beat key: a widget in the current beat moves one stage if it can, and only otherwise does the beat change. */
+  function advance(dir) {
+    var beat = currentBeat();
+    var event = beat && new global.CustomEvent(ADVANCE_EVENT,
+      { bubbles: true, cancelable: true, detail: { dir: dir > 0 ? "forward" : "back" } });
+    if (event && !beat.dispatchEvent(event)) { return; }
+    step(dir);
   }
 
   function jump(order) {
@@ -938,16 +1053,64 @@
     return cur;
   }
 
+  /* A beat's first heading sits inside the panel padding, so it counts once its beat reaches the scroll margin. */
+  function spyTop(heads, i) {
+    var beat = heads[i].closest(BEAT_SEL);
+    var first = beat && (i === 0 || heads[i - 1].closest(BEAT_SEL) !== beat);
+    return (first ? beat : heads[i]).getBoundingClientRect().top;
+  }
+
   function spyHeading(act) {
     var line = anchorLine(), cur = null, heads = visibleHeads(act);
-    heads.forEach(function (h) { if (h.getBoundingClientRect().top <= line + 8) { cur = h; } });
-    cur = bottomHeading(heads, cur);
+    heads.forEach(function (h, i) { if (spyTop(heads, i) <= line + 8) { cur = h; } });
+    return bottomHeading(heads, cur);
+  }
+
+  /* The current beat, unless a filter or the optional-beats toggle has hidden it. */
+  function currentBeat() {
+    var beat = $("." + CURRENT);
+    return beat && beat.offsetParent !== null ? beat : null;
+  }
+
+  /* The header's lower edge on screen; 0 once it has scrolled away, as it does on narrow screens. */
+  function headerBottom() {
+    var top = $(".ws-top");
+    return top ? Math.max(0, top.getBoundingClientRect().bottom || 0) : 0;
+  }
+
+  /* Whether any of the beat shows between the header and the bottom of the screen. */
+  function onScreen(beat) {
+    var box = beat.getBoundingClientRect();
+    return !(box.bottom <= headerBottom() || box.top >= global.innerHeight);
+  }
+
+  /* A beat the reader has scrolled fully away from is no longer current. The engine's own scrolls are
+     left alone: while the spy is held, and until the beat they head for has shown. */
+  function dropScrolledPast() {
+    var beat = currentBeat();
+    if (!beat) { return; }
+    if (onScreen(beat)) { arriving = null; return; }
+    if (spyHold !== null || arriving === beat) { return; }
+    clearCurrent();
+    beatTarget = null;
+    state.beat = -1;
+  }
+
+  /* The heading that names a beat: the sub-title jumped to inside it, else its own first one, else the
+     last one above it. null leaves the section title to name it. */
+  function beatHeading(beat) {
+    var heads = visibleHeads(beat.closest(".ws-act"));
+    var own = heads.filter(function (h) { return h.closest(BEAT_SEL) === beat; });
+    if (own.length) { return own.indexOf(beatTarget) >= 0 ? beatTarget : own[0]; }
+    return heads.filter(function (h) { return !(beat.compareDocumentPosition(h) & Node.DOCUMENT_POSITION_FOLLOWING); }).pop() || null;
+  }
+
+  function markToc(cur) {
     $all("li a", $("#ws-toc")).forEach(function (a) {
       var on = !!cur && a.getAttribute("href") === "#" + cur.id;
       a.classList.toggle("on", on);
       if (on) { a.setAttribute(ARIA_CURRENT, "true"); } else { a.removeAttribute(ARIA_CURRENT); }
     });
-    return cur;
   }
 
   function updateToc(force) {
@@ -956,7 +1119,11 @@
     if (act && act !== tocAct) { markActive(Number(act.getAttribute("data-order"))); }
     if (force || act !== tocAct) { buildToc(act); }
     if (!act) { return; }
-    var cur = spyHeading(act), h2 = $("h2", act);
+    /* A current beat names the address and the highlight; the spy applies only without one. */
+    var beat = currentBeat();
+    var cur = beat ? beatHeading(beat) : spyHeading(act);
+    var h2 = $("h2", beat ? beat.closest(".ws-act") : act);
+    markToc(cur);
     if (hashReady && spyArmed && spyHold === null) { setHash(cur ? cur.id : h2 && h2.id); }
   }
 
@@ -969,7 +1136,7 @@
 
   function wireToc() {
     updateToc(true);
-    global.addEventListener("scroll", function () { queueToc(false); }, { passive: true });
+    global.addEventListener("scroll", function () { dropScrolledPast(); queueToc(false); }, { passive: true });
     global.addEventListener("scrollend", function () { global.setTimeout(releaseSpy, 50); });
     ["wheel", "touchstart", "keydown", "mousedown"].forEach(function (t) {
       global.addEventListener(t, function () { spyArmed = true; tocPinned = null; releaseSpy(); }, { passive: true, capture: true });
@@ -978,6 +1145,10 @@
       var io = new global.IntersectionObserver(function () { queueToc(false); }, { rootMargin: "-20% 0px -60% 0px" });
       $all(".ws-act, .ws-act " + TOC_HEAD_SEL).forEach(function (el) { io.observe(el); });
     }
+    /* A wheel or swipe takes over from a scroll still on its way to a beat. */
+    ["wheel", "touchstart"].forEach(function (t) {
+      global.addEventListener(t, function () { arriving = null; }, { passive: true, capture: true });
+    });
     watchVisibility();
   }
 
@@ -1026,8 +1197,8 @@
   function cycleFilter() { setFilter(FILTERS[(FILTERS.indexOf(state.filter) + 1) % FILTERS.length]); }
 
   var KEYS = {
-    ArrowRight: function () { step(1); }, " ": function () { step(1); },
-    ArrowLeft: function () { step(-1); },
+    ArrowRight: function () { advance(1); }, " ": function () { advance(1); },
+    ArrowLeft: function () { advance(-1); },
     k: cycleFilter, t: toggleTheme,
     o: function () { setOptional(!state.showOptional); },
     "+": function () { setFont(state.font + FONT_STEP); }, "=": function () { setFont(state.font + FONT_STEP); },
@@ -1056,18 +1227,25 @@
     if (ctl && typeof ctl.blur === "function") { ctl.blur(); }
   }
 
-  /* The header wraps at narrow widths, so sticky offsets read its real height from --ws-hdr. */
-  function syncHeaderHeight() {
-    var top = $(".ws-top");
-    if (!top) { return; }
-    function sync() { document.documentElement.style.setProperty("--ws-hdr", top.offsetHeight + "px"); }
+  /* The header and the footer's hints wrap, so sticky offsets and scroll margins read their real heights from
+     --ws-hdr and --ws-foot-h. A hidden footer measures 0. */
+  function syncBarHeights() {
+    var bars = [[".ws-top", "--ws-hdr"], [".ws-foot", "--ws-foot-h"]];
+    function sync() {
+      bars.forEach(function (bar) {
+        var el = $(bar[0]);
+        if (el) { document.documentElement.style.setProperty(bar[1], el.offsetHeight + "px"); }
+      });
+    }
     sync();
-    if (global.ResizeObserver) { new global.ResizeObserver(sync).observe(top); } else { global.addEventListener("resize", sync); }
+    if (!global.ResizeObserver) { global.addEventListener("resize", sync); return; }
+    var observer = new global.ResizeObserver(sync);
+    bars.map(function (bar) { return $(bar[0]); }).filter(Boolean).forEach(function (el) { observer.observe(el); });
   }
 
   function start() {
     started = true;
-    syncHeaderHeight();
+    syncBarHeights();
     setTheme(load("theme", document.documentElement.getAttribute("data-theme") || "dark"));
     setFont(Number(load("font", 1)) || 1);
     buildTracks();
@@ -1093,6 +1271,8 @@
     normFilter: normFilter,
     trackClass: trackClass,
     trackGoal: trackGoalText,
+    markOption: markOption,
+    leaver: leaver,
     acts: function () { return acts.slice(); },
     setFilter: setFilter,
     jump: jump,

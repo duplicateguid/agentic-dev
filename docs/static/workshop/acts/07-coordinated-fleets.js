@@ -7,7 +7,6 @@
   var FWD = "fwd";
   var HIDDEN = "f7-hidden";
   var FLOW_REV = "ws-flow-rev";
-  var SLIDE = "f7-slide";
   var END = "end";
   var START = "start";
   var STAGE_PREFIX = "Stage ";
@@ -16,6 +15,8 @@
   var STAR_GAP = 12;
   var HEAD_LEN = 8;
   var HEAD_HALF = 4.5;
+  /* The marks of section 4's model families. SVG text takes no ::before, so a model label writes its mark. */
+  var FAMILY_MARKS = { sonnet: "\u25A0", opus: "\u25C6" };
 
   /* Two layouts of the same stars: landscape, and portrait for a narrow beat. CSS shows one of them.
      The portrait viewBox is no wider than the beat's content box on a 390px phone, so text keeps its size. */
@@ -42,13 +43,13 @@
     },
     nodes: [
       { id: "user", label: "You", sub: "story + authority" },
-      { id: "plan", label: "Planning session", sub: "Opus / medium" },
-      { id: "coord", label: "Coordinator", sub: "Sonnet / medium" },
+      { id: "plan", family: "opus", label: "Planning session", sub: "Opus / medium" },
+      { id: "coord", family: "sonnet", label: "Coordinator", sub: "Sonnet / medium" },
       { id: "w1", label: "block-worker A", sub: "block T1 · worktree" },
       { id: "w2", label: "block-worker B", sub: "block T2 · worktree" },
       { id: "int", label: "Integration branch", sub: "story/42" },
       { id: "q", label: "Queue", sub: "T3, T4 pending" },
-      { id: "rev", label: "Reviewer", sub: "Opus / high" },
+      { id: "rev", family: "opus", label: "Reviewer", sub: "Opus / high" },
       { id: "main", label: "main", sub: "one integrated change" }
     ],
     routes: [
@@ -170,10 +171,16 @@
       '" x2="' + g.to[0] + '" y2="' + g.to[1] + '"></line>' + headSvg(key, END, g.end) + headSvg(key, START, g.start);
   }
 
+  /* A star's second line; a model name carries its family's colour and mark. */
+  function subLabelSvg(node) {
+    var classes = node.family ? "f7-sub f7-model ws-fam-" + node.family : "f7-sub";
+    var mark = node.family ? FAMILY_MARKS[node.family] + " " : "";
+    return '<text class="' + classes + '" y="33">' + mark + escapeText(node.sub) + "</text>";
+  }
+
   function starSvg(node, point) {
     return '<g class="f7-star ws-pulse" data-f7-node="' + node.id + '" transform="translate(' + point[0] + " " + point[1] + ')">' +
-      '<circle r="9"></circle><text y="-21">' + escapeText(node.label) + '</text>' +
-      '<text class="f7-sub" y="33">' + escapeText(node.sub) + "</text></g>";
+      '<circle r="9"></circle><text y="-21">' + escapeText(node.label) + "</text>" + subLabelSvg(node) + "</g>";
   }
 
   function layoutSvg(map, name) {
@@ -187,6 +194,23 @@
 
   function renderStarMap(map) {
     return Object.keys(map.layouts).map(function (name) { return layoutSvg(map, name); }).join("");
+  }
+
+  /* Every stage's caption at once: they share one grid cell, so the area is as tall as the longest. */
+  function renderCaptions(map) {
+    return map.stages.map(function (stage) { return "<div data-f7-stage>" + escapeText(stage.text) + "</div>"; }).join("");
+  }
+
+  /* Returns show(index), which swaps the caption the way a stepper swaps steps: the engine marks the outgoing one
+     as leaving while it fades out. */
+  function captionSwapper(items) {
+    var current = 0;
+    var leave = Workshop.leaver(items);
+    return function (index) {
+      if (index !== current) { leave(items[current]); }
+      current = index;
+      items.forEach(function (item, k) { item.classList.toggle(ON, k === index); });
+    };
   }
 
   /* Whether an arrowhead shows: an unlit route shows its end head only; a lit one shows the head it travels towards. */
@@ -212,17 +236,13 @@
       r.classList.toggle(FLOW_REV, dir === REV);
     });
     box.querySelectorAll("[data-f7-head]").forEach(function (h) { paintHead(h, state); });
-    box.querySelector("[data-f7-caption]").textContent = state.caption;
+    box.querySelector("[data-f7-live]").textContent = state.caption;
     box.querySelector("[data-f7-count]").textContent = state.counter;
   }
 
-  /* Tells the page the map moved, exactly as a stepper does, and restarts the caption's slide. */
+  /* Tells the page the map moved, exactly as a stepper does. */
   function announce(box, state, dir) {
-    var caption = box.querySelector("[data-f7-caption]");
     box.setAttribute("data-ws-dir", dir);
-    caption.classList.toggle(SLIDE, false);
-    void caption.offsetWidth;
-    caption.classList.toggle(SLIDE, true);
     box.dispatchEvent(new CustomEvent("ws:step", { bubbles: true, detail: { index: state.index, count: STAR_MAP.stages.length, dir: dir } }));
   }
 
@@ -248,24 +268,32 @@
     html: String.raw`
 <style>
   .f7-map{display:block;width:100%;height:auto;margin:.4rem 0;border-radius:10px;border:1px solid var(--line);background:radial-gradient(ellipse at 30% 40%,color-mix(in srgb,var(--ws-track-fleet) 14%,var(--panel2)),var(--panel2) 70%)}
+  [data-f7-starmap] .ws-stepnav{display:flex;gap:.4rem;align-items:center}
   .f7-dust{fill:var(--mute);opacity:.5}
-  .f7-route{stroke:var(--line);stroke-width:2;stroke-dasharray:4 6;transition:stroke .2s}
-  .f7-route.on{stroke:var(--ws-track-fleet);stroke-width:3}
-  .f7-head{fill:var(--line);transition:fill .2s}
+  .f7-route{stroke:var(--line);stroke-width:2;stroke-dasharray:4 6;transition:stroke var(--ws-colour) var(--ws-ease)}
+  .f7-route.on{stroke:var(--ws-track-fleet)}
+  .f7-head{fill:var(--line);transition:fill var(--ws-colour) var(--ws-ease)}
   .f7-head.on{fill:var(--ws-track-fleet)}
   .f7-head.f7-hidden{visibility:hidden}
-  .f7-star circle{fill:var(--panel);stroke:var(--mute);stroke-width:2;transition:fill .2s,stroke .2s,opacity .2s}
+  .f7-star circle{fill:var(--panel);stroke:var(--mute);stroke-width:2;transition:fill var(--ws-colour) var(--ws-ease),stroke var(--ws-colour) var(--ws-ease),opacity var(--ws-t) var(--ws-ease)}
   .f7-star:not(.on) circle{opacity:.75}
   .f7-star.on circle{fill:var(--ws-track-fleet);stroke:var(--ws-track-fleet)}
-  .f7-star text{fill:var(--mute);font-size:14px;font-weight:600;text-anchor:middle;paint-order:stroke;stroke:var(--panel2);stroke-width:3px;stroke-linejoin:round}
+  .f7-star text{fill:var(--mute);font-size:14px;font-weight:600;text-anchor:middle;paint-order:stroke;stroke:var(--panel2);stroke-width:6px;stroke-linejoin:round}
   .f7-star.on text{fill:var(--ink)}
   .f7-star text.f7-sub{fill:var(--mute);font-size:12px;font-weight:400}
+  .f7-star text.f7-model{fill:var(--fam);font-weight:600}
   .f7-map.f7-tall{display:none}
   @container (max-width:34rem){.f7-map.f7-wide{display:none}.f7-map.f7-tall{display:block;max-width:22rem;margin-inline:auto}}
   [data-f7-starmap][data-ws-dir=forward]{--ws-from:var(--ws-slide)}
   [data-f7-starmap][data-ws-dir=back]{--ws-from:calc(-1 * var(--ws-slide))}
-  [data-f7-starmap][data-ws-dir] [data-f7-caption].f7-slide{animation:ws-slide-in var(--ws-t) var(--ws-ease)}
+  .f7-captions{display:grid;grid-template-columns:minmax(0,1fr)}
+  .f7-captions > div{grid-area:1/1;min-width:0;visibility:hidden;opacity:0}
+  .f7-captions > div.on{visibility:visible;opacity:1}
+  [data-f7-starmap][data-ws-dir] .f7-captions > div.on{animation:ws-slide-in var(--ws-t) var(--ws-ease) var(--ws-leave) backwards}
+  [data-f7-starmap] .f7-captions > div.ws-leaving{visibility:visible;transition:opacity var(--ws-leave) var(--ws-ease-leave)}
+  .f7-live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
   .f7-src{font-size:.8rem;color:var(--mute)}
+  @media print{.f7-captions{display:block;padding-left:1.5rem}.f7-captions > div{display:list-item;list-style:decimal;visibility:visible;opacity:1}}
 </style>
 
 <div data-ws-beat>
@@ -381,9 +409,12 @@ Scope / definition of done:
 <div data-ws-beat data-f7-starmap>
   <h3>Story fleet: the star map</h3>
   <p>Step through one story from prompt to <code>main</code>. Each stage lights the stars that act, and the jump routes the work travels in the direction it moves.</p>
+  <div class="ws-stepbar"><div class="ws-stepnav"><button type="button" data-f7-prev>← Back</button><span class="ws-steppos mono" data-f7-count></span><button type="button" data-f7-next>Next →</button></div></div>
   <div data-f7-map></div>
-  <div class="ws-callout ws-kind-idea ws-track-fleet ws-enter" data-f7-caption aria-live="polite"></div>
-  <div class="ws-stepnav"><button type="button" data-f7-prev>← Back</button> <span class="mono" data-f7-count></span> <button type="button" data-f7-next>Next →</button></div>
+  <div class="ws-callout ws-kind-idea ws-track-fleet ws-enter" data-f7-caption>
+    <div class="f7-captions" data-f7-captions aria-hidden="true"></div>
+    <span class="f7-live" data-f7-live aria-live="polite"></span>
+  </div>
 </div>
 
 <div data-ws-beat>
@@ -505,16 +536,24 @@ cd ../story-42-t2 &amp;&amp; claude</pre></li>
       var box = root.querySelector("[data-f7-starmap]");
       if (!box) return;
       box.querySelector("[data-f7-map]").innerHTML = renderStarMap(STAR_MAP);
+      box.querySelector("[data-f7-captions]").innerHTML = renderCaptions(STAR_MAP);
+      var showCaption = captionSwapper(Array.prototype.slice.call(box.querySelectorAll("[data-f7-stage]")));
       var i = 0;
       function go(next, dir) {
         var state = stageState(STAR_MAP, next);
         var moved = state.index !== i;
         i = state.index;
         paint(box, state);
+        showCaption(i);
         if (dir && moved) { announce(box, state, dir); }
+        return moved;
       }
       box.querySelector("[data-f7-prev]").addEventListener("click", function () { go(i - 1, "back"); });
       box.querySelector("[data-f7-next]").addEventListener("click", function () { go(i + 1, "forward"); });
+      box.addEventListener("ws:advance", function (e) {
+        var dir = e.detail.dir;
+        if (go(i + (dir === "forward" ? 1 : -1), dir)) { e.preventDefault(); }
+      });
       go(0);
     }
   });

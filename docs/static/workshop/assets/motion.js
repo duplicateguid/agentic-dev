@@ -1,4 +1,4 @@
-/* Motion layer: the flow diagram, the stepper's height change and the motion switch (key M).
+/* Motion layer: the flow diagram, the pulse rings and the motion switch (key M).
    The CSS classes live in motion.css. Runs after workshop.js has rendered the sections. */
 (function (global) {
   "use strict";
@@ -12,10 +12,10 @@
   var FLOW_SEL = "[data-ws-flow]";
   var STEPPER_SEL = "[data-ws-stepper]";
   var STEP_SEL = "[data-ws-step]";
-  var CURRENT_STEP_SEL = "[data-ws-step].on:not(.ws-leaving)";
-  var LEAVING_SEL = "[data-ws-step].ws-leaving";
+  var CURRENT_STEP_SEL = "[data-ws-step].on";
+  var PULSE_SEL = "svg .ws-pulse";
+  var SVG_NS = "http://www.w3.org/2000/svg";
   var RETURN_LABEL = "Loop: the last step leads back to the first";
-  var HEIGHT_MS = 220;
   /* Distance from the diagram's edge to the return connector, and the arrowhead's size, in CSS pixels. */
   var RETURN_INSET = 8;
   var HEAD = 5;
@@ -64,8 +64,11 @@
     return { left: box.left - origin.left, top: box.top - origin.top, width: box.width, height: box.height };
   }
 
-  /* The stepper's height before a step, from its height now and the two steps' heights. */
-  function previousHeight(now, incoming, leaving) { return now - incoming + leaving; }
+  /* A circle as a path, so that a section's own `circle` rules do not restyle the ring. */
+  function circlePath(cx, cy, r) {
+    var arc = "a" + r + " " + r + " 0 1 0 ";
+    return "M" + (cx - r) + " " + cy + arc + 2 * r + " 0" + arc + -2 * r + " 0";
+  }
 
   /* ---------- flow diagram ---------- */
 
@@ -150,27 +153,25 @@
     });
   }
 
-  /* ---------- stepper ---------- */
+  /* ---------- pulse rings ---------- */
 
-  /* Lays the outgoing step over the incoming one and animates the stepper between their two heights.
-     Height is the one property animated outside transform, opacity and stroke-dashoffset. */
-  function settleStep(stepper) {
-    var incoming = stepper.querySelector(CURRENT_STEP_SEL);
-    var leaving = stepper.querySelector(LEAVING_SEL);
-    if (!enabled() || !incoming || !leaving) { return; }
-    stepper.style.setProperty("--ws-step-top", incoming.offsetTop + "px");
-    stepper.style.setProperty("--ws-step-left", incoming.offsetLeft + "px");
-    stepper.style.setProperty("--ws-step-width", incoming.offsetWidth + "px");
-    var now = stepper.offsetHeight;
-    var before = previousHeight(now, incoming.offsetHeight, leaving.offsetHeight);
-    if (stepper.animate && before !== now) {
-      stepper.animate([{ height: before + "px" }, { height: now + "px" }], { duration: HEIGHT_MS, easing: "ease-out" });
-    }
+  function addRing(group, document) {
+    var circle = Array.prototype.find.call(group.childNodes, function (node) {
+      return String(node.tagName).toLowerCase() === "circle";
+    });
+    if (!circle) { return; }
+    function at(name) { return Number(circle.getAttribute(name)) || 0; }
+    var ring = document.createElementNS(SVG_NS, "path");
+    ring.setAttribute("class", "ws-ring");
+    ring.setAttribute("aria-hidden", "true");
+    ring.setAttribute("d", circlePath(at("cx"), at("cy"), at("r")));
+    group.appendChild(ring);
   }
+
+  /* ---------- stepper ---------- */
 
   function onStep(event) {
     var stepper = event.target;
-    settleStep(stepper);
     diagrams.forEach(function (flow) {
       if (flow.stepper === stepper) { paint(flow, event.detail.index); }
     });
@@ -215,6 +216,7 @@
   function start(document) {
     setMotion(document, loadOff());
     mountFlows(document);
+    all(PULSE_SEL, document).forEach(function (group) { addRing(group, document); });
     document.addEventListener("ws:step", onStep);
     document.addEventListener("keydown", function (e) { onKey(document, e); });
     document.addEventListener("visibilitychange", function () { onVisibility(document); });
@@ -225,7 +227,7 @@
     enabled: enabled,
     flowState: flowState,
     returnPath: returnPath,
-    previousHeight: previousHeight
+    circlePath: circlePath
   };
   var doc = global.document;
   if (doc.readyState === "loading") { doc.addEventListener("DOMContentLoaded", function () { start(doc); }); } else { global.setTimeout(function () { start(doc); }, 0); }

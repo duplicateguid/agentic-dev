@@ -1,5 +1,5 @@
 "use strict";
-/* Motion layer (block U2): flow diagram, step following, the motion switch and the visibility pause.
+/* Motion layer: flow diagram, step following, pulse rings, the motion switch and the visibility pause.
    Loads assets/motion.js against the fake DOM in helpers/fake-dom.js. */
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -88,8 +88,19 @@ test("returnPath runs under the chain and up the gutter into the first node", ()
   assert.equal(path.head, "M15 25L20 30L15 35Z");
 });
 
-test("previousHeight swaps the incoming step's height for the outgoing one's", () => {
-  assert.equal(mount().api.previousHeight(300, 100, 60), 260);
+test("circlePath draws a full circle around its centre", () => {
+  assert.equal(mount().api.circlePath(0, 0, 10), "M-10 0a10 10 0 1 0 20 0a10 10 0 1 0 -20 0");
+  assert.equal(mount().api.circlePath(5, 6, 1), "M4 6a1 1 0 1 0 2 0a1 1 0 1 0 -2 0");
+});
+
+test("a pulsing SVG group gets one ring around its circle", () => {
+  const page = mount({ page: '<svg><g class="ws-pulse" id="star"><circle r="10"></circle></g><g class="ws-pulse" id="bare"></g></svg>' });
+  page.document.createElementNS = (ns, tag) => page.document.createElement(tag);
+  page.document.fire("DOMContentLoaded");
+  const ring = byId(page, "star").querySelector(".ws-ring");
+  assert.equal(ring.getAttribute("d"), "M-10 0a10 10 0 1 0 20 0a10 10 0 1 0 -20 0");
+  assert.equal(ring.getAttribute("aria-hidden"), "true");
+  assert.equal(byId(page, "bare").querySelector(".ws-ring"), null);
 });
 
 test("a flow becomes nodes joined by arrowed connectors, keeping its text", () => {
@@ -151,35 +162,12 @@ test("a flow in a stepper follows ws:step", () => {
   assert.deepEqual(litNodes(byId(page, "plain")), [false, false, false], "other diagrams are untouched");
 });
 
-/* Gives the stepper and its two steps sizes, marks s1 as leaving and s2 as current, and records animations. */
-function stepping(page, heights) {
-  const stepper = byId(page, "stepper");
-  const [leaving, incoming] = [byId(page, "s1"), byId(page, "s2")];
-  leaving.className = "ws-leaving";
-  incoming.className = ON;
-  Object.assign(stepper, { offsetHeight: heights.stepper });
-  Object.assign(incoming, { offsetHeight: heights.incoming, offsetTop: 40, offsetLeft: 12, offsetWidth: 500 });
-  leaving.offsetHeight = heights.leaving;
-  const animations = [];
-  stepper.animate = (frames, options) => animations.push({ frames, options });
-  page.document.fire(STEP, { target: stepper, detail: { index: 1 } });
-  return { stepper, animations };
-}
-
-test("a step overlays the outgoing one and animates the stepper's height", () => {
-  const { stepper, animations } = stepping(started(), { stepper: 300, incoming: 100, leaving: 60 });
-  assert.deepEqual(stepper.styles, { "--ws-step-top": "40px", "--ws-step-left": "12px", "--ws-step-width": "500px" });
-  assert.deepEqual(animations[0].frames, [{ height: "260px" }, { height: "300px" }]);
-  assert.ok(animations[0].options.duration >= 150 && animations[0].options.duration <= 300);
-});
-
-test("no height animation when the steps match, motion is off or nothing is leaving", () => {
-  assert.equal(stepping(started(), { stepper: 300, incoming: 80, leaving: 80 }).animations.length, 0);
-  assert.equal(stepping(started({ reduced: true }), { stepper: 300, incoming: 100, leaving: 60 }).animations.length, 0);
+test("a step change leaves the stepper's size alone", () => {
   const page = started();
   const stepper = byId(page, "stepper");
-  stepper.animate = () => assert.fail("nothing is leaving");
-  page.document.fire(STEP, { target: stepper, detail: { index: 0 } });
+  stepper.animate = () => assert.fail("no layout property animates");
+  page.document.fire(STEP, { target: stepper, detail: { index: 1 } });
+  assert.deepEqual(stepper.styles, {});
 });
 
 test("M toggles motion and remembers it", () => {
