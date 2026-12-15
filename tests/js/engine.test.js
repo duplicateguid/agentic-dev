@@ -16,6 +16,7 @@ const CLICK = "click";
 const KEYDOWN = "keydown";
 const STORE = "agentic-workshop:";
 const CURRENT = "ws-current";
+const BEAT = "[data-ws-beat]";
 const OUT = "ws-out";
 const COPIED = "Copied";
 const COPY = "Copy";
@@ -205,7 +206,7 @@ function reset() {
   ws.setFilter(ALL);
   if (document.body.classList.contains("ws-hide-optional")) press("o");
   $all("." + CURRENT).forEach((el) => el.classList.remove(CURRENT));
-  $all("h2, h3, h4").forEach((el) => { el.top = 0; });
+  $all("h2, h3, h4, " + BEAT).forEach((el) => { el.top = 0; });
   windowTarget.fire("wheel");
   globalThis.scrollY = 0;
   globalThis.parent = globalThis;
@@ -545,7 +546,7 @@ test("a link into a closed answer keeps its button in step", () => {
   clickOn("#reveal button");
 });
 
-test("a quiz marks the pick with a symbol and a word and explains it under the option", () => {
+test("a quiz marks the pick with a symbol and a word and explains it below the options", () => {
   const options = $all("#quiz .ws-choice");
   const cases = [
     [0, "wrong", "✗ Not quite", "Try again.", true],
@@ -561,7 +562,8 @@ test("a quiz marks the pick with a symbol and a word and explains it under the o
     assert.equal(box.textContent, feedback);
     assert.equal(box.classList.contains("bad"), bad);
     assert.equal(box.getAttribute("aria-live"), "polite");
-    assert.equal($("#quiz").childNodes[$("#quiz").childNodes.indexOf(options[index]) + 1], box, "directly under the pick");
+    const nodes = $("#quiz").childNodes;
+    assert.equal(nodes[nodes.indexOf(options[options.length - 1]) + 1], box, "after the last option");
   }
 });
 
@@ -572,7 +574,7 @@ test("after a wrong pick Show answer marks the right option", () => {
   assert.equal($("#quiz-list .ws-show-answer"), null);
   wrong.click();
   wrong.click();
-  assert.deepEqual(order().slice(1, 3), ["ws-feedback bad", "ws-show-answer"]);
+  assert.deepEqual(order().slice(2), ["ws-feedback bad", "ws-show-answer"]);
   clickOn("#quiz-list .ws-show-answer");
   assert.equal($("#quiz-list .ws-show-answer"), null);
   assert.ok(right.classList.contains("right") && wrong.classList.contains("wrong"));
@@ -582,6 +584,17 @@ test("after a wrong pick Show answer marks the right option", () => {
   right.click();
   assert.equal($("#quiz-list .ws-show-answer"), null, "a right pick needs no control");
   assert.equal(list.childNodes[list.childNodes.length - 1], $("#quiz-list .ws-feedback"));
+});
+
+test("choosing or showing an answer moves no option of a quiz", () => {
+  const list = $("#quiz-list .ws-options");
+  const [wrong, right] = $all("#quiz-list .ws-choice");
+  const elements = () => list.childNodes.filter((n) => n.nodeType === 1);
+  for (const act of [() => right.click(), () => wrong.click(), () => clickOn("#quiz-list .ws-show-answer")]) {
+    act();
+    assert.deepEqual(elements().slice(0, 2), [wrong, right]);
+    assert.equal(elements()[2], $("#quiz-list .ws-feedback"));
+  }
 });
 
 test("a quiz with no right option offers no Show answer and reuses authored feedback", () => {
@@ -1018,8 +1031,8 @@ test("a heading outside any beat takes focus and anchors the next step", () => {
 
 test("scrolling marks the section in view and the last heading above the line", () => {
   reset();
-  $all("#act-00 h3").forEach((h) => { h.top = 400; });
-  $("#" + SUB_ID).top = 60;
+  $all("#act-00 h3, " + BEAT).forEach((el) => { el.top = 400; });
+  $("#intro").top = $("#" + SUB_ID).top = 60;
   windowTarget.fire("scroll");
   windowTarget.fire("scroll");
   flush();
@@ -1045,6 +1058,8 @@ test("at the bottom of the page the jumped-to or last on-screen heading is marke
   $all("#act-00 h3").forEach((h) => { h.top = 500; });
   $("#" + SUB_ID).top = 300;
   assert.deepEqual(atBottom(), ["#" + SUB_ID], "the jumped-to heading is still on screen");
+  $all("." + CURRENT).forEach((el) => el.classList.remove(CURRENT));
+  assert.deepEqual(atBottom(), ["#" + SUB_ID], "and stays pinned with no current beat");
   windowTarget.fire("wheel");
   assert.deepEqual(atBottom(), ["#" + SUB_ID + "-2"], "after the reader scrolls, the last heading on screen");
 });
@@ -1056,9 +1071,149 @@ test("the spy leaves the address alone until a programmatic scroll ends", () => 
   press("o");
   press("o");
   assert.deepEqual(history, [], "held while the page scrolls itself");
+  $all("." + CURRENT).forEach((el) => el.classList.remove(CURRENT));
   windowTarget.fire("scrollend");
   flush();
   assert.deepEqual(history, ["#" + SUB_ID + "-2"]);
+});
+
+/* Puts the engine's current-beat mark on one beat, as a move to it would, and scrolls. */
+function scrollWithCurrent(selector) {
+  $all("." + CURRENT).forEach((el) => el.classList.remove(CURRENT));
+  if (selector) $(selector).classList.add(CURRENT);
+  windowTarget.fire("scroll");
+  flush();
+}
+
+test("moving to a beat names it in the address and the Overview, even with nothing to scroll", () => {
+  reset();
+  ws.next();
+  ws.next();
+  flush();
+  windowTarget.fire("scrollend");
+  flush();
+  assert.deepEqual(current(), ["poll"]);
+  assert.equal(lastUrl(), "#" + SUB_ID, "a beat without a sub-title takes the one above it");
+});
+
+test("a current beat is named by its sub-title whatever the scroll position says", () => {
+  reset();
+  const beat = $("#poll");
+  const heading = new Element("h3");
+  heading.id = "00-poll-title";
+  heading.textContent = "Poll title";
+  beat.appendChild(heading);
+  observers.mutation.callback();
+  flush();
+  heading.top = 127;
+  scrollWithCurrent("#poll");
+  assert.deepEqual(spied(), ["#00-poll-title"]);
+  assert.equal(lastUrl(), "#00-poll-title");
+  beat.removeChild(heading);
+  reset();
+});
+
+test("a sub-title jumped to inside a beat keeps the name over the beat's first", () => {
+  reset();
+  const beat = $("#intro");
+  const second = new Element("h4");
+  second.id = "00-second-title";
+  second.textContent = "Second";
+  beat.appendChild(second);
+  observers.mutation.callback();
+  flush();
+  goTo("00-second-title");
+  flush();
+  windowTarget.fire("scrollend");
+  flush();
+  assert.deepEqual(spied(), ["#00-second-title"]);
+  assert.equal(lastUrl(), "#00-second-title");
+  beat.removeChild(second);
+  reset();
+});
+
+test("a current beat in another section names the address and leaves that Overview unmarked", () => {
+  reset();
+  putInView(FLEET_ACT);
+  scrollWithCurrent("#intro");
+  assert.ok(tocTargets().includes("06-fleet-one"));
+  assert.deepEqual(spied(), []);
+  assert.equal(lastUrl(), "#" + SUB_ID);
+});
+
+test("a current beat with no sub-title at or above it leaves the section title to name it", () => {
+  reset();
+  const beat = new Element("div");
+  beat.setAttribute("data-ws-beat", "");
+  const act = $("#" + FIRST_ACT);
+  act.insertBefore(beat, act.firstChild);
+  beat.classList.add(CURRENT);
+  windowTarget.fire("scroll");
+  flush();
+  assert.equal(lastUrl(), "#" + $("#" + FIRST_ACT + " h2").id);
+  assert.deepEqual(spied(), []);
+  act.removeChild(beat);
+});
+
+test("with no current beat on show, a beat at its scroll margin counts its first sub-title", () => {
+  const cases = [
+    ["beat at the margin", 68, "#" + SUB_ID],
+    ["beat still below it", 200, undefined]
+  ];
+  for (const [name, top, hash] of cases) {
+    reset();
+    $all("h2, h3, h4, " + BEAT).forEach((el) => { el.top = 400; });
+    $("#" + SUB_ID).top = 95;
+    $("#intro").top = top;
+    scrollWithCurrent("");
+    assert.deepEqual(spied(), hash ? [hash] : [], name);
+  }
+  reset();
+});
+
+test("a hidden current beat leaves naming to the scroll spy", () => {
+  reset();
+  $all("h2, h3, h4, " + BEAT).forEach((el) => { el.top = 400; });
+  $("#intro").top = $("#" + SUB_ID).top = 60;
+  $("#poll").setAttribute("hidden", "");
+  scrollWithCurrent("#poll");
+  assert.equal(lastUrl(), "#" + SUB_ID);
+  $("#poll").removeAttribute("hidden");
+  reset();
+});
+
+/* ---------- rail ---------- */
+
+test("the active section's rail item is scrolled into the rail's view, clear of the footer", () => {
+  const rail = $("#ws-rail");
+  const item = $('#ws-rail li[data-order="6"]');
+  const footer = new Element("footer");
+  footer.className = "ws-foot";
+  document.body.appendChild(footer);
+  const rect = (top, bottom) => () => ({ top, bottom });
+  rail.getBoundingClientRect = rect(100, 800);
+  const cases = [
+    ["below the view", [900, 940], 0, 140, ""],
+    ["above the view", [60, 100], 0, -40, ""],
+    ["already in view", [300, 340], 0, 0, ""],
+    ["under the footer", [770, 810], 50, 60, "50px"]
+  ];
+  for (const [name, [top, bottom], covered, scrolled, padding] of cases) {
+    reset();
+    footer.offsetHeight = covered;
+    footer.top = 800 - covered;
+    item.getBoundingClientRect = rect(top, bottom);
+    item.scrolled = undefined;
+    rail.scrollTop = 0;
+    lookAt(FLEET_ACT);
+    assert.equal(rail.scrollTop, scrolled, name);
+    assert.equal(rail.styles["padding-bottom"], padding, name);
+    assert.equal(item.scrolled, undefined, "the page is not scrolled");
+  }
+  delete rail.getBoundingClientRect;
+  delete item.getBoundingClientRect;
+  document.body.removeChild(footer);
+  reset();
 });
 
 test("the Overview is rebuilt only when the visible headings change", () => {

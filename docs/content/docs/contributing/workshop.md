@@ -73,7 +73,8 @@ Two rules apply to every section:
 | Track II · Fleet Commander | `fleet` | 05–08 | Coordinate a fleet of agents across multiple tasks or a whole story with shared standards, explicit model selection, independent review and auditable cleanup. |
 
 The top-bar pills (`All`, `Pilot`, `Fleet Commander`) filter the sections shown and display the
-active track's exit goal. Minute estimates in the rail are static orientation, not a timer. Each
+active track's exit goal. The rail scrolls itself, not the page, to keep the active section in
+view. Minute estimates in the rail are static orientation, not a timer. Each
 track ends with an exit-goal banner on its last section (04 and 08).
 
 On viewports 1440px and wider, an **Overview** panel on the right lists the sub-titles
@@ -97,6 +98,10 @@ already gives an explicit `id` keeps it.
   number-key jumps, beat navigation and scrolling all update it with `history.replaceState`, so
   browser history is not flooded. A plain load without a hash leaves the URL alone until you
   scroll or navigate.
+- While a beat is current (after `←` / `→`, a rail or **Overview** click or a number key), the
+  hash and the **Overview** highlight name that beat, and scrolling by hand does not change them.
+  A beat is named by its own sub-title, or by the last one above it. With no current beat (before
+  the first move, after a track change, or when the beat is hidden) they follow the scroll.
 - Opening the workshop with `#<id>` (or changing the hash) scrolls to that heading under the
   sticky header. If the track filter, the optional-beats toggle, a hidden answer or an unselected
   tab (`role="tabpanel"`) hides it, it is revealed first: the filter switches to `All`, optional
@@ -188,7 +193,7 @@ Declarative components, wired by the engine:
 | `[data-ws-beat]` | A keyboard stop (card) |
 | `[data-ws-poll]` + `button[data-ws-option]` (optional `data-ws-note`, `data-ws-poll-reveal` button) | Show-of-hands tally with minus, plus, reset and always-visible bars; the leading option's note shows under them. The reveal button, if present, hides and shows the tally |
 | `[data-ws-reveal]` + `button` + `[data-ws-answer]` | "What would you do?" hidden answer |
-| `[data-ws-quiz]` + buttons with `data-correct="true|false"` (optional `data-feedback`) | Instant feedback |
+| `[data-ws-quiz]` + buttons with `data-correct="true|false"` (optional `data-feedback`) | Instant feedback, shown in one place after the last option so no option moves |
 | `pre[data-ws-copy]` | Copy button (copies the attribute value, or the text) |
 | `details.ws-drawer` | Collapsible reference |
 | `[data-ws-stepper]` + `[data-ws-step]` children (an `h4` per step) | Prev/next stepper with step markers; fires `ws:step` |

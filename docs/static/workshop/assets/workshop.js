@@ -53,6 +53,8 @@
   var started = false;
   /* Non-beat element (a TOC-jumped heading) that ← / → step from when no beat is current. */
   var cursor = null;
+  /* What the last move to a beat scrolled to: a sub-title inside it, when one was jumped to. */
+  var beatTarget = null;
 
   function $(sel, root) { return (root || document).querySelector(sel); }
   function $all(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
@@ -308,12 +310,11 @@
     });
   }
 
-  /* Moves the live region under the option, then fills it so the change is announced. */
+  /* Empties the live region first, so the same words are announced again. */
   function explain(feedback, option) {
     var ok = isCorrect(option);
     feedback.textContent = "";
     feedback.classList.toggle("bad", !ok);
-    insertAfter(feedback, option);
     feedback.textContent = option.getAttribute("data-feedback") || (ok ? RIGHT_FEEDBACK : WRONG_FEEDBACK);
   }
 
@@ -322,6 +323,8 @@
     var fb = $(".ws-feedback", el);
     if (!fb) { fb = make("div", "ws-feedback"); el.appendChild(fb); }
     fb.setAttribute(LIVE, "polite");
+    /* One place after the last option, so choosing moves no option. */
+    if (opts.length) { insertAfter(fb, opts[opts.length - 1]); }
     var right = opts.filter(isCorrect)[0];
     var show = makeButton("ws-show-answer", "Show answer", "", function () {
       markOption(right, true);
@@ -606,11 +609,33 @@
 
   function clearCurrent() { $all("." + CURRENT).forEach(function (b) { b.classList.remove(CURRENT); }); }
 
+  /* How much of the box the fixed footer covers; the footer is hidden on narrow screens. */
+  function footerOverlap(box) {
+    var foot = $(".ws-foot");
+    if (!foot || !foot.offsetHeight) { return 0; }
+    return Math.max(0, box.bottom - foot.getBoundingClientRect().top);
+  }
+
+  /* Brings the item into the rail's view (block: nearest). Only the rail scrolls: scrollIntoView would
+     also move the page. The padding lets the last items scroll clear of the footer. */
+  function showInRail(li) {
+    var rail = $("#ws-rail");
+    var covered = footerOverlap(rail.getBoundingClientRect());
+    rail.style.setProperty("padding-bottom", covered ? covered + "px" : "");
+    var box = rail.getBoundingClientRect(), item = li.getBoundingClientRect();
+    var below = item.bottom - (box.bottom - covered);
+    if (item.top < box.top) {
+      rail.scrollTop -= box.top - item.top;
+    } else if (below > 0) {
+      rail.scrollTop += below;
+    }
+  }
+
   function markActive(order) {
     $all("#ws-rail li").forEach(function (li) {
       var a = Number(li.getAttribute("data-order")) === order;
       li.classList.toggle("active", a);
-      if (a) { li.setAttribute(ARIA_CURRENT, "true"); } else { li.removeAttribute(ARIA_CURRENT); }
+      if (a) { li.setAttribute(ARIA_CURRENT, "true"); showInRail(li); } else { li.removeAttribute(ARIA_CURRENT); }
     });
   }
 
@@ -618,6 +643,7 @@
   function focusBeat(beat, scrollTarget) {
     clearCurrent();
     cursor = null;
+    beatTarget = scrollTarget || null;
     beat.classList.add(CURRENT);
     (scrollTarget || beat).scrollIntoView({ block: "start", behavior: scrollMode() });
     /* Move focus with the highlight so keyboard and screen-reader users keep their place. */
@@ -625,6 +651,8 @@
     beat.focus({ preventScroll: true });
     var act = beat.closest(".ws-act");
     if (act) { markActive(Number(act.getAttribute("data-order"))); }
+    /* Nothing may scroll, so name the beat now rather than on the next scroll. */
+    queueToc(false);
   }
 
   /* Index of the beat to move to when the current beat is no longer visible (e.g. hidden by O). */
@@ -968,16 +996,40 @@
     return cur;
   }
 
+  /* A beat's first heading sits inside the panel padding, so it counts once its beat reaches the scroll margin. */
+  function spyTop(heads, i) {
+    var beat = heads[i].closest(BEAT_SEL);
+    var first = beat && (i === 0 || heads[i - 1].closest(BEAT_SEL) !== beat);
+    return (first ? beat : heads[i]).getBoundingClientRect().top;
+  }
+
   function spyHeading(act) {
     var line = anchorLine(), cur = null, heads = visibleHeads(act);
-    heads.forEach(function (h) { if (h.getBoundingClientRect().top <= line + 8) { cur = h; } });
-    cur = bottomHeading(heads, cur);
+    heads.forEach(function (h, i) { if (spyTop(heads, i) <= line + 8) { cur = h; } });
+    return bottomHeading(heads, cur);
+  }
+
+  /* The current beat, unless a filter or the optional-beats toggle has hidden it. */
+  function currentBeat() {
+    var beat = $("." + CURRENT);
+    return beat && beat.offsetParent !== null ? beat : null;
+  }
+
+  /* The heading that names a beat: the sub-title jumped to inside it, else its own first one, else the
+     last one above it. null leaves the section title to name it. */
+  function beatHeading(beat) {
+    var heads = visibleHeads(beat.closest(".ws-act"));
+    var own = heads.filter(function (h) { return h.closest(BEAT_SEL) === beat; });
+    if (own.length) { return own.indexOf(beatTarget) >= 0 ? beatTarget : own[0]; }
+    return heads.filter(function (h) { return !(beat.compareDocumentPosition(h) & Node.DOCUMENT_POSITION_FOLLOWING); }).pop() || null;
+  }
+
+  function markToc(cur) {
     $all("li a", $("#ws-toc")).forEach(function (a) {
       var on = !!cur && a.getAttribute("href") === "#" + cur.id;
       a.classList.toggle("on", on);
       if (on) { a.setAttribute(ARIA_CURRENT, "true"); } else { a.removeAttribute(ARIA_CURRENT); }
     });
-    return cur;
   }
 
   function updateToc(force) {
@@ -986,7 +1038,11 @@
     if (act && act !== tocAct) { markActive(Number(act.getAttribute("data-order"))); }
     if (force || act !== tocAct) { buildToc(act); }
     if (!act) { return; }
-    var cur = spyHeading(act), h2 = $("h2", act);
+    /* A current beat names the address and the highlight; the spy applies only without one. */
+    var beat = currentBeat();
+    var cur = beat ? beatHeading(beat) : spyHeading(act);
+    var h2 = $("h2", beat ? beat.closest(".ws-act") : act);
+    markToc(cur);
     if (hashReady && spyArmed && spyHold === null) { setHash(cur ? cur.id : h2 && h2.id); }
   }
 
