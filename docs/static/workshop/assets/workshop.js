@@ -57,6 +57,8 @@
   var cursor = null;
   /* What the last move to a beat scrolled to: a sub-title inside it, when one was jumped to. */
   var beatTarget = null;
+  /* The beat the engine is still scrolling to from off screen; it is not cleared before it shows. */
+  var arriving = null;
 
   function $(sel, root) { return (root || document).querySelector(sel); }
   function $all(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
@@ -659,6 +661,7 @@
     clearCurrent();
     cursor = null;
     beatTarget = scrollTarget || null;
+    arriving = onScreen(beat) ? null : beat;
     beat.classList.add(CURRENT);
     (scrollTarget || beat).scrollIntoView({ block: "start", behavior: scrollMode() });
     /* Move focus with the highlight so keyboard and screen-reader users keep their place. */
@@ -1039,6 +1042,27 @@
     return beat && beat.offsetParent !== null ? beat : null;
   }
 
+  /* Whether any of the beat shows between the header (which scrolls away on narrow screens) and the
+     bottom of the screen. */
+  function onScreen(beat) {
+    var top = $(".ws-top");
+    var header = top ? Math.max(0, top.getBoundingClientRect().bottom || 0) : 0;
+    var box = beat.getBoundingClientRect();
+    return !(box.bottom <= header || box.top >= global.innerHeight);
+  }
+
+  /* A beat the reader has scrolled fully away from is no longer current. The engine's own scrolls are
+     left alone: while the spy is held, and until the beat they head for has shown. */
+  function dropScrolledPast() {
+    var beat = currentBeat();
+    if (!beat) { return; }
+    if (onScreen(beat)) { arriving = null; return; }
+    if (spyHold !== null || arriving === beat) { return; }
+    clearCurrent();
+    beatTarget = null;
+    state.beat = -1;
+  }
+
   /* The heading that names a beat: the sub-title jumped to inside it, else its own first one, else the
      last one above it. null leaves the section title to name it. */
   function beatHeading(beat) {
@@ -1079,7 +1103,7 @@
 
   function wireToc() {
     updateToc(true);
-    global.addEventListener("scroll", function () { queueToc(false); }, { passive: true });
+    global.addEventListener("scroll", function () { dropScrolledPast(); queueToc(false); }, { passive: true });
     global.addEventListener("scrollend", function () { global.setTimeout(releaseSpy, 50); });
     ["wheel", "touchstart", "keydown", "mousedown"].forEach(function (t) {
       global.addEventListener(t, function () { spyArmed = true; tocPinned = null; releaseSpy(); }, { passive: true, capture: true });
@@ -1088,6 +1112,10 @@
       var io = new global.IntersectionObserver(function () { queueToc(false); }, { rootMargin: "-20% 0px -60% 0px" });
       $all(".ws-act, .ws-act " + TOC_HEAD_SEL).forEach(function (el) { io.observe(el); });
     }
+    /* A wheel or swipe takes over from a scroll still on its way to a beat. */
+    ["wheel", "touchstart"].forEach(function (t) {
+      global.addEventListener(t, function () { arriving = null; }, { passive: true, capture: true });
+    });
     watchVisibility();
   }
 
