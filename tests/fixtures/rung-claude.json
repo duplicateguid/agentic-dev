@@ -1,0 +1,84 @@
+{
+  "rung_version": "0.4.1",
+  "ladder": [
+    {
+      "profile": "P0",
+      "name": "Scout",
+      "model_family": "haiku",
+      "effort": "low",
+      "escalates_to": "P2L"
+    },
+    {
+      "profile": "P1",
+      "name": "Mechanical",
+      "model_family": "haiku",
+      "effort": "low",
+      "escalates_to": "P2L"
+    },
+    {
+      "profile": "P2L",
+      "name": "Build-lite",
+      "model_family": "haiku",
+      "effort": "medium",
+      "escalates_to": "P2"
+    },
+    {
+      "profile": "P2",
+      "name": "Build",
+      "model_family": "sonnet",
+      "effort": "medium",
+      "escalates_to": "P3"
+    },
+    {
+      "profile": "P3",
+      "name": "Build+ (verifiable)",
+      "model_family": "sonnet",
+      "effort": "high",
+      "escalates_to": "P4"
+    },
+    {
+      "profile": "P3b",
+      "name": "Judge-lite (no verifier)",
+      "model_family": "opus",
+      "effort": "low",
+      "escalates_to": "P4M"
+    },
+    {
+      "profile": "P4M",
+      "name": "Reason-lite",
+      "model_family": "opus",
+      "effort": "medium",
+      "escalates_to": "P4"
+    },
+    {
+      "profile": "P4",
+      "name": "Reason",
+      "model_family": "opus",
+      "effort": "high",
+      "escalates_to": "human"
+    }
+  ],
+  "rule_ids": [
+    "R1",
+    "R2",
+    "R2b",
+    "R3.0a",
+    "R3.0b",
+    "R3.1",
+    "R3.2",
+    "R3.3",
+    "R3.4",
+    "R3.5",
+    "R4a",
+    "R4b",
+    "R5",
+    "R6.1",
+    "R6.2",
+    "R7.1",
+    "R7.2",
+    "R7.3",
+    "R8.1",
+    "R8.3",
+    "R8.2"
+  ]
+}

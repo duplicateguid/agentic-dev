@@ -23,6 +23,11 @@ tasks:
     cmds:
       - hugo --source docs --minify --panicOnWarning --printPathWarnings --printI18nWarnings {{.CLI_ARGS}}
 
+  selector:snapshot:
+    desc: Rewrite tests/fixtures/rung-claude.json from the installed rung
+    cmds:
+      - python3 tests/test_selector_rung_parity.py --write
+
   playbook:install:
     desc: Preview installing the playbook into ~/.claude (APPLY=1 to install; add -- args for install.py)
     cmds:
