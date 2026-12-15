@@ -142,14 +142,6 @@ the block that owns the file.
 
 ## 8. Audit
 
-Once that pull request is ready (not a draft, checks passed and threads resolved), compare what the
-coordinator spawned with what the plan's blocks call for. Preview first, with the coordinator's
-session id:
-
-```bash
-rung audit --dry-run --source claude --session SESSION_ID \
-  --blocks ~/.claude/plans/since-flag.blocks.json --pr owner/repo#12
-```
-
-Without `--dry-run` it posts the report as a comment on the pull request and keeps that comment up
-to date. Then merge, if you have decided who does.
+Once that pull request is ready (not a draft, checks passed and threads resolved), run
+[`rung audit`](../rung/#audit) with the coordinator's session id and the blocks file from step 2,
+previewing with `--dry-run` before you post. Then merge, if you have decided who does.

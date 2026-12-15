@@ -13,7 +13,7 @@ this repository needs no install for its own sessions, because `.claude/` alread
 
 ## Prerequisites
 
-- `rung` 0.4.0 or later on your `PATH` (`rung update` upgrades an installed copy)
+- `rung` 0.4.0 or later on your `PATH`. See [Get rung](../rung/#get-rung)
 - the `rung` skill in the directory you install into. It ships with `rung`: run
   `rung skill install`
 - [Task](https://taskfile.dev/installation/) and Python 3.9 or later
