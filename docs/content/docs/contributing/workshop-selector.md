@@ -91,7 +91,7 @@ the act file, and a test runs it through the selector so the result the prose qu
 ### The snapshot
 
 `tests/fixtures/rung-claude.json` holds what rung reports for the `claude` target: the ladder
-(profile, family and effort), the rule ids in order and the rung version it came from. The tests
+(profile, name, family, effort and escalation), the rule ids in order and the rung version it came from. The tests
 hold `rules.js` to it, so CI needs no rung:
 
 - the ladder and its order match the snapshot's;
@@ -99,13 +99,15 @@ hold `rules.js` to it, so CI needs no rung:
 - each difference kept on purpose (listed below) still holds.
 
 When `rung` is on your `PATH`, one more test compares the snapshot with what that copy reports now
-and fails if they differ. Without it, the test is skipped and says why. To refresh the snapshot:
+and fails if they differ. Without `rung`, or with a build whose version is not `X.Y.Z`, the test is
+skipped and says why. To refresh the snapshot:
 
 ```bash
 task selector:snapshot
 ```
 
-The task reads rung's built-in rules, not your user config. Review the diff, then bring `rules.js`,
+The task reads rung's built-in rules, not your user config, and turns off rung's update check and skill
+refresh. Review the diff, then bring `rules.js`,
 the ladder table on this page and section 06 into line with it until `task check` passes.
 
 The snapshot does not cover rule conditions or messages. To compare those by hand:
@@ -125,6 +127,8 @@ the same request.
 | Difference | Reason |
 | --- | --- |
 | No `targets` section | The workshop teaches Claude only, so the ladder already has the `claude` target applied (`P1` and `P2L` are `haiku`). |
+| No non-Claude family in `families` | rung's `claude` target resolves its one other family to `haiku`, so `rules.js` never names it. |
+| `override.reject_combined` | It holds the text the selector shows when `pattern=decompose` is combined with `profile` or `effort`. |
 | No `pricing` section | Section 06 keeps its own price table for the cost calculator. |
 | Its own `version` | It versions the workshop's data format. |
 | `higher_price_over` on the Haiku family, not `flag_context_over` on rule `R3.5` | The price note follows the price: it appears on any Haiku result over 100,000 tokens (for example a mechanical edit under `R5`) and not once an exploration has escalated to Sonnet. |

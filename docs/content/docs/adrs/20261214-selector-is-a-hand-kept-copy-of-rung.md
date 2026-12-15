@@ -92,6 +92,15 @@ The history records the change but not why it was made; the drawback above is an
 - Good, because there would be no copy.
 - Bad, because a static page cannot run a program, so it would need a server.
 
+## Notes
+
+**2026-12-14.** The text above records the position when this was accepted. Since then,
+`tests/fixtures/rung-claude.json` holds a snapshot of rung's ladder and rule ids, and
+`tests/test_selector_rung_parity.py` compares `rules.js` with it, including in CI. That test replaces
+the ladder comparison in `tests/test_workshop_structure.py` and lists every difference kept on
+purpose. Rule conditions are still compared by hand. See
+[Keeping in step with rung]({{< relref "/docs/contributing/workshop-selector" >}}#keeping-in-step-with-rung).
+
 ## Links
 
 - [Workshop model selector]({{< relref "/docs/contributing/workshop-selector" >}}): the files, the
