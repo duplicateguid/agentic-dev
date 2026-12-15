@@ -46,7 +46,7 @@
         <div class="adr-card">
           <div class="adr-header">
             <a href="{{ .Permalink }}" class="adr-title">
-              {{ with .Params.linkTitle }}{{ . }}{{ else }}{{ .Title }}{{ end }}
+              {{ .LinkTitle }}
             </a>
             <span class="adr-badge adr-badge-{{ $statusClass }}">{{ $status }}</span>
           </div>
@@ -69,7 +69,7 @@
             <div class="adr-superseded-item">
               <div class="adr-superseded-dot"></div>
               <a href="{{ .Permalink }}" class="adr-superseded-link">
-                {{ with .Params.linkTitle }}{{ . }}{{ else }}{{ .Title }}{{ end }}
+                {{ .LinkTitle }}
               </a>
               <span class="adr-superseded-date">{{ .Date.Format "Jan 2, 2006" }}</span>
               <span class="adr-badge adr-badge-superseded">Superseded</span>
