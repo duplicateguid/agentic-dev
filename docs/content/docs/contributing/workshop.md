@@ -99,9 +99,11 @@ already gives an explicit `id` keeps it.
   browser history is not flooded. A plain load without a hash leaves the URL alone until you
   scroll or navigate.
 - While a beat is current (after `←` / `→`, a rail or **Overview** click or a number key), the
-  hash and the **Overview** highlight name that beat, and scrolling by hand does not change them.
+  hash and the **Overview** highlight name that beat. It stays current while any part of it shows
+  below the header; scrolling it fully off screen by hand clears it.
   A beat is named by its own sub-title, or by the last one above it. With no current beat (before
-  the first move, after a track change, or when the beat is hidden) they follow the scroll.
+  the first move, after a track change, after scrolling away, or when the beat is hidden) they
+  follow the scroll.
 - Opening the workshop with `#<id>` (or changing the hash) scrolls to that heading under the
   sticky header. If the track filter, the optional-beats toggle, a hidden answer or an unselected
   tab (`role="tabpanel"`) hides it, it is revealed first: the filter switches to `All`, optional

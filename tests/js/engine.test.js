@@ -1182,6 +1182,131 @@ test("a hidden current beat leaves naming to the scroll spy", () => {
   reset();
 });
 
+/* ---------- scrolling away from the current beat ---------- */
+
+/* Gives elements a box on screen (innerHeight is 800) until the returned function is called. */
+function boxes(entries) {
+  const elements = entries.map(([selector, top, bottom]) => {
+    const element = $(selector);
+    element.getBoundingClientRect = () => ({ top, bottom });
+    return element;
+  });
+  return () => elements.forEach((element) => { delete element.getBoundingClientRect; });
+}
+
+function scroll() {
+  windowTarget.fire("scroll");
+  flush();
+}
+
+/* Moves to the second beat by key, then lets that engine scroll finish. */
+function moveToPoll() {
+  reset();
+  ws.next();
+  ws.next();
+  flush();
+  windowTarget.fire("scrollend");
+  flush();
+  assert.deepEqual(current(), ["poll"]);
+}
+
+test("scrolling the current beat off screen clears it", () => {
+  const cases = [
+    ["above the header", [-500, 52], []],
+    ["below the screen", [800, 1100], []],
+    ["just showing under the header", [-500, 53], ["poll"]],
+    ["just showing at the bottom", [799, 1100], ["poll"]],
+    ["taller than the screen", [-900, 2000], ["poll"]]
+  ];
+  for (const [name, [top, bottom], expected] of cases) {
+    moveToPoll();
+    const restore = boxes([[".ws-top", 0, 52], ["#poll", top, bottom]]);
+    windowTarget.fire("wheel");
+    scroll();
+    assert.deepEqual(current(), expected, name);
+    restore();
+  }
+});
+
+test("a header that has scrolled away leaves the top of the screen as the edge", () => {
+  moveToPoll();
+  const restore = boxes([[".ws-top", -300, -248], ["#poll", -200, 10]]);
+  scroll();
+  assert.deepEqual(current(), ["poll"]);
+  restore();
+});
+
+test("after clearing, the address and Overview follow the scroll spy", () => {
+  moveToPoll();
+  $all("h2, h3, h4, " + BEAT).forEach((el) => { el.top = 400; });
+  const second = $("#" + SUB_ID + "-2");
+  second.top = 60;
+  const restore = boxes([["#poll", -500, -100], ["#repeat", 60, 300]]);
+  windowTarget.fire("wheel");
+  scroll();
+  assert.deepEqual(spied(), ["#" + SUB_ID + "-2"]);
+  assert.equal(lastUrl(), "#" + SUB_ID + "-2");
+  restore();
+});
+
+test("a key after clearing picks a beat as with none current, and steps no widget", () => {
+  rewind("k-walk");
+  at("k-walk");
+  flush();
+  windowTarget.fire("scrollend");
+  const restore = boxes([["#k-walk", 900, 1200]]);
+  windowTarget.fire("wheel");
+  scroll();
+  assert.deepEqual(current(), []);
+  press("ArrowRight");
+  assert.deepEqual(current(), ["intro"]);
+  assert.equal(shownStep("k-walk"), 0);
+  restore();
+});
+
+test("the engine's own scroll does not clear the beat it is heading for", () => {
+  const cases = [
+    ["while it moves", () => {}],
+    ["after another key releases the spy", () => press("z")],
+    ["when the scroll outlasts the spy hold", () => flush()]
+  ];
+  for (const [name, during] of cases) {
+    reset();
+    let top = 2000;
+    const poll = $("#poll");
+    poll.getBoundingClientRect = () => ({ top, bottom: top + 300 });
+    ws.next();
+    ws.next();
+    flush();
+    during();
+    scroll();
+    assert.deepEqual(current(), ["poll"], name);
+    top = 60;
+    scroll();
+    windowTarget.fire("scrollend");
+    flush();
+    top = 2000;
+    scroll();
+    assert.deepEqual(current(), [], name + ", then cleared by the reader");
+    delete poll.getBoundingClientRect;
+  }
+});
+
+test("a wheel or swipe that interrupts the engine's scroll can clear the beat", () => {
+  for (const gesture of ["wheel", "touchstart"]) {
+    reset();
+    const restore = boxes([["#poll", 2000, 2300]]);
+    ws.next();
+    ws.next();
+    flush();
+    windowTarget.fire(gesture);
+    flush();
+    scroll();
+    assert.deepEqual(current(), [], gesture);
+    restore();
+  }
+});
+
 /* ---------- rail ---------- */
 
 test("the active section's rail item is scrolled into the rail's view, clear of the footer", () => {
