@@ -1,5 +1,10 @@
 """Structure contract for the workshop (block B0): wiring, act registration, files and wording."""
+import json
+import os
 import re
+import shutil
+import subprocess
+import tempfile
 import tomllib
 import unittest
 
@@ -13,11 +18,13 @@ from _shared import (
     INDEX,
     LAYOUT,
     PAGE,
+    ROOT,
     TRACK_FLEET,
     TRACK_PILOT,
     WORKSHOP,
     act_registration,
     has_track_goal,
+    load_js_data,
     read,
 )
 
@@ -62,6 +69,61 @@ BANNED_RE = re.compile(
     r"\b(?:" + "|".join(re.escape(t) for t in sorted(BANNED_TERMS, key=len, reverse=True)) + r")\b",
     re.IGNORECASE,
 )
+PLAYBOOK = ROOT / "playbook"
+RETIRED_NAME_RE = re.compile(r"fleet-worker|delegate-block|fleet-hygiene|name:\s*planner(?![\w-])")
+FLEET_ACT_FILES = ACT_FILES[PILOT_ACTS:]
+CODE_RE = re.compile(r"<code>([^<]*)</code>")
+# A bare hyphenated name, optionally typed as a slash command, or a playbook path.
+PLAYBOOK_NAME_RE = re.compile(
+    r"(?:/?([a-z][a-z0-9]*(?:-[a-z0-9]+)+)|(?:playbook/)?(?:agents|skills)/([a-z][a-z0-9-]*)(?:\.md)?)"
+)
+# Playbook agents, and the retired one, whose names carry no hyphen.
+ROLE_WORDS = frozenset({"coordinator", "reviewer", "planner"})
+# Skills the learner writes in an exercise.
+LEARNER_SKILLS = frozenset({"ready-for-review"})
+PRE_RE = re.compile(r"""<pre\b(?:"[^"]*"|'[^']*'|[^>"'])*>""")
+PRE_KIND_RE = re.compile(r'\sdata-ws-kind="(shell|prompt|file|output)"')
+PRE_FILE_RE = re.compile(r'\sdata-ws-file="[^"]+"')
+CALLOUT_RE = re.compile(r'class="([^"]*\bws-callout\b[^"]*)"')
+# A literal kind, or the `ws-kind-' + kind` of a callout built in script.
+CALLOUT_KIND_RE = re.compile(r"\bws-kind-(?:(?:idea|warn|next)\b|' \+ )")
+SCRIPTED_CALLOUT_RE = re.compile(r'\bcallout\("([^"]*)"')
+CALLOUT_KIND_NAMES = frozenset({"idea", "warn", "next"})
+FILE_LABEL_RE = re.compile(r"\bFile:")
+RULES_FILE = WORKSHOP / "data" / "rules.js"
+RULES_PREFIX = "window.WORKSHOP_RULES = "
+LADDER_FIELDS = ("name", "model_family", "effort", "escalates_to")
+RUNG = "rung"
+RUNG_LADDER = ("ladder", "--json", "--target", "claude")
+RUNG_MISSING = "rung is not on PATH (CI has no rung): the ladder is not compared"
+
+
+def playbook_names():
+    """Names of the agents and skills under ``playbook/``."""
+    agents = {path.stem for path in (PLAYBOOK / "agents").glob("*.md")}
+    skills = {path.name for path in (PLAYBOOK / "skills").iterdir() if path.is_dir()}
+    return agents | skills
+
+
+def referenced_name(code):
+    """Return the playbook agent or skill name a <code> span refers to, or ``None``."""
+    if code in ROLE_WORDS:
+        return code
+    match = PLAYBOOK_NAME_RE.fullmatch(code)
+    if match is None:
+        return None
+    name = match.group(1) or match.group(2)
+    return None if name in LEARNER_SKILLS else name
+
+
+def pre_defect(tag):
+    """Return what is wrong with a <pre> start tag, or ``None``."""
+    kind = PRE_KIND_RE.search(tag)
+    if kind is None:
+        return "no data-ws-kind"
+    if kind.group(1) == "file" and PRE_FILE_RE.search(tag) is None:
+        return "a file block without data-ws-file"
+    return None
 
 
 def scanned_paths():
@@ -214,6 +276,133 @@ class BannedTermsTests(unittest.TestCase):
             with self.subTest(path=str(path)):
                 match = BANNED_RE.search(read(path))
                 self.assertIsNone(match, f"banned term: {match.group(0) if match else ''}")
+
+
+class RetiredNameTests(unittest.TestCase):
+    def test_pattern_matches_retired_names_only(self):
+        cases = [
+            ("a fleet-worker agent", True),
+            ("/delegate-block 3", True),
+            ("skills/fleet-hygiene", True),
+            ("name: planner", True),
+            ("name:planner\n", True),
+            ("name: planner-notes", False),
+            ("a planning session", False),
+            ("block-worker and dispatch-block", False),
+        ]
+        for text, retired in cases:
+            with self.subTest(text=text):
+                self.assertEqual(RETIRED_NAME_RE.search(text) is not None, retired)
+
+    def test_workshop_files_carry_no_retired_names(self):
+        for path in sorted(p for p in WORKSHOP.rglob("*") if p.is_file()):
+            with self.subTest(path=path.relative_to(WORKSHOP)):
+                match = RETIRED_NAME_RE.search(read(path))
+                self.assertIsNone(match, match.group(0) if match else "")
+
+
+class PlaybookNameTests(unittest.TestCase):
+    def test_names_are_read_from_code_spans(self):
+        cases = [
+            ("block-worker", "block-worker"),
+            ("/dispatch-block", "dispatch-block"),
+            ("reviewer", "reviewer"),
+            ("planner", "planner"),
+            ("skills/fleet-checks", "fleet-checks"),
+            ("playbook/agents/coordinator.md", "coordinator"),
+            ("/ready-for-review", None),
+            ("--dry-run", None),
+            ("rung audit", None),
+            ("sonnet", None),
+            ("playbook/agents/", None),
+        ]
+        for code, name in cases:
+            with self.subTest(code=code):
+                self.assertEqual(referenced_name(code), name)
+
+    def test_fleet_acts_name_only_playbook_agents_and_skills(self):
+        known = playbook_names()
+        found = set()
+        for act in FLEET_ACT_FILES:
+            for code in CODE_RE.findall(read(ACTS / act)):
+                name = referenced_name(code)
+                if name is None:
+                    continue
+                found.add(name)
+                with self.subTest(act=act, code=code):
+                    self.assertIn(name, known)
+        self.assertIn("block-worker", found, "the scan found no playbook names")
+
+
+class MarkupKindTests(unittest.TestCase):
+    def test_pre_defects(self):
+        cases = [
+            ('<pre data-ws-kind="shell">', None),
+            ('<pre data-ws-copy="a > b" data-ws-kind="prompt">', None),
+            ('<pre data-ws-kind="file" data-ws-file="CLAUDE.md">', None),
+            ('<pre data-ws-kind="file">', "a file block without data-ws-file"),
+            ('<pre data-ws-kind="note">', "no data-ws-kind"),
+            ("<pre data-ws-copy>", "no data-ws-kind"),
+        ]
+        for tag, defect in cases:
+            with self.subTest(tag=tag):
+                self.assertEqual(PRE_RE.findall(tag), [tag])
+                self.assertEqual(pre_defect(tag), defect)
+
+    def test_every_code_block_has_a_kind(self):
+        for act in ACT_FILES:
+            for tag in PRE_RE.findall(read(ACTS / act)):
+                with self.subTest(act=act, tag=tag):
+                    self.assertIsNone(pre_defect(tag))
+
+    def test_every_callout_has_a_kind(self):
+        for act in ACT_FILES:
+            for classes in CALLOUT_RE.findall(read(ACTS / act)):
+                with self.subTest(act=act, classes=classes):
+                    self.assertRegex(classes, CALLOUT_KIND_RE)
+
+    def test_scripted_callouts_pass_a_known_kind(self):
+        for act in ACT_FILES:
+            for kind in SCRIPTED_CALLOUT_RE.findall(read(ACTS / act)):
+                with self.subTest(act=act, kind=kind):
+                    self.assertIn(kind, CALLOUT_KIND_NAMES)
+
+    def test_no_file_label_lines_remain(self):
+        for act in ACT_FILES:
+            with self.subTest(act=act):
+                self.assertNotRegex(read(ACTS / act), FILE_LABEL_RE)
+
+
+class LadderParityTests(unittest.TestCase):
+    """data/rules.js carries the ladder rung resolves for the claude target."""
+
+    def setUp(self):
+        self.rung = shutil.which(RUNG)
+        if self.rung is None:
+            self.skipTest(RUNG_MISSING)
+
+    def rung_ladder(self):
+        # An empty config home, so a user's own rung rules cannot change the answer.
+        with tempfile.TemporaryDirectory() as config_home:
+            result = subprocess.run(
+                [self.rung, *RUNG_LADDER],
+                env={**os.environ, "XDG_CONFIG_HOME": config_home},
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+        return json.loads(result.stdout)
+
+    def test_ladder_equals_rungs(self):
+        rules = load_js_data(RULES_FILE, RULES_PREFIX)
+        ours = [
+            {"profile": profile, **{f: rules["ladder"][profile][f] for f in LADDER_FIELDS}}
+            for profile in rules["ladder_order"]
+        ]
+        theirs = [
+            {key: row[key] for key in ("profile", *LADDER_FIELDS)} for row in self.rung_ladder()
+        ]
+        self.assertEqual(ours, theirs)
 
 
 if __name__ == "__main__":
