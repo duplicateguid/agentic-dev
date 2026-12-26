@@ -16,7 +16,9 @@ scope — do not touch files, packages, or concerns owned by sibling workers.
   then implement. Never expand scope beyond what you were assigned.
 - **Branch & PR.** Cut your branch from the latest default branch (`main`/`master`; rebase if it
   drifts) — unless your brief targets a feature/integration branch, in which case cut from and
-  target that. Confirm the base before you diff or open. Use conventional commits and a
+  target that. Name your branch as your brief says; if it gives no name, use `block/<short-id>`,
+  never `feat/...`, which is kept for integration branches. Confirm the base before you diff or
+  open. Use conventional commits and a
   conventional-commit PR title. Link the issue (`Closes #<n>`) and reference the parent epic.
 - **Review threads.** Address the review threads on your own PR until each one is resolved.
 - **Stay in your lane.** Do not resolve conflicts against sibling branches or edit shared
