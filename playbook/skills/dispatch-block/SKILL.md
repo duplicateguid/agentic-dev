@@ -50,7 +50,7 @@ Prefer this skill over hand-writing kickoff messages.
 2. **Resolve the parent** (issue path) if not supplied: look for a `Parent`, `Epic`, `Tracked by` or `#<n>` reference.
 3. **Invoke the `rung` skill (required).** Every block's model and effort must come from the `rung` skill; a model chosen by judgement alone is a defect. If the plan records the `rung` skill's choice for this block and the block's descriptor is unchanged, pass it as recorded without re-running rung. Invoke the skill when there is no recorded choice, when the descriptor changed, or on a retry (set `attempt` and `prior_failure` so rung escalates). Record rung's profile, model and effort with a one-sentence rationale (complexity, risk, mechanical nature) in the plan and in the brief, and make sure the alias recorded matches the one you pass to the spawn call. If rung is unavailable, stop and say so instead of guessing.
 4. **Choose the spawn mechanism** (see below).
-5. **Emit the brief** using the template below, fully expanded (no placeholders). Default branching: cut from `main`/`master`, PR targets the same base. Conventional commits and a conventional-commit PR title. Every section of the template must appear and be filled in. Keep the brief lean, which means only this: do not restate the engineering standards the `block-worker` agent already carries. The template's sub-agent `rung` line stays.
+5. **Emit the brief** using the template below, fully expanded (no placeholders). Default branching: cut from `main`/`master`, PR targets the same base. Name the block's branch `block/<plan>-<id>` (the planning rule's "Branch names"), never `feat/...`. Conventional commits and a conventional-commit PR title. Every section of the template must appear and be filled in. Keep the brief lean, which means only this: do not restate the engineering standards the `block-worker` agent already carries. The template's sub-agent `rung` line stays.
 6. **Spawn the worker.** Honor the concurrency budget (at most 2 heavy sessions at once) and stagger launches. Blocks beyond the budget stay `pending` until a worker finishes; generate one brief each when fanning out, but do not spawn them all at once.
 
 ## Spawn mechanisms
@@ -78,7 +78,7 @@ Scope / definition of done:
 - <concrete file/area pointers>
 
 Branch & PR:
-- Cut your branch from latest `main` (rebase if it drifts); open your PR targeting `main`.
+- Cut your branch `block/<PLAN>-<ID>` from latest `main` (rebase if it drifts); open your PR targeting `main`.
 - Conventional commits; conventional-commit PR title; link the issue (Closes #<ISSUE>, if any) and reference the epic/plan.
 
 Engineering standards (non-negotiable):

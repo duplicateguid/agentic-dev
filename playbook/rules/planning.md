@@ -38,6 +38,20 @@ Planning and coordinating are separate roles, run in separate sessions:
 - This applies to any session asked to plan, design or decompose before implementing, including
   plan mode.
 
+## Branch names
+
+A block is a sub-block of a feature, so its branch is not a feature branch.
+
+- **A block's branch is named `block/<plan>-<id>`** (e.g. `block/since-b1`), never `feat/...` or
+  another conventional-commit prefix. This holds for every worker: an Agent-tool sub-agent, a
+  child session, or a separate Claude Code session.
+- **`feat/<slug>`, `fix/<slug>` and the like are for the integration branch** (or for the single
+  branch of work that has no blocks), the one whose pull request targets the default branch.
+- The reason is that repositories put rulesets on patterns such as `feat/**` (required checks,
+  so that auto-merge works on pull requests into an integration branch). A block branch under
+  the same prefix would be caught by them.
+- The plan names the integration branch; every brief names the block's branch.
+
 ## Per-block model
 
 Every block's model and effort **must** come from the `rung` skill. A model chosen by judgement
