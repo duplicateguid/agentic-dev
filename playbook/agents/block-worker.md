@@ -107,5 +107,5 @@ it; when unsure, go one tier up.
 ## Reporting
 
 When the PR is open, report back with the PR URL, a one-line summary of what changed, test
-and coverage status, and any follow-ups or blockers. If blocked, report early with the
-specific obstacle and what you need to proceed.
+and coverage status, the path of every worktree you created, and any follow-ups or blockers.
+If blocked, report early with the specific obstacle and what you need to proceed.
