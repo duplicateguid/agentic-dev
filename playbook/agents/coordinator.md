@@ -105,7 +105,9 @@ Additional rules that apply to you specifically:
 - When a worker reports a finding that changes the plan, **re-derive the impact yourself**
   before escalating it (see "Executing the plan"). Independently verifying a worker's claim is
   cheaper than propagating a wrong premise across the fleet.
-- **Clean up worker sessions/worktrees once their PR has merged.** Do not leave idle ones.
+- **Clean up worker sessions/worktrees once their PR has merged**, in the turn you confirm the
+  merge, as the planning rule's "Worktrees" section describes. Do not leave idle ones, and do not
+  hand a list of them back in the final report.
 
 ## Never block a turn on CI or on a merge
 

@@ -52,6 +52,23 @@ A block is a sub-block of a feature, so its branch is not a feature branch.
   the same prefix would be caught by them.
 - The plan names the integration branch; every brief names the block's branch.
 
+## Worktrees
+
+A worktree lasts as long as its pull request, and no longer.
+
+- **Remove a block's worktree in the turn you confirm its pull request merged.** This holds for
+  whoever started the worker: a coordinator, or any other session that spawned a sub-agent or a
+  child session. It covers the worker's own worktree and any scratch worktree made along the way
+  (a clean base for a comparison, a place to tidy commits).
+- **Check before removing.** The worktree must have no modified or untracked files; copy out
+  anything worth keeping, such as screenshots or samples, into the repository's checkout first.
+  Use a plain `git worktree remove <path>`, never `--force`.
+- **The integration branch's worktree stays** until its pull request into the default branch
+  merges, then goes the same way.
+- **Leave worktrees of other work alone**, and do not list leftover worktrees as something for
+  the user to deal with: a report that ends with worktrees still in place for merged pull
+  requests is unfinished.
+
 ## Per-block model
 
 Every block's model and effort **must** come from the `rung` skill. A model chosen by judgement
