@@ -4,6 +4,8 @@ description = "Explore two tracks: Pilot fixes bugs with one session and then a 
 icon = "co_present"
 draft = false
 toc = false
+wide = true
+check_anchors = false
 weight = 21
 layout = "workshop"
 +++
