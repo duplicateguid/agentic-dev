@@ -668,7 +668,7 @@
     beatTarget = scrollTarget || null;
     arriving = onScreen(beat) ? null : beat;
     beat.classList.add(CURRENT);
-    (scrollTarget || beat).scrollIntoView({ block: block || "start", behavior: scrollMode() });
+    scrollUnderHeader(scrollTarget || beat, block);
     /* Move focus with the highlight so keyboard and screen-reader users keep their place. */
     beat.setAttribute("tabindex", "-1");
     beat.focus({ preventScroll: true });
@@ -760,7 +760,7 @@
     if (!el) { return; }
     clearCurrent();
     var first = $(BEAT_SEL, el);
-    if (first && first.offsetParent !== null) { focusBeat(first, el); } else { el.scrollIntoView({ block: "start", behavior: scrollMode() }); }
+    if (first && first.offsetParent !== null) { focusBeat(first, el); } else { scrollUnderHeader(el); }
     markActive(order);
   }
 
@@ -1020,7 +1020,7 @@
     if (beat && beat.offsetParent !== null) { focusBeat(beat, target); return; }
     clearCurrent();
     cursor = target;
-    target.scrollIntoView({ block: "start", behavior: scrollMode() });
+    scrollUnderHeader(target);
     target.setAttribute("tabindex", "-1");
     target.focus({ preventScroll: true });
   }
@@ -1227,20 +1227,29 @@
     if (ctl && typeof ctl.blur === "function") { ctl.blur(); }
   }
 
+  var BARS = [[".ws-top", "--ws-hdr"], [".ws-foot", "--ws-foot-h"]];
+
   /* The header and the footer's hints wrap, so sticky offsets and scroll margins read their real heights from
      --ws-hdr and --ws-foot-h. A hidden footer measures 0. */
+  function measureBars() {
+    BARS.forEach(function (bar) {
+      var el = $(bar[0]);
+      if (el) { document.documentElement.style.setProperty(bar[1], el.offsetHeight + "px"); }
+    });
+  }
+
   function syncBarHeights() {
-    var bars = [[".ws-top", "--ws-hdr"], [".ws-foot", "--ws-foot-h"]];
-    function sync() {
-      bars.forEach(function (bar) {
-        var el = $(bar[0]);
-        if (el) { document.documentElement.style.setProperty(bar[1], el.offsetHeight + "px"); }
-      });
-    }
-    sync();
-    if (!global.ResizeObserver) { global.addEventListener("resize", sync); return; }
-    var observer = new global.ResizeObserver(sync);
-    bars.map(function (bar) { return $(bar[0]); }).filter(Boolean).forEach(function (el) { observer.observe(el); });
+    measureBars();
+    if (!global.ResizeObserver) { global.addEventListener("resize", measureBars); return; }
+    var observer = new global.ResizeObserver(measureBars);
+    BARS.map(function (bar) { return $(bar[0]); }).filter(Boolean).forEach(function (el) { observer.observe(el); });
+  }
+
+  /* Every jump measures first: the observer reports a new header height only after the next layout, so a jump
+     made right after the header is filled or rewritten would use the old one and land under it. */
+  function scrollUnderHeader(el, block) {
+    measureBars();
+    el.scrollIntoView({ block: block || "start", behavior: scrollMode() });
   }
 
   function start() {
