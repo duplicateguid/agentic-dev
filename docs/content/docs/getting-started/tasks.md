@@ -9,7 +9,7 @@ weight = 110
 
 The tasks are defined in `Taskfile.yml`, which includes `practice/Taskfile.yml` under the
 `practice:` namespace. Run them from the repository root. Put `mise exec --` in front, as in
-`mise exec -- task check`, so the Node version pinned in `mise.toml` is on your `PATH`.
+`mise exec -- task check`, so the tool versions pinned in `mise.toml` are on your `PATH`.
 
 ## Checking the project
 

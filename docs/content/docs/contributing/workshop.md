@@ -22,8 +22,8 @@ Related contributor pages:
 ## Running it locally
 
 Open `docs/static/workshop/index.html` directly in a browser (`file://` works: there is no
-bundler, no `fetch` and no network request), or run `hugo server` from `docs/` and browse to
-`/docs/workshop/` (embedded) or `/workshop/` (full screen).
+bundler, no `fetch` and no network request), or run `mise exec -- hugo server --source docs` from
+the repository root and browse to `/docs/workshop/` (embedded) or `/workshop/` (full screen).
 
 ## Validating changes
 
