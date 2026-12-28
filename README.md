@@ -8,6 +8,8 @@ Agentic Dev is a hands-on workshop on agentic software engineering with Claude C
 Pilot and Fleet Commander. This repository holds the workshop, its documentation site, a practice
 project with seeded bugs and a playbook of rules, agents and skills.
 
+https://github.com/user-attachments/assets/ce3f345d-def3-418f-ad08-4644a8df04dc
+
 To read the workshop with nothing installed, open
 [`docs/static/workshop/index.html`](docs/static/workshop/index.html) from a clone in a browser.
 
