@@ -1,65 +1,31 @@
 baseURL = '/'
 locale = 'en-us'
 title = 'Agentic Dev'
-contentDir = 'content'
-enableEmoji = true
+
+# Take the theme's settings for anything this file leaves out. Its README lists
+# them: https://github.com/duplicateguid/arcane-docs
+_merge = "deep"
 
 [module]
-[module.hugoVersion]
-extended = true
-min = "0.158.0"
+# Hugo fetches modules without Go's public proxy unless told to use it.
+proxy = "https://proxy.golang.org,direct"
 [[module.imports]]
-path = "github.com/colinwilson/lotusdocs"
-disable = false
-[[module.imports]]
-path = "github.com/gohugoio/hugo-mod-bootstrap-scss/v5"
-disable = false
+path = "udit.ca/arcane-docs"
 
 [params]
 description = "Documentation for Agentic Dev, a hands-on workshop on agentic software engineering."
-# The theme's default stacks name no generic family, which falls back to serif.
-sans_serif_font = "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Ubuntu', sans-serif"
-secondary_font = "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Ubuntu', sans-serif"
 
 [params.footer]
-copyright = "© :YEAR: Built with [**Lotus Docs**](https://github.com/colinwilson/lotusdocs)"
+copyright = "© :YEAR: Agentic Dev. Built with [**Lotus Docs**](https://github.com/colinwilson/lotusdocs)"
 
 [params.social]
+github = "duplicateguid/agentic-dev"
 
 [params.docs]
 title = "Agentic Dev"
-pathName = "docs"
-themeColor = "cyan"
-darkMode = true
-prism = false
-sidebarIcons = true
-breadcrumbs = true
-backToTop = true
-toc = true
-tocMobile = true
-scrollSpy = true
-descriptions = true
-titleIcon = true
-navDesc = true
-navDescTrunc = 30
-listDescTrunc = 100
-lastMod = false
-
-[params.flexsearch]
-enabled = true
-
-[markup]
-[markup.tableOfContents]
-endLevel = 3
-startLevel = 1
-[markup.highlight]
-noClasses = false
-[markup.goldmark]
-[markup.goldmark.renderer]
-unsafe = true
-[markup.goldmark.parser]
-[markup.goldmark.parser.attribute]
-block = true
+editPage = true
+repoURL = "https://github.com/duplicateguid/agentic-dev"
+repoBranch = "main"
 
 [menu]
 [[menu.primary]]
