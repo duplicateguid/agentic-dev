@@ -11,11 +11,11 @@ weight = 200
 
 | File | Purpose |
 |------|---------|
-| `docs/hugo.toml` | Site title, theme settings, menu and minimum Hugo version |
-| `docs/go.mod` | Versions of the Hugo theme modules |
+| `docs/hugo.toml` | Site title, menu, the theme import and the settings that differ from the theme's |
+| `docs/go.mod` | The site's Go module name and Go version. It [names no theme release](../getting-started/#run-the-site) |
 | `Taskfile.yml` | The repository's [tasks](../getting-started/tasks/), including testing, building and installing the playbook |
 | `practice/Taskfile.yml` | The `practice:` tasks for the practice repository |
-| `mise.toml` | The Node version used by the tests |
+| `mise.toml` | The Node, Go, Hugo and Dart Sass versions for local use |
 | `.github/workflows/` | CI, GitHub Pages publishing and releases (see below) |
 | `.github/actions/setup-toolchain/` | The Hugo, Dart Sass, Go, Task, Node and Python versions CI installs |
 

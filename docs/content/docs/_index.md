@@ -7,7 +7,7 @@ toc = false
 weight = 1
 +++
 
-<!-- Raw HTML: the theme's image render hook drops images served from static/. -->
+<!-- Raw HTML: sets the logo's width, which a Markdown image cannot. -->
 <img src="../logo.svg" alt="agentic-dev logo: three ships flying in formation" width="480" class="img-fluid">
 
 Agentic Dev is a hands-on workshop on agentic software engineering. Start with the

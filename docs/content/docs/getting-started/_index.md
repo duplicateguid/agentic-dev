@@ -14,25 +14,36 @@ needed to build the documentation site and run the checks.
 
 ## Prerequisites
 
-- [Hugo](https://gohugo.io/installation/), extended edition, 0.158.0 or later
-- [Dart Sass](https://sass-lang.com/dart-sass/) earlier than 1.80 (CI uses 1.77.5), with `sass` on
-  your `PATH`: later versions warn about the theme's `@import` rules, which fails the build
-- [Go](https://go.dev/doc/install), used by Hugo to fetch the theme modules
+- [mise](https://mise.jdx.dev/), which installs the versions of Hugo, Dart Sass, Go and Node pinned
+  in `mise.toml`: run `mise install` from the repository root
 - [Task](https://taskfile.dev/installation/)
 - Python 3
-- [mise](https://mise.jdx.dev/), which provides the Node version pinned in `mise.toml`
+
+To use your own installs instead of the pinned ones, you need
+[Hugo](https://gohugo.io/installation/) 0.170.0 or later (the theme's minimum),
+[Dart Sass](https://sass-lang.com/dart-sass/) 1.80 or later with `sass` on your `PATH`, and
+[Go](https://go.dev/doc/install), which Hugo uses to fetch the theme. CI uses the Hugo and Dart
+Sass versions in `mise.toml`. An older Dart Sass, such as 1.77.5,
+[fails the build](troubleshooting/#the-site-build-fails-with-invalid-deprecation-id).
 
 ## Run the site
 
 From the repository root:
 
 ```bash
-hugo server --source docs
+mise exec -- hugo server --source docs
 ```
 
 Then open `http://localhost:1313/`. The workshop is embedded in the site at
-`http://localhost:1313/docs/workshop/`. The first run downloads the theme modules, so it needs
-network access.
+`http://localhost:1313/docs/workshop/`.
+
+The site takes its look and layouts from
+[arcane-docs](https://github.com/duplicateguid/arcane-docs), which builds on Lotus Docs and is not
+stored in this repository, so the first run needs network access to download it. A local build
+also adds a `require` line for the theme to `docs/go.mod`. Do not commit that change: without the
+line, a fresh clone builds with the newest theme release. While the line is there, your builds stay
+on the release it names. `git checkout -- docs/go.mod` removes it, along with any other uncommitted
+edit to that file, and the next build then needs network access to look up the newest release.
 
 ## Run the checks
 
