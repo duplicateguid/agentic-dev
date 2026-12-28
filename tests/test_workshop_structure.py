@@ -31,6 +31,7 @@ TRACK_GOAL_ACTS = {4, 8}
 STYLESHEET = "assets/workshop.css"
 HUGO_CONFIG = DOCS / "hugo.toml"
 FONT_KEYS = ("sans_serif_font", "secondary_font")
+THEME_MODULE = "udit.ca/arcane-docs"
 EMBED_RULE_RE = re.compile(r"^\.workshop-embed \{([^}]*)\}", re.MULTILINE)
 EXPECTED_FILES = {
     "index.html",
@@ -143,19 +144,20 @@ class HugoPageTests(unittest.TestCase):
 
 
 class FontStackTests(unittest.TestCase):
-    """The docs theme's default sans stacks name no generic family, so the site overrides them."""
+    """Fonts come from the shared docs theme, so the site sets none of its own."""
 
     def setUp(self):
-        self.params = tomllib.loads(read(HUGO_CONFIG))["params"]
+        self.config = tomllib.loads(read(HUGO_CONFIG))
 
-    def test_sans_stacks_keep_the_theme_families_and_end_generic(self):
+    def test_site_imports_the_shared_theme_and_sets_no_font(self):
+        imports = [entry["path"] for entry in self.config["module"]["imports"]]
+        self.assertEqual(imports, [THEME_MODULE])
         for key in FONT_KEYS:
             with self.subTest(key=key):
-                self.assertTrue(self.params[key].startswith("-apple-system, "), self.params[key])
-                self.assertTrue(self.params[key].endswith(", sans-serif"), self.params[key])
+                self.assertNotIn(key, self.config["params"])
 
     def test_no_web_fonts_are_requested(self):
-        self.assertNotIn("google_fonts", self.params)
+        self.assertNotIn("google_fonts", self.config["params"])
 
 
 class IndexWiringTests(unittest.TestCase):
