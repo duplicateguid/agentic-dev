@@ -3,14 +3,11 @@ description: Install the pinned Hugo, Dart Sass, Go, Task, Node and Python used 
 
 inputs:
   hugo-version:
-    description: Hugo extended version (keep at or above module.hugoVersion.min in docs/hugo.toml)
-    default: "0.172.0"
+    description: Hugo extended version (keep in step with hugo in mise.toml)
+    default: "0.173.2"
   dart-sass-version:
-    description: >-
-      Dart Sass version (the docs layouts use the dartsass transpiler). Dart Sass 1.80 and later
-      warn that the theme's Sass @import rules are deprecated, which fails the warnings-as-errors
-      build, so stay below 1.80 until the theme moves to @use.
-    default: "1.77.5"
+    description: Dart Sass version, which the docs theme compiles its styles with (keep in step with mise.toml)
+    default: "1.83.0"
   task-version:
     description: Task version
     default: "3.55.0"
