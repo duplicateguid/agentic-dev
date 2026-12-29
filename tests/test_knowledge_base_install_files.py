@@ -5,7 +5,7 @@ import shutil
 import stat
 import unittest
 
-from _knowledge_base import AUTOSTART, AUTOSTART_ENABLED, ENCODING, SERVER_DIR, SetupTestCase
+from _knowledge_base import AUTOSTART, AUTOSTART_ENABLED, ENCODING, SCRIPT, SERVER_DIR, SMOKE, SetupTestCase
 
 QUADLET_TARGET = ".config/containers/systemd"
 USER_UNIT_TARGET = ".config/systemd/user"
@@ -29,6 +29,10 @@ PACK_FILES = {
 }
 # Sourced by setup.sh, so shipped but not installed.
 LIBRARY_FILES = ("lib/common.sh", "lib/files.sh", "lib/keys.sh", "lib/services.sh", "lib/api.sh")
+PROGRAMS = (SCRIPT.name, SMOKE)
+MAX_LINES = 500
+# What protects the keys, so nothing may run before it.
+KEY_GUARDS = ["set -euo pipefail", "set +ax", "unset ROOT_KEY USER_KEY current wanted", "umask 077"]
 
 
 def mode(path):
@@ -56,12 +60,30 @@ class InstallFilesTestCase(SetupTestCase):
 class PackContentTests(unittest.TestCase):
     def test_every_shipped_file_is_installed_or_sourced(self):
         shipped = {str(path.relative_to(SERVER_DIR)) for path in SERVER_DIR.rglob("*") if path.is_file()}
-        self.assertEqual(shipped, {*PACK_FILES, *LIBRARY_FILES, "setup.sh"})
+        self.assertEqual(shipped, {*PACK_FILES, *LIBRARY_FILES, SCRIPT.name})
 
     def test_programs_are_executable(self):
-        for name in ("setup.sh", "ov-smoke"):
+        for name in PROGRAMS:
             with self.subTest(name=name):
                 self.assertTrue(os.access(SERVER_DIR / name, os.X_OK))
+
+    def test_library_files_are_not_executable(self):
+        for name in LIBRARY_FILES:
+            with self.subTest(name=name):
+                self.assertEqual(mode(SERVER_DIR / name) & 0o111, 0)
+
+    def test_scripts_stay_under_the_line_limit(self):
+        for name in (*PROGRAMS, *LIBRARY_FILES):
+            with self.subTest(name=name):
+                lines = (SERVER_DIR / name).read_text(encoding=ENCODING).splitlines()
+                self.assertLess(len(lines), MAX_LINES)
+
+    def test_key_guards_run_before_anything_is_sourced(self):
+        lines = SCRIPT.read_text(encoding=ENCODING).splitlines()
+        code = [line for line in lines if line and not line.startswith("#")]
+        self.assertEqual(code[:len(KEY_GUARDS)], KEY_GUARDS)
+        sourced = [line for line in code if line.startswith("source ")]
+        self.assertEqual(sourced, [f'source "$SCRIPT_DIR/{name}"' for name in LIBRARY_FILES])
 
 
 class FreshInstallTests(InstallFilesTestCase):
@@ -70,6 +92,11 @@ class FreshInstallTests(InstallFilesTestCase):
         self.succeed()
         self.assert_installed()
         self.assertEqual(self.state()["events"][0], AUTOSTART_ENABLED)
+
+    def test_library_files_are_not_installed(self):
+        self.succeed()
+        installed = {path.name for path in self.home.rglob("*")}
+        self.assertEqual(installed & {"lib", *(os.path.basename(name) for name in LIBRARY_FILES)}, set())
 
     def test_new_shared_directories_are_not_private(self):
         self.succeed()
@@ -91,6 +118,24 @@ class FreshInstallTests(InstallFilesTestCase):
         self.succeed("--dry-run")
         self.assertEqual([path.name for path in self.home.iterdir()], [])
         self.assertEqual(self.state(), before)
+
+
+class StartDirectoryTests(InstallFilesTestCase):
+    def succeed_from(self, directory, script, **extra_env):
+        """Runs the script as a path relative to a directory."""
+        command = f'cd "{directory}" && exec "$BASH" "{script}"'
+        self.succeed(bash_args=("-c", command), extra_env=extra_env)
+        self.assert_installed()
+
+    def test_from_its_own_directory(self):
+        self.succeed_from(self.pack, SCRIPT.name)
+
+    def test_from_another_directory_through_a_relative_path(self):
+        self.succeed_from(self.home, f"../{self.pack.name}/{SCRIPT.name}")
+
+    def test_inherited_cdpath_does_not_redirect_it(self):
+        parent = self.pack.parent
+        self.succeed_from(parent, f"{self.pack.name}/{SCRIPT.name}", CDPATH=str(parent))
 
 
 class RerunTests(InstallFilesTestCase):

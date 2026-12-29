@@ -62,7 +62,7 @@ readonly REQUIRED_FILES=(
   "$QUADLET_DIR/openviking-ollama.volume"
   "$SERVER_CONF"
 )
-# "mode|file next to this script|directory it is installed in"
+# "mode|file next to setup.sh|directory it is installed in"
 readonly PACK_FILES=(
   "644|quadlet/openviking.pod|$QUADLET_DIR"
   "644|quadlet/openviking.container|$QUADLET_DIR"
