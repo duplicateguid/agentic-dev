@@ -8,6 +8,8 @@
 # settings to ~/.openviking, and ov-smoke to ~/.local/bin. A file that differs
 # from the copy here is replaced, so make changes here, not in the installed file.
 #
+# The steps and helpers are in lib/, which is sourced and never installed.
+#
 # WHY THE ORDER MATTERS
 # ---------------------
 # The server embeds its built-in directories on first start. Work that fails
@@ -21,8 +23,8 @@
 # WHY THERE IS A LANGUAGE MODEL IN THE ACCOUNT REQUEST
 # ----------------------------------------------------
 # OpenViking v0.5.10 refuses to create an account without one. The placeholder
-# below (model "none", dummy key, closed local port) satisfies that check;
-# nothing ever answers behind it.
+# in ACCOUNT_BODY, in lib/common.sh (model "none", dummy key, closed local
+# port), satisfies that check; nothing ever answers behind it.
 #
 # KEYS
 # ----
@@ -60,7 +62,8 @@ set +ax
 unset ROOT_KEY USER_KEY current wanted
 umask 077
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# An inherited CDPATH could send a relative path to another directory.
+SCRIPT_DIR="$(CDPATH='' cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/lib/common.sh"
 source "$SCRIPT_DIR/lib/files.sh"
 source "$SCRIPT_DIR/lib/keys.sh"

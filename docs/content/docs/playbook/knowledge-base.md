@@ -20,7 +20,7 @@ It lives in `playbook/optional/knowledge-base/` and has three parts:
 |------|------------|
 | `rules/openviking.md` | A rule every session loads: search before writing a plan, and save a finding when closing a task that produced one. It extends the `planning` and `todo-discipline` rules |
 | `skills/openviking/SKILL.md` | The `ov` commands, loaded only when Claude needs them |
-| `server/` | The setup script, the smoke test and the files for the local server |
+| `server/` | The setup script and the `lib/` files it sources, the smoke test and the files for the local server |
 
 The server is a rootless Podman pod with two containers: OpenViking, and Ollama serving the
 `nomic-embed-text` embedding model on CPU. Keep these points in mind:
