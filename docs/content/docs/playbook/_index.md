@@ -23,6 +23,7 @@ places:
 | [Install](install/) | Prerequisites, installing, uninstalling and your own additions |
 | [Running a fleet](running-a-fleet/) | The path from a request to a merged change, with a worked example |
 | [Model selection with rung](rung/) | Descriptors, the ladder, escalation and the audit |
+| [The knowledge-base pack](knowledge-base/) | An optional local knowledge base that carries findings between sessions |
 
 ## What each piece does
 
