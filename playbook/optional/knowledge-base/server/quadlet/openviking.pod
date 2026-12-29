@@ -1,0 +1,22 @@
+# Pod shared by the OpenViking server and its embedding model server.
+# The pod keeps quadlet's default name (systemd-openviking): pods and containers
+# share one name space, and the server container is already called "openviking".
+[Unit]
+Description=OpenViking knowledge base pod
+# Give up after repeated fast failures (for example a port already in use)
+# instead of retrying forever.
+StartLimitIntervalSec=600
+StartLimitBurst=5
+
+[Pod]
+# Loopback only. Ollama's port is deliberately not published.
+PublishPort=127.0.0.1:1933:1933
+# The default (stop) would take the whole pod down when Ollama restarts while it
+# is the only container running, as it is during first-time setup.
+ExitPolicy=continue
+
+[Service]
+# Join the capped nested user.slice; see openviking.container.
+Slice=user.slice
+# Quadlet already sets Restart=on-failure for pods.
+RestartSec=10
