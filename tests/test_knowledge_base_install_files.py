@@ -5,7 +5,7 @@ import shutil
 import stat
 import unittest
 
-from _knowledge_base import AUTOSTART, AUTOSTART_ENABLED, ENCODING, SCRIPT, SERVER_DIR, SMOKE, SetupTestCase
+from _knowledge_base import AUTOSTART, AUTOSTART_ENABLED, BASH, ENCODING, SCRIPT, SERVER_DIR, SMOKE, SetupTestCase
 
 QUADLET_TARGET = ".config/containers/systemd"
 USER_UNIT_TARGET = ".config/systemd/user"
@@ -13,6 +13,19 @@ PRIVATE_TARGET = ".openviking"
 BIN_TARGET = ".local/bin"
 SMOKE_TARGET = f"{BIN_TARGET}/ov-smoke"
 CONF_TARGET = f"{PRIVATE_TARGET}/ov.conf"
+# Every directory the first step creates outside ~/.openviking.
+SHARED_DIRECTORIES = (
+    ".config", ".config/containers", QUADLET_TARGET, ".config/systemd", USER_UNIT_TARGET, ".local", BIN_TARGET,
+)
+# An install whose -d applies the umask to missing parents and the mode only to
+# the last directory. GNU install gives the parents 755 whatever the umask.
+UMASK_INSTALL = """\
+if [ "$1" = -d ]; then
+  [ "$#" -eq 4 ] && [ "$2" = -m ] || exit 64
+  mkdir -p "$4" && exec chmod "$3" "$4"
+fi
+exec "{install}" "$@"
+"""
 SMOKE_RAN = "smoke test ran"
 INSTALLED = "Installed "
 # File in the pack -> (installed path under HOME, mode).
@@ -52,6 +65,16 @@ class InstallFilesTestCase(SetupTestCase):
     def inodes(self):
         """A replaced file has another inode, even when its content is the same."""
         return {target: (self.home / target).stat().st_ino for target, _ in PACK_FILES.values()}
+
+    def assert_shared_directories_are_public(self):
+        for name in SHARED_DIRECTORIES:
+            with self.subTest(name=name):
+                self.assertEqual(mode(self.home / name), 0o755)
+
+    def use_install_that_honours_umask(self):
+        script = self.stub_dir / "umask-install"
+        script.write_text(UMASK_INSTALL.format(install=shutil.which("install")), encoding=ENCODING)
+        self.add_command("install", f'"{BASH}" "{script}"')
 
     def installed_lines(self, result):
         return [line.split(INSTALLED)[1] for line in result.stdout.splitlines() if INSTALLED in line]
@@ -100,9 +123,22 @@ class FreshInstallTests(InstallFilesTestCase):
 
     def test_new_shared_directories_are_not_private(self):
         self.succeed()
-        for name in (".config", QUADLET_TARGET, USER_UNIT_TARGET, ".local", BIN_TARGET):
-            with self.subTest(name=name):
-                self.assertEqual(mode(self.home / name), 0o755)
+        self.assert_shared_directories_are_public()
+
+    def test_new_shared_directories_do_not_depend_on_the_install_command(self):
+        self.use_install_that_honours_umask()
+        self.succeed()
+        self.assert_installed()
+        self.assert_shared_directories_are_public()
+
+    def test_later_files_and_directories_stay_private(self):
+        self.succeed()
+        self.assertEqual(mode(self.records), 0o700)
+        records = list(self.records.iterdir())
+        self.assertNotEqual(records, [])
+        for path in records:
+            with self.subTest(name=path.name):
+                self.assertEqual(mode(path), 0o600)
 
     def test_existing_directories_keep_their_mode_except_the_private_one(self):
         for name in (BIN_TARGET, PRIVATE_TARGET):

@@ -16,10 +16,12 @@ commit_staged_file() { # <final path>
 }
 
 # --- 1. pack files -----------------------------------------------------------
-# install -d gives missing parents mode 755 whatever the umask, but would also
-# change the mode of a directory that is already there.
+# Other programs share these directories, so new ones, missing parents included,
+# get the usual mode 755 instead of what the script's umask gives. The subshell
+# keeps that umask for everything else. install -d will not do: some
+# implementations give missing parents 755, others apply the umask.
 ensure_public_dir() { # <directory>
-  [ -d "$1" ] || install -d -m 755 "$1"
+  [ -d "$1" ] || (umask 022 && mkdir -p "$1")
 }
 
 # A link counts as different: the server mounts ov.conf, and changing the mode
