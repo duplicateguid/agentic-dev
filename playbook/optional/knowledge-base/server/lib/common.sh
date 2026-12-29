@@ -20,7 +20,7 @@ die() {
 
 require_not_root() {
   if [ "$EUID" -eq 0 ]; then
-    die "Do not run this script as root/sudo. Run it as your normal user; it will call sudo when needed."
+    die "Do not run this script as root/sudo. Run it as your normal user."
   fi
 }
 

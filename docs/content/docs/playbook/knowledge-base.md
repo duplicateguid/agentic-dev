@@ -28,14 +28,14 @@ The server is a rootless Podman pod with two containers: OpenViking, and Ollama 
 - It uses embeddings only. There is no language model and no GPU use, so OpenViking's directory
   summaries and memory extraction are off. Search, read, write and grep work.
 - The API listens on `127.0.0.1:1933` only and is protected by an API key.
-- There is no MCP server. Claude calls `ov` through its shell.
+- No MCP server is registered. Claude calls `ov` through its shell.
 
 [Why it is built this way]({{< relref "/docs/adrs/20261228-knowledge-base-is-an-opt-in-pack" >}}).
 
 ## Requirements
 
-- Linux with systemd user services and rootless Podman. Podman 4 does not work, because it has no
-  pod units. It has been tested with Podman 6.2.1 and systemd 263.
+- Linux with systemd user services and rootless Podman 5.6 or later (the pod unit uses
+  `ExitPolicy=`). Podman 4 does not work, because it has no pod units. It has been tested with Podman 6.2.1 and systemd 263.
 - A Secret Service keyring that is unlocked when you log in, such as GNOME Keyring or KeePassXC,
   with the `secret-tool` command. The root key is stored there.
 - These commands: `podman systemctl timeout secret-tool busctl curl python3 ss od install sha256sum`.

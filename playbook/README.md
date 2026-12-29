@@ -27,7 +27,7 @@ The playbook picks every model with `rung`, and the installer refuses to run wit
 local OpenViking knowledge base. Selecting it also needs:
 
 - `ov` on `PATH`, which `optional/knowledge-base/server/setup.sh` installs
-- for that setup: Linux with systemd user services, rootless Podman (not Podman 4), a Secret Service
+- for that setup: Linux with systemd user services, rootless Podman 5.6 or later (the pod unit uses `ExitPolicy=`), a Secret Service
   keyring with the secret-tool command and about 7 GB of disk
 
 Run the server setup first; the installer never runs it. Then:

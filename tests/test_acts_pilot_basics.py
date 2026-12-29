@@ -327,7 +327,7 @@ class KnowledgeBaseHookTests(ActTestCase):
         html = self.acts[2]["html"]
         beat = html[html.index("A hook in the wrong slot"):html.index("Check: where does it go?")]
         for needle in (OPTIONAL_PACK, "has since been removed", "24 of 34 turn ends",
-                       "about 9% of that session's cached input", "all 10 later plans complied",
+                       "about 9% of that session's cached input", "all 10 plans written under the rule had the section",
                        ONE_MACHINE, UNMEASURED):
             with self.subTest(needle=needle):
                 self.assertIn(needle, beat)
