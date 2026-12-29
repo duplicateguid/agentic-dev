@@ -2,7 +2,7 @@
 """Install the playbook's rules, agents and skills into a Claude Code config directory.
 
 Each item is symlinked (or copied with ``--copy``) into the target, by default ``~/.claude``.
-Nothing that already exists is replaced without ``--force``, which moves what it displaces into
+Items under ``optional/<pack>/`` are installed only when the pack is named with ``--with``. Nothing that already exists is replaced without ``--force``, which moves what it displaces into
 ``<target>/backups/``, and ``--uninstall`` removes only what this playbook put there. Standard
 library only.
 """
@@ -17,6 +17,11 @@ import sys
 
 SOURCE = Path(__file__).resolve().parent
 DEFAULT_TARGET = "~/.claude"
+
+# Opt-in packs live in <source>/optional/<pack>/ and are laid out by kind like the playbook.
+PACKS_DIR = "optional"
+# Pack -> the command it needs on PATH, and the script in the pack that provides it.
+PACK_COMMANDS = {"knowledge-base": ("ov", Path("server", "setup.sh"))}
 
 # Kind of item -> whether each item is a directory (a skill) or a single Markdown file.
 KINDS = {"rules": False, "agents": False, "skills": True}
@@ -71,11 +76,47 @@ def binary_problem():
     return None
 
 
-def check_dependency(target):
-    """Raise ``InstallError`` unless both the ``rung`` binary and its skill are present."""
+def pack_root(source, pack):
+    """Return the directory that holds one pack."""
+    return source / PACKS_DIR / pack
+
+
+def available_packs(source):
+    """Return the names of the packs the playbook ships."""
+    return sorted(
+        path.name
+        for path in (source / PACKS_DIR).glob("*")
+        if path.is_dir() and not path.name.startswith(".")
+    )
+
+
+def check_packs(source, packs):
+    """Raise ``InstallError`` if any of ``packs`` is not one the playbook ships."""
+    available = available_packs(source)
+    unknown = [pack for pack in packs if pack not in available]
+    if unknown:
+        raise InstallError(
+            f"unknown pack: {', '.join(unknown)} (available: {', '.join(available) or 'none'})"
+        )
+
+
+def pack_problem(source, pack):
+    """Return why a selected pack cannot be used, or ``None`` if it can."""
+    if pack not in PACK_COMMANDS:
+        return None
+    command, setup = PACK_COMMANDS[pack]
+    if shutil.which(command) is not None:
+        return None
+    return f"{command} is not on PATH: run {pack_root(source, pack) / setup}, then install again"
+
+
+def check_dependency(source, options):
+    """Raise ``InstallError`` unless everything the selected items depend on is present."""
+    skill = options.target / RUNG_SKILL
     problems = [binary_problem()]
-    if not (target / RUNG_SKILL).is_file():
-        problems.append(f"{target / RUNG_SKILL} is missing: {FIX_SKILL}")
+    if not skill.is_file():
+        problems.append(f"{skill} is missing: {FIX_SKILL}")
+    problems += [pack_problem(source, pack) for pack in options.packs]
     problems = [problem for problem in problems if problem]
     if problems:
         raise InstallError("\n".join(problems))
@@ -90,12 +131,14 @@ def is_item(path, is_directory):
     return path.is_file() and path.suffix == MARKDOWN_SUFFIX
 
 
-def playbook_items(source, target):
-    """Return ``(source_path, destination)`` for every item in the playbook."""
+def playbook_items(source, target, packs=()):
+    """Return ``(source_path, destination)`` for every default item, then every pack item."""
+    roots = [source, *(pack_root(source, pack) for pack in packs)]
     return [
         (path, target / kind / path.name)
+        for root in roots
         for kind, is_directory in KINDS.items()
-        for path in sorted((source / kind).glob("*"))
+        for path in sorted((root / kind).glob("*"))
         if is_item(path, is_directory)
     ]
 
@@ -186,7 +229,7 @@ def pending_items(source, options):
     """Return the items still to install, after refusing anything unsafe to overwrite."""
     pending = []
     conflicts = []
-    for path, destination in playbook_items(source, options.target):
+    for path, destination in playbook_items(source, options.target, options.packs):
         # A linked parent directory could make the destination the source itself.
         if destination.parent.resolve().is_relative_to(source.resolve()):
             raise InstallError(f"{destination.parent} is inside the playbook: choose another target")
@@ -206,7 +249,7 @@ def install(source, options):
     Refuses to change anything if any item conflicts. A failure while placing an item
     restores only that item; items already placed stay placed.
     """
-    check_dependency(options.target)
+    check_dependency(source, options)
     pending = pending_items(source, options)
     verb = "copy" if options.copy else "link"
     backups = backup_root(options.target)
@@ -229,14 +272,21 @@ def is_owned(destination, path, copy):
     return links_to(destination, path) or (copy and is_copy_of(destination, path))
 
 
+def is_from(destination, roots, kind, copy):
+    """Return whether any of ``roots`` is where uninstalling may say ``destination`` came from."""
+    return any(is_owned(destination, root / kind / destination.name, copy) for root in roots)
+
+
 def uninstall(source, options):
     """Remove the playbook's links (and, with ``--copy``, its unmodified copies)."""
+    # Every pack is searched, so removing needs no --with.
+    roots = [source, *(pack_root(source, pack) for pack in available_packs(source))]
     # Walk the target, not the source, so links to since-removed items are found too.
     owned = [
         destination
         for kind in KINDS
         for destination in sorted((options.target / kind).glob("*"))
-        if is_owned(destination, source / kind / destination.name, options.copy)
+        if is_from(destination, roots, kind, options.copy)
     ]
     for destination in owned:
         print(f"remove: {destination}")
@@ -254,7 +304,9 @@ def parse_args(argv):
     parser.add_argument("--force", action=STORE_TRUE, help="replace existing paths that differ, moving them to <target>/backups/")
     parser.add_argument("--copy", action=STORE_TRUE, help="copy instead of symlinking")
     parser.add_argument("--uninstall", action=STORE_TRUE, help="remove what this playbook installed")
+    parser.add_argument("--with", dest="packs", action="append", default=[], metavar="PACK", help="also install an optional pack (repeatable)")
     options = parser.parse_args(argv)
+    options.packs = list(dict.fromkeys(options.packs))
     options.target = Path(options.target).expanduser().absolute()
     return options
 
@@ -264,6 +316,7 @@ def main(argv=None, source=SOURCE):
     options = parse_args(argv)
     action = uninstall if options.uninstall else install
     try:
+        check_packs(source, options.packs)
         action(source, options)
     except (InstallError, OSError) as error:
         print(f"error: {error}", file=sys.stderr)

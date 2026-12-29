@@ -15,6 +15,10 @@ SKILL_FILE = "SKILL.md"
 # Kind -> glob for the installable items of that kind.
 ITEM_GLOBS = {RULES: RULE_GLOB, AGENTS: RULE_GLOB, SKILLS: "*"}
 SKIPPED_PARTS = frozenset({"__pycache__"})
+PACKS = PLAYBOOK / "optional"
+# A pack's server files are installed by its setup script, not read by Claude Code.
+SERVER_DIR = "server"
+README = PLAYBOOK / "README.md"
 
 # Every file under playbook/ is scanned, install.py and README.md included: none needs an
 # exemption, since ``~/.claude``, ``rung update`` and ``rung skill install`` match nothing here.
@@ -49,6 +53,8 @@ MODEL_PICKERS = (
 )
 
 EXTERNAL_NAMES = frozenset({"rung"})
+# ``ov`` subcommands that read like agent or skill names.
+PACK_EXTERNAL_NAMES = frozenset({"add-resource"})
 MODEL_ALIASES = frozenset({"haiku", "sonnet", "opus", "fable"})
 NAME = r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*"
 HYPHENATED_NAME = r"[a-z][a-z0-9]*(?:-[a-z0-9]+)+"
@@ -109,18 +115,37 @@ def violations(terms):
     return found
 
 
-def items(kind):
+def items(kind, root=PLAYBOOK):
     """Return the installable items of one kind."""
     return sorted(
-        path for path in (PLAYBOOK / kind).glob(ITEM_GLOBS[kind]) if not path.name.startswith(".")
+        path for path in (root / kind).glob(ITEM_GLOBS[kind]) if not path.name.startswith(".")
     )
 
 
-def named_documents():
+def packs():
+    """Return the directory of every opt-in pack."""
+    return sorted(path for path in PACKS.glob("*") if path.is_dir())
+
+
+def named_documents(root=PLAYBOOK):
     """Return ``(expected_name, path)`` for every agent and skill document."""
-    agents = [(path.stem, path) for path in items(AGENTS)]
-    skills = [(path.name, path / SKILL_FILE) for path in items(SKILLS)]
+    agents = [(path.stem, path) for path in items(AGENTS, root)]
+    skills = [(path.name, path / SKILL_FILE) for path in items(SKILLS, root)]
     return agents + skills
+
+
+def all_named_documents():
+    """Return the named documents of the playbook and of every pack."""
+    return [document for root in (PLAYBOOK, *packs()) for document in named_documents(root)]
+
+
+def known_names(path):
+    """Return the names ``path`` may refer to: default files must not depend on a pack."""
+    known = {name for name, _ in named_documents()} | EXTERNAL_NAMES
+    if path != README and not path.is_relative_to(PACKS):
+        return known
+    pack_names = {name for name, _ in all_named_documents()} | {pack.name for pack in packs()}
+    return known | pack_names | PACK_EXTERNAL_NAMES
 
 
 def frontmatter(text):
@@ -177,7 +202,7 @@ class PlaybookTest(unittest.TestCase):
                 self.assertTrue(items(kind))
 
     def test_agents_and_skills_have_matching_frontmatter(self):
-        for name, path in named_documents():
+        for name, path in all_named_documents():
             with self.subTest(path=path.relative_to(ROOT).as_posix()):
                 self.assertTrue(path.is_file())
                 fields = frontmatter(read(path))
@@ -192,6 +217,22 @@ class PlaybookTest(unittest.TestCase):
                     self.assertTrue(link.is_symlink())
                     self.assertEqual(item.resolve(), link.resolve())
 
+    def test_packs_hold_items_that_shadow_no_default_item(self):
+        self.assertTrue(packs())
+        for pack in packs():
+            found = [(kind, item.name) for kind in ITEM_GLOBS for item in items(kind, pack)]
+            with self.subTest(pack=pack.name):
+                self.assertTrue(found)
+                for kind, name in found:
+                    self.assertFalse((PLAYBOOK / kind / name).exists(), name)
+
+    def test_pack_items_are_not_linked_from_dot_claude(self):
+        for pack in packs():
+            for kind in ITEM_GLOBS:
+                for item in items(kind, pack):
+                    with self.subTest(item=item.relative_to(ROOT).as_posix()):
+                        self.assertFalse((CLAUDE / kind / item.name).exists())
+
     def test_dot_claude_links_resolve_inside_the_repository(self):
         for kind in ITEM_GLOBS:
             for link in (CLAUDE / kind).iterdir():
@@ -200,10 +241,11 @@ class PlaybookTest(unittest.TestCase):
                     self.assertTrue(link.resolve().is_relative_to(ROOT))
 
     def test_referenced_agents_and_skills_exist(self):
-        known = {name for name, _ in named_documents()} | EXTERNAL_NAMES
         for path in playbook_files():
+            if SERVER_DIR in path.relative_to(PLAYBOOK).parts:
+                continue
             with self.subTest(path=path.relative_to(ROOT).as_posix()):
-                self.assertEqual(set(), referenced_names(read(path)) - known)
+                self.assertEqual(set(), referenced_names(read(path)) - known_names(path))
 
     def test_banned_terms_are_absent(self):
         self.assertEqual([], violations(BANNED_TERMS))
