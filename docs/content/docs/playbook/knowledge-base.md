@@ -121,9 +121,9 @@ Sessions keep their findings under `viking://resources/findings/<topic>/`.
 
 - **Always pass `--processing-mode vectors_only`** to `ov add-resource` and `ov write`. Without it
   the server tries to call a language model that does not exist.
-- **`ov find` always returns results**, relevant or not. A score under about 0.82 usually means
-  nothing on the subject is saved. Read a note before relying on it, and check its date and the
-  versions it names.
+- **`ov find` always returns results**, relevant or not. When every score is under about 0.77,
+  nothing on the subject is saved. Above that, scores of right and unrelated notes overlap, so go
+  by the file name. Read a note before relying on it, and check its date and the versions it names.
 - **`ov write --mode create` overwrites** an existing file. Check with `ov stat <uri>` first; it
   exits 1 when the file does not exist.
 - **`ov add-resource` to an existing target replaces its contents**: files missing from the source

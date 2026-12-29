@@ -18,9 +18,10 @@ This extends the planning rule. Before you write or revise a plan file:
   plan, or `nothing relevant`.
 - A plan file without that section is incomplete, in the same way as a block without a model.
 
-Results always come back, relevant or not, so judge by score: under about 0.82 means nothing is
-saved on the subject. A recalled note is evidence, not fact. Check its date and the versions it
-names, and verify it before relying on it for anything costly.
+Results always come back, relevant or not. When every score is under about 0.77, nothing is saved
+on the subject. Above that the score does not decide: look at the file names of the top three and
+read a note whose name fits the subject. A recalled note is evidence, not fact. Check its date and
+the versions it names, and verify it before relying on it for anything costly.
 
 Outside planning, run one search before you research a tool, an error message or a piece of the
 user's setup that the current repo and conversation do not answer.
