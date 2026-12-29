@@ -38,8 +38,12 @@ and the versions it names before relying on it.
      placeholder entries crowd out the user's files.
    - The results are in `.result.resources[]`. Each has a `uri` and a `score`, not text, and
      `abstract` is always empty.
-   - Judge a match by reading it, not by its score. Nonsense queries score about 0.72 and correct
-     hits have scored as low as 0.78, so treat anything near 0.72 as noise.
+   - `find` returns its top results even when none is relevant. When every score is under about
+     0.77, nothing is saved on the subject, so read none of them.
+   - Above that, judge by the file name in the `uri`, not by the score: right notes have scored
+     from 0.78 to 0.90 and unrelated ones up to 0.85. Read a note whose name fits the subject. If
+     no name fits, treat it as nothing saved. An imported document may have a name that says
+     little; read the top one before you rule it out.
 
 2. **Tree**, only if you need to see what sits around a result or what exists at all:
 
@@ -69,11 +73,9 @@ ov grep "ZEBRA-4417" -u viking://resources
 ov grep "ZEBRA-4417" -u viking://resources -l    # matching URIs only
 ```
 
-`find` and `grep` exit 0 when nothing matches, so check the output, not the exit code. `find`
-returns its top results even when none is relevant: with this embedding model, a score under about
-0.82 means nothing is saved on the subject, so do not read those notes. If a
-rephrased `find` and a `grep` both turn up nothing relevant, tell the user the knowledge base has
-nothing on it. When you do answer from it, name the URI you used.
+`find` and `grep` exit 0 when nothing matches, so check the output, not the exit code. If a rephrased
+`find` and a `grep` both turn up nothing relevant, tell the user the knowledge base has nothing on
+it. When you do answer from it, name the URI you used.
 
 ## Keep output small
 
