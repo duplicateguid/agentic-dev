@@ -1,0 +1,40 @@
+# Serves the embedding model to the OpenViking server over the pod's loopback.
+# Runs on CPU: no GPU device is passed, on purpose.
+[Unit]
+Description=Ollama embedding server for OpenViking
+# Give up after repeated fast failures instead of retrying forever.
+StartLimitIntervalSec=600
+StartLimitBurst=5
+
+[Container]
+ContainerName=openviking-ollama
+Image=docker.io/ollama/ollama:0.40.25@sha256:d77166071334b4e4f1047054cbf9492e444b2d34dcd4b4dea571ef3aeeed896d
+Pod=openviking.pod
+# Starting the pod starts nothing else; openviking.service pulls this unit in.
+StartWithPod=false
+Environment=OLLAMA_HOST=127.0.0.1:11434
+Volume=openviking-ollama.volume:/root/.ollama
+# The unit counts as started only once the API answers, so units ordered after it
+# (the server, and the model pull in setup-openviking.sh) can use it right away.
+Notify=healthy
+HealthCmd=ollama list
+HealthInterval=30s
+HealthTimeout=5s
+HealthRetries=3
+HealthStartupCmd=ollama list
+HealthStartupInterval=2s
+HealthStartupTimeout=5s
+
+[Service]
+# Join the capped nested user.slice; see openviking.container.
+Slice=user.slice
+Restart=on-failure
+# Go straight back to activating between attempts. With the default mode one
+# failed start passes through "failed", which fails the queued openviking.service
+# start job with "dependency", and then nothing starts the server.
+# The pod cannot do the same for its dependents: after a failed pod start, recover
+# with `systemctl --user start openviking.service`.
+RestartMode=direct
+RestartSec=10
+# A first start may have to pull a 5 GB image.
+TimeoutStartSec=1800

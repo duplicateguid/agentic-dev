@@ -27,6 +27,16 @@ COPY = "--copy"
 FORCE = "--force"
 DRY_RUN = "--dry-run"
 UNINSTALL = "--uninstall"
+WITH = "--with"
+PACK = "knowledge-base"
+OTHER_PACK = "other"
+PACK_COMMAND = installer.PACK_COMMANDS[PACK][0]
+PACK_ROOT = installer.PACKS_DIR + "/" + PACK
+PACK_RULE = "rules/openviking.md"
+PACK_SKILL = "skills/openviking"
+OTHER_RULE = "rules/other.md"
+PACK_ITEMS = (PACK_RULE, PACK_SKILL)
+WITH_PACK = (WITH, PACK)
 
 
 def write(path, text=CONTENT):
@@ -270,6 +280,102 @@ class UninstallTests(InstallerCase):
         self.assertTrue((self.target / RULE).is_file())
         self.assertFalse(installer.occupied(self.target / AGENT))
         self.assertFalse(installer.occupied(self.target / SKILL))
+
+
+class PackTests(InstallerCase):
+    def setUp(self):
+        super().setUp()
+        self.pack = self.source / PACK_ROOT
+        for relative in (PACK_RULE, PACK_SKILL + "/SKILL.md"):
+            write(self.pack / relative)
+        write(self.source / installer.PACKS_DIR / OTHER_PACK / OTHER_RULE)
+        self.fake_command()
+
+    def fake_command(self):
+        script = self.bin / PACK_COMMAND
+        write(script, "#!/bin/sh\n")
+        script.chmod(0o755)
+
+    def assert_pack_installed(self, copy=False):
+        for item in PACK_ITEMS:
+            self.assertTrue(installer.is_installed(self.target / item, self.pack / item, copy), item)
+
+    def assert_pack_absent(self):
+        for item in PACK_ITEMS:
+            self.assertFalse(installer.occupied(self.target / item), item)
+
+    def test_default_install_has_no_pack_and_never_looks_for_its_command(self):
+        (self.bin / PACK_COMMAND).unlink()
+        with mock.patch.object(shutil, "which", wraps=shutil.which) as which:
+            out = self.assert_ok()
+        self.assertEqual(out.count("link: "), len(ITEMS))
+        self.assertNotIn(mock.call(PACK_COMMAND), which.call_args_list)
+        self.assert_installed()
+        self.assert_pack_absent()
+
+    def test_with_installs_the_pack_after_the_default_items(self):
+        out = self.assert_ok(*WITH_PACK)
+        self.assert_installed()
+        self.assert_pack_installed()
+        linked = [line.split()[1] for line in out.splitlines()]
+        self.assertEqual(linked[len(ITEMS):], [str(self.target / item) for item in PACK_ITEMS])
+        self.assertFalse(installer.occupied(self.target / OTHER_RULE))
+
+    def test_with_can_be_repeated(self):
+        out = self.assert_ok(*WITH_PACK, WITH, OTHER_PACK, *WITH_PACK)
+        self.assertEqual(out.count("link: "), len(ITEMS) + len(PACK_ITEMS) + 1)
+        self.assert_pack_installed()
+
+    def test_a_missing_command_stops_with_the_fix(self):
+        (self.bin / PACK_COMMAND).unlink()
+        setup = self.pack / installer.PACK_COMMANDS[PACK][1]
+        self.assert_fails(f"{PACK_COMMAND} is not on PATH: run {setup}", *WITH_PACK)
+        self.assert_nothing_installed()
+        self.assert_pack_absent()
+
+    def test_a_pack_without_a_command_needs_none(self):
+        (self.bin / PACK_COMMAND).unlink()
+        self.assert_ok(WITH, OTHER_PACK)
+        self.assertTrue((self.target / OTHER_RULE).is_symlink())
+
+    def test_an_unknown_pack_lists_the_packs(self):
+        for extra in ((), (UNINSTALL,)):
+            with self.subTest(extra=extra):
+                self.assert_fails(f"unknown pack: nope (available: {PACK}, {OTHER_PACK})",
+                                  WITH, "nope", *extra)
+                self.assert_nothing_installed()
+
+    def test_an_unknown_pack_when_there_are_no_packs(self):
+        shutil.rmtree(self.source / installer.PACKS_DIR)
+        self.assert_fails("(available: none)", *WITH_PACK)
+
+    def test_copy_installs_and_removes_real_files(self):
+        self.assert_ok(COPY, *WITH_PACK)
+        self.assert_pack_installed(copy=True)
+        self.assertFalse((self.target / PACK_SKILL).is_symlink())
+        self.assert_ok(UNINSTALL, COPY)
+        self.assert_nothing_installed()
+        self.assert_pack_absent()
+
+    def test_dry_run_changes_nothing(self):
+        out = self.assert_ok(DRY_RUN, *WITH_PACK)
+        self.assertEqual(out.count("link: "), len(ITEMS) + len(PACK_ITEMS))
+        self.assert_nothing_installed()
+        self.assert_pack_absent()
+
+    def test_a_conflicting_pack_item_blocks_the_whole_install(self):
+        write(self.target / PACK_RULE, MINE)
+        self.assert_fails(str(self.target / PACK_RULE), *WITH_PACK)
+        self.assert_nothing_installed()
+
+    def test_uninstall_removes_pack_links_without_a_flag_or_the_command(self):
+        self.assert_ok(*WITH_PACK)
+        (self.bin / PACK_COMMAND).unlink()
+        out = self.assert_ok(UNINSTALL)
+        self.assertEqual(out.count("remove: "), len(ITEMS) + len(PACK_ITEMS))
+        self.assert_nothing_installed()
+        self.assert_pack_absent()
+        self.assertTrue((self.pack / PACK_RULE).is_file())
 
 
 if __name__ == "__main__":

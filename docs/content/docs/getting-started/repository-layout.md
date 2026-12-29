@@ -28,7 +28,7 @@ weight = 120
 |------|---------------|
 | `index.html` | The page that loads the app |
 | `acts/` | One file for each section of the workshop |
-| `assets/` | The engine, motion layer, model selector and styles |
+| `assets/` | The engine, motion layer, model selector, section 07's star map and styles |
 | `data/` | The model selector's rules and schema |
 
 The [Contributing](../../contributing/) guides explain how to change each part.

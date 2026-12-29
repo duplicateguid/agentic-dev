@@ -25,6 +25,13 @@ Workshop.registerAct({
   <div class="ws-callout ws-kind-idea ws-track-fleet"><b class="h">The idea</b>Write a short, versioned baseline into the files Claude Code loads on its own: <code>CLAUDE.md</code>, <code>.claude/rules/</code> and skills. Then prove each kind of session discovers and applies it. Briefs still carry the task, because no subagent inherits your conversation.</div>
 </div>
 
+<div data-ws-beat>
+  <h3>Context does not travel across time either</h3>
+  <p>A session that starts next week, perhaps in another repository, never saw what this one found out. Standards carry <b>how to work</b>; a knowledge base carries <b>what was found</b>: decisions, gotchas and research. The playbook's knowledge-base pack is an optional way to get one, and a default install does not include it.</p>
+  <p>Its proof is behaviour, not a file on disk. With the pack, every plan file carries a <code>## Prior findings</code> section: one line per search, naming the note it used or saying nothing relevant. That section shows recall happened. A recalled note is evidence to check, not a fact.</p>
+  <p class="f5-src">All 10 plan files written under the rule had the section. That is one machine over three days; time saved was not measured, nor whether a recalled note ever misled a session.</p>
+</div>
+
 <div data-ws-beat data-ws-reveal>
   <h3>Why not put the whole engineering handbook in CLAUDE.md?</h3>
   <p>Your repository has an architecture guide, release runbooks, incident response, coding standards and review policy. Why not import all of it into <code>CLAUDE.md</code> so every session has it?</p>

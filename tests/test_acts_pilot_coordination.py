@@ -3,7 +3,18 @@ import html
 import re
 import unittest
 
-from _shared import PRACTICE, ROOT, TRACK_PILOT, act_path, act_registration, has_track_goal, read
+from _shared import (
+    ONE_MACHINE,
+    OPTIONAL_PACK,
+    PRACTICE,
+    ROOT,
+    TRACK_PILOT,
+    UNMEASURED,
+    act_path,
+    act_registration,
+    has_track_goal,
+    read,
+)
 
 TOOLS_ACT = 3
 ROLES_ACT = 4
@@ -94,6 +105,16 @@ class PilotCoordinationActTests(unittest.TestCase):
             with self.subTest(needle=needle):
                 self.assertIn(needle, page)
         self.assertNotIn("Turn-0", page)
+
+    def test_tool_act_works_the_knowledge_base_example(self):
+        page = act_html(TOOLS_ACT)
+        start = page.index("Worked example: a knowledge base")
+        beat = page[start:page.index("<div data-ws-beat", start)]
+        for needle in ("ships an MCP server", OPTIONAL_PACK, "<code>ov</code>",
+                       "750 tokens", "2,300 tokens", "100K tokens", "19 session families",
+                       ONE_MACHINE, UNMEASURED):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, beat)
 
     def test_walkthrough_uses_the_hard_practice_path(self):
         self.assertIn(HARD_PATH, act_html(ROLES_ACT))

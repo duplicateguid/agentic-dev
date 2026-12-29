@@ -1,0 +1,23 @@
+# Starts the OpenViking stack when the user manager starts (at boot when lingering
+# is enabled, otherwise at first login), but only on a machine where
+# scripts/setup-openviking.sh has finished. Until then the secret, the embedding
+# model and the images are missing, and starting the units would only pull several
+# gigabytes and fail. The volumes are checked too: if they were deleted, starting
+# would recreate them empty, without the model.
+#
+# The check lives here rather than on openviking.service, because the setup script
+# itself has to start that service before setup is complete.
+[Unit]
+Description=Start OpenViking automatically once it has been set up
+# The CLI config holding the user key is the last state the setup script writes.
+ConditionPathExists=%h/.openviking/ovcli.conf
+
+[Service]
+Type=oneshot
+ExecCondition=/usr/bin/podman secret exists openviking-root-key
+ExecCondition=/usr/bin/podman volume exists openviking-ollama
+ExecCondition=/usr/bin/podman volume exists openviking-data
+ExecStart=/usr/bin/systemctl --user start --no-block openviking.service
+
+[Install]
+WantedBy=default.target

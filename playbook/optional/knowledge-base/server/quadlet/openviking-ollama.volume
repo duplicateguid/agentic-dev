@@ -1,0 +1,5 @@
+[Unit]
+Description=OpenViking embedding model store
+
+[Volume]
+VolumeName=openviking-ollama

@@ -1,0 +1,5 @@
+[Unit]
+Description=OpenViking server data (content, vectors, accounts)
+
+[Volume]
+VolumeName=openviking-data
