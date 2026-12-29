@@ -1,0 +1,217 @@
+#!/usr/bin/env python3
+"""Smoke test for the local OpenViking knowledge base.
+
+Checks /health and /ready, ingests two generated markdown files (vectors only)
+into a scratch path under viking://resources, checks that tree, read, grep and
+find return the expected file, then removes the scratch path.
+
+Takes no arguments and reads the same CLI config as `ov`
+(OPENVIKING_CLI_CONFIG_FILE, otherwise ~/.openviking/ovcli.conf).
+Exits 0 on success and 1 on any failure.
+"""
+
+import json
+import os
+import secrets
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+CONFIG_ENV = "OPENVIKING_CLI_CONFIG_FILE"
+DEFAULT_CONFIG = ".openviking/ovcli.conf"
+DEFAULT_URL = "http://127.0.0.1:1933"
+FALLBACK_OV = ".local/bin/ov"
+SCRATCH_PREFIX = "viking://resources/ov-smoke-"
+PROBE_PATHS = ("/health", "/ready")
+HTTP_TIMEOUT = 10
+COMMAND_TIMEOUT = 300
+TREE_DEPTH = "5"
+
+EXPECTED_FILE = "router.md"
+MARKER = "OVSMOKE-ROLLBACK-4417"
+QUERY = "what should I save before updating the software on my network gateway"
+FIXTURES = {
+    EXPECTED_FILE: (
+        "# Home router maintenance\n\n"
+        "Export the configuration archive before every firmware upgrade.\n"
+        f"The rollback marker is {MARKER}.\n"
+    ),
+    "bread.md": (
+        "# Sourdough bread\n\n"
+        "Feed the starter the night before. Bake in a hot cast iron pot\n"
+        "with the lid on for the first twenty minutes.\n"
+    ),
+}
+
+
+class SmokeError(Exception):
+    """A smoke test step failed."""
+
+
+def config_path():
+    override = os.environ.get(CONFIG_ENV)
+    return Path(override) if override else Path.home() / DEFAULT_CONFIG
+
+
+def server_url(path):
+    """Server URL from the CLI config. The key in the same file is never used."""
+    try:
+        config = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        raise SmokeError(f"cannot read CLI config {path}: {type(error).__name__}") from error
+    return str(config.get("url") or DEFAULT_URL).rstrip("/")
+
+
+def find_ov():
+    found = shutil.which("ov")
+    if found:
+        return found
+    fallback = Path.home() / FALLBACK_OV
+    if os.access(fallback, os.X_OK):
+        return str(fallback)
+    raise SmokeError(f"ov not found on PATH or in ~/{FALLBACK_OV}")
+
+
+def probe(url):
+    # The server is local, so any configured HTTP proxy is bypassed.
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    try:
+        with opener.open(url, timeout=HTTP_TIMEOUT) as response:
+            status = response.status
+    except urllib.error.HTTPError as error:
+        status = error.code
+    except OSError as error:
+        raise SmokeError(f"{url} is unreachable: {error}") from error
+    if status != 200:
+        raise SmokeError(f"{url} returned HTTP {status}")
+
+
+def run_ov(ov, *args):
+    label = " ".join(["ov", *args])
+    try:
+        result = subprocess.run(
+            [ov, *args],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=COMMAND_TIMEOUT,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as error:
+        raise SmokeError(f"{label}: {error}") from error
+    if result.returncode != 0:
+        detail = (result.stderr or result.stdout).strip()
+        raise SmokeError(f"{label}: exit {result.returncode}: {detail}")
+    return result.stdout
+
+
+def run_ov_json(ov, *args):
+    output = run_ov(ov, "-o", "json", *args)
+    try:
+        return json.loads(output)["result"]
+    except (ValueError, KeyError, TypeError) as error:
+        raise SmokeError(f"ov {args[0]}: unexpected JSON output: {output.strip()}") from error
+
+
+def uris_in(node):
+    """Every "uri" value in a JSON result, in document order."""
+    if isinstance(node, list):
+        return [uri for item in node for uri in uris_in(item)]
+    if not isinstance(node, dict):
+        return []
+    own = [node["uri"]] if isinstance(node.get("uri"), str) else []
+    return own + [uri for value in node.values() for uri in uris_in(value)]
+
+
+def require(condition, message):
+    if not condition:
+        raise SmokeError(message)
+
+
+def check_tree(ov, scratch):
+    """Return the URI of the expected file; ingestion renames paths, so it is looked up."""
+    uris = uris_in(run_ov_json(ov, "tree", scratch, "-L", TREE_DEPTH))
+    matches = [uri for uri in uris if uri.endswith("/" + EXPECTED_FILE)]
+    require(matches, f"tree: {EXPECTED_FILE} is not under {scratch}: {uris}")
+    return matches[0]
+
+
+def check_read(ov, uri):
+    require(MARKER in run_ov(ov, "read", uri), f"read: {uri} does not contain {MARKER}")
+
+
+def check_grep(ov, scratch, uri):
+    uris = uris_in(run_ov_json(ov, "grep", MARKER, "-u", scratch))
+    require(uri in uris, f"grep: {uri} did not match {MARKER}: {uris}")
+
+
+def check_find(ov, scratch, uri):
+    result = run_ov_json(ov, "find", QUERY, "-u", scratch, "-n", "3")
+    hits = uris_in(result.get("resources", []) if isinstance(result, dict) else [])
+    require(hits[:1] == [uri], f"find: expected {uri} first, got {hits}")
+
+
+def ingest_and_verify(ov, source, scratch):
+    run_ov(ov, "add-resource", source, "--to", scratch, "--processing-mode", "vectors_only", "--wait")
+    uri = check_tree(ov, scratch)
+    check_read(ov, uri)
+    check_grep(ov, scratch, uri)
+    check_find(ov, scratch, uri)
+
+
+def remove(ov, scratch):
+    run_ov(ov, "rm", scratch, "--recursive")
+
+
+def remove_after_failure(ov, scratch):
+    """Clean up without hiding the failure that is already being raised."""
+    try:
+        remove(ov, scratch)
+    except SmokeError as error:
+        print(f"ov-smoke: warning: could not remove {scratch}: {error}", file=sys.stderr)
+
+
+def write_fixtures(directory):
+    for name, text in FIXTURES.items():
+        (Path(directory) / name).write_text(text, encoding="utf-8")
+
+
+def smoke():
+    base = server_url(config_path())
+    for path in PROBE_PATHS:
+        probe(base + path)
+    ov = find_ov()
+    scratch = SCRATCH_PREFIX + secrets.token_hex(4)
+    with tempfile.TemporaryDirectory(prefix="ov-smoke-") as source:
+        write_fixtures(source)
+        try:
+            ingest_and_verify(ov, source, scratch)
+        except BaseException:
+            remove_after_failure(ov, scratch)
+            raise
+        remove(ov, scratch)
+
+
+def terminate(signum, _frame):
+    # Raising lets the cleanup handlers run before the process exits.
+    raise SystemExit(128 + signum)
+
+
+def main():
+    signal.signal(signal.SIGTERM, terminate)
+    try:
+        smoke()
+    except SmokeError as error:
+        print(f"ov-smoke: FAIL: {error}", file=sys.stderr)
+        return 1
+    print("ov-smoke: OK")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,48 @@
+# OpenViking server, embeddings only: ov.conf has no language model.
+#
+# There is no [Install] section: automatic start goes through
+# openviking-autostart.service, which first checks that setup has been completed.
+# It runs when the user manager starts: at boot when lingering is enabled,
+# otherwise at first login.
+[Unit]
+Description=OpenViking knowledge base server
+# Embedding work that fails three times at startup is not retried, so the server
+# must never start before Ollama answers.
+Requires=openviking-ollama.service
+After=openviking-ollama.service
+# Give up after repeated fast failures (for example a missing root key secret)
+# instead of retrying forever.
+StartLimitIntervalSec=600
+StartLimitBurst=5
+
+[Container]
+ContainerName=openviking
+Image=ghcr.io/volcengine/openviking:v0.5.10@sha256:d445cd6d5216f3a06b193128464cc326575dc456568ccb2ef97bdf8476c46285
+Pod=openviking.pod
+# Lets the pod and Ollama run without the server, which first-time setup needs in
+# order to pull the embedding model before the server exists.
+StartWithPod=false
+Environment=OPENVIKING_WITH_BOT=0
+# Created by scripts/setup-openviking.sh; ov.conf reads it from the environment.
+Secret=openviking-root-key,type=env,target=OPENVIKING_ROOT_API_KEY
+Volume=openviking-data.volume:/app/.openviking
+Volume=%h/.openviking/ov.conf:/app/.openviking/ov.conf:ro
+# Podman ignores the image's own healthcheck, and that one probes /health, which
+# stays 200 while Ollama is down. /ready only checks that Ollama is reachable and
+# that an embedding provider is configured, not that the model has been pulled.
+HealthCmd=curl -fsS http://127.0.0.1:1933/ready
+HealthInterval=30s
+HealthTimeout=10s
+HealthRetries=3
+HealthStartPeriod=60s
+
+[Service]
+# Quadlet runs containers with --cgroups=split, which puts them in the service's
+# own cgroup, under app.slice by default. The Podman resource cap is on the user
+# manager's nested user.slice (systemd/user/user.slice.d/limits.conf), so the
+# units have to join that slice explicitly to be covered by it.
+Slice=user.slice
+Restart=on-failure
+RestartSec=10
+# A first start may have to pull a 2 GB image.
+TimeoutStartSec=900
