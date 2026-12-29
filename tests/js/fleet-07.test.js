@@ -1,8 +1,9 @@
 "use strict";
 /* Act 07 (coordinated fleets) logic: the star map's stages, labels, layouts, arrowheads and motion (blocks B0, B3).
-   Loads the act file with a stub Workshop and drives its init against fake DOM elements. */
+   Loads assets/star-map.js and the act file with a stub Workshop and drives its init against fake DOM elements. */
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const path = require("node:path");
 const { loadAct } = require("./helpers/act-loader");
 const { element, root, lit } = require("./helpers/fake-element");
 
@@ -24,6 +25,8 @@ const SUB_SIZE = 12;
 /* Average glyph width as a share of the font size, for the estimated text boxes. */
 const GLYPH_WIDTH = 0.55;
 
+/* The act reads window.WorkshopStarMap as it registers, so the star map loads first, as index.html has it. */
+require(path.join(__dirname, "..", "..", "docs", "static", "workshop", "assets", "star-map.js"));
 const fleets = loadAct("07-coordinated-fleets.js", "07");
 const map = fleets.starMap;
 const data = map.data;
