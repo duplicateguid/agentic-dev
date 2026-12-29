@@ -1,0 +1,167 @@
+"""Tests for the first step of the knowledge-base pack's setup.sh, which copies the pack's files."""
+
+import os
+import shutil
+import stat
+import unittest
+
+from _knowledge_base import AUTOSTART, AUTOSTART_ENABLED, ENCODING, SERVER_DIR, SetupTestCase
+
+QUADLET_TARGET = ".config/containers/systemd"
+USER_UNIT_TARGET = ".config/systemd/user"
+PRIVATE_TARGET = ".openviking"
+BIN_TARGET = ".local/bin"
+SMOKE_TARGET = f"{BIN_TARGET}/ov-smoke"
+CONF_TARGET = f"{PRIVATE_TARGET}/ov.conf"
+SMOKE_RAN = "smoke test ran"
+INSTALLED = "Installed "
+# File in the pack -> (installed path under HOME, mode).
+PACK_FILES = {
+    "quadlet/openviking.pod": (f"{QUADLET_TARGET}/openviking.pod", 0o644),
+    "quadlet/openviking.container": (f"{QUADLET_TARGET}/openviking.container", 0o644),
+    "quadlet/openviking-ollama.container": (f"{QUADLET_TARGET}/openviking-ollama.container", 0o644),
+    "quadlet/openviking-data.volume": (f"{QUADLET_TARGET}/openviking-data.volume", 0o644),
+    "quadlet/openviking-ollama.volume": (f"{QUADLET_TARGET}/openviking-ollama.volume", 0o644),
+    f"systemd-user/{AUTOSTART}": (f"{USER_UNIT_TARGET}/{AUTOSTART}", 0o644),
+    "openviking/ov.conf": (CONF_TARGET, 0o644),
+    "openviking/ovcli.settings.conf": (f"{PRIVATE_TARGET}/ovcli.settings.conf", 0o644),
+    "ov-smoke": (SMOKE_TARGET, 0o755),
+}
+
+
+def mode(path):
+    return stat.S_IMODE(path.stat().st_mode)
+
+
+class InstallFilesTestCase(SetupTestCase):
+    def assert_installed(self):
+        for source, (target, expected_mode) in PACK_FILES.items():
+            with self.subTest(target=target):
+                installed = self.home / target
+                self.assertFalse(installed.is_symlink())
+                self.assertEqual(installed.read_bytes(), (self.pack / source).read_bytes())
+                self.assertEqual(mode(installed), expected_mode)
+        self.assertEqual(mode(self.home / PRIVATE_TARGET), 0o700)
+
+    def inodes(self):
+        """A replaced file has another inode, even when its content is the same."""
+        return {target: (self.home / target).stat().st_ino for target, _ in PACK_FILES.values()}
+
+    def installed_lines(self, result):
+        return [line.split(INSTALLED)[1] for line in result.stdout.splitlines() if INSTALLED in line]
+
+
+class PackContentTests(unittest.TestCase):
+    def test_every_shipped_file_is_installed(self):
+        shipped = {str(path.relative_to(SERVER_DIR)) for path in SERVER_DIR.rglob("*") if path.is_file()}
+        self.assertEqual(shipped, {*PACK_FILES, "setup.sh"})
+
+    def test_programs_are_executable(self):
+        for name in ("setup.sh", "ov-smoke"):
+            with self.subTest(name=name):
+                self.assertTrue(os.access(SERVER_DIR / name, os.X_OK))
+
+
+class FreshInstallTests(InstallFilesTestCase):
+    def test_every_file_is_installed_and_autostart_enabled(self):
+        self.assertEqual(list(self.home.glob(".*")), [])
+        self.succeed()
+        self.assert_installed()
+        self.assertEqual(self.state()["events"][0], AUTOSTART_ENABLED)
+
+    def test_new_shared_directories_are_not_private(self):
+        self.succeed()
+        for name in (".config", QUADLET_TARGET, USER_UNIT_TARGET, ".local", BIN_TARGET):
+            with self.subTest(name=name):
+                self.assertEqual(mode(self.home / name), 0o755)
+
+    def test_existing_directories_keep_their_mode_except_the_private_one(self):
+        for name in (BIN_TARGET, PRIVATE_TARGET):
+            (self.home / name).mkdir(parents=True)
+        (self.home / BIN_TARGET).chmod(0o750)
+        (self.home / PRIVATE_TARGET).chmod(0o755)
+        self.succeed()
+        self.assertEqual(mode(self.home / BIN_TARGET), 0o750)
+        self.assertEqual(mode(self.home / PRIVATE_TARGET), 0o700)
+
+    def test_dry_run_changes_nothing(self):
+        before = self.state()
+        self.succeed("--dry-run")
+        self.assertEqual([path.name for path in self.home.iterdir()], [])
+        self.assertEqual(self.state(), before)
+
+
+class RerunTests(InstallFilesTestCase):
+    def setUp(self):
+        super().setUp()
+        self.set_up_once()
+
+    def test_unchanged_files_are_left_alone(self):
+        before = self.inodes()
+        result = self.succeed()
+        self.assertEqual(self.inodes(), before)
+        self.assertEqual(self.installed_lines(result), [])
+        self.assert_events(SMOKE_RAN)
+
+    def test_only_a_differing_file_is_replaced(self):
+        # One file per kind: each case is a whole run of the script.
+        for target in (f"{QUADLET_TARGET}/openviking.pod", CONF_TARGET, SMOKE_TARGET):
+            with self.subTest(target=target):
+                (self.home / target).write_text("changed by hand\n", encoding=ENCODING)
+                before = self.inodes()
+                result = self.succeed()
+                self.assert_installed()
+                changed = {name for name, inode in self.inodes().items() if inode != before[name]}
+                self.assertEqual(changed, {target})
+                self.assertEqual(self.installed_lines(result), [str(self.home / target)])
+
+    def test_dry_run_keeps_a_differing_file(self):
+        conf = self.home / CONF_TARGET
+        conf.write_text("{}", encoding=ENCODING)
+        self.succeed("--dry-run")
+        self.assertEqual(conf.read_text(encoding=ENCODING), "{}")
+
+    def test_teardown_does_not_install(self):
+        (self.home / SMOKE_TARGET).unlink()
+        self.succeed("--teardown")
+        self.assertFalse((self.home / SMOKE_TARGET).exists())
+
+    def test_lost_mode_is_restored(self):
+        (self.home / SMOKE_TARGET).chmod(0o600)
+        before = self.inodes()
+        self.succeed()
+        self.assert_installed()
+        self.assertEqual(self.inodes(), before)
+
+    def test_link_is_replaced_by_a_file_and_its_target_kept(self):
+        conf = self.home / CONF_TARGET
+        elsewhere = self.home / "elsewhere.conf"
+        shutil.move(conf, elsewhere)
+        elsewhere.chmod(0o600)
+        conf.symlink_to(elsewhere)
+        self.succeed()
+        self.assert_installed()
+        self.assertEqual(mode(elsewhere), 0o600)
+
+    def test_disabled_autostart_is_enabled_again(self):
+        self.update_state(autostart=False)
+        self.succeed()
+        self.assert_events(AUTOSTART_ENABLED, SMOKE_RAN)
+
+
+class FailureTests(InstallFilesTestCase):
+    def test_directory_in_the_way_is_reported(self):
+        blocked = self.home / CONF_TARGET
+        blocked.mkdir(parents=True)
+        self.fail_with(f"{blocked} is a directory")
+        self.assertEqual(list(blocked.iterdir()), [])
+        self.assert_events()
+
+    def test_failed_enable_stops_the_run(self):
+        self.update_state(fail=["systemctl --user enable"])
+        self.fail_with(f"Could not enable {AUTOSTART}")
+        self.assert_events()
+
+
+if __name__ == "__main__":
+    unittest.main()
