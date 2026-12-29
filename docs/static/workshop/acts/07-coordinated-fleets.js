@@ -125,6 +125,7 @@ Prefer independent blocks over chains. Record open questions; do not implement.<
   <ul>
     <li><b>No approved plan, no fleet.</b> The coordinator stops and asks for a planning session; it does not decompose the work itself.</li>
     <li><b>Material changes go back to planning.</b> Adding, removing or merging blocks, or changing ownership, dependencies, a model or the integration strategy, is re-planned and approved. Status, branch names and PR numbers are the coordinator's mechanical updates.</li>
+    <li><b>Prior findings, with the optional knowledge-base pack.</b> The plan records what earlier sessions found in a <code>## Prior findings</code> section. Recall belongs to the planning session, so 196 of 215 subagents never used the knowledge base (one machine, three days; time saved not measured).</li>
   </ul>
 </div>
 

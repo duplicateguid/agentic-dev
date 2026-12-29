@@ -248,6 +248,21 @@ Ask only for the fields you need and cap every list.
 - gh run list --limit 5 --json databaseId,status,conclusion</pre>
 </div>
 
+<div data-ws-beat>
+  <h3>Worked example: a knowledge base</h3>
+  <p>OpenViking is a local knowledge base that carries findings between sessions, and it ships an MCP server. The playbook's optional knowledge-base pack does not register it: it uses the <code>ov</code> command line with an <code>openviking</code> skill and a short rule. Here is what that route cost in context:</p>
+  <table>
+    <thead><tr><th>Part</th><th>Roughly</th><th>When you pay it</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Rule</th><td>750 tokens</td><td>Always loaded</td></tr>
+      <tr><th scope="row">Skill</th><td>2,300 tokens</td><td>On demand, when the skill is used</td></tr>
+      <tr><th scope="row">Command output</th><td>100K tokens in total across 19 session families</td><td>Each time <code>ov</code> returns results</td></tr>
+    </tbody>
+  </table>
+  <p>The output is the large number, the same lesson as the idea above. The pack is optional: nothing else in this workshop needs it.</p>
+  <p><small>Approximate figures from one machine over three days; time saved was not measured.</small></p>
+</div>
+
 <div data-ws-beat data-a03-chart>
   <h3>Visualizer: unbounded output and overlapping tools</h3>
   <p>Ask the same question two ways and watch what reaches the context window.</p>

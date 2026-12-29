@@ -140,6 +140,14 @@ if os.path.basename(path).startswith("test_") and os.path.exists(path):
   <p><small>Source: <a href="https://code.claude.com/docs/en/hooks" target="_blank" rel="noopener noreferrer">hooks</a>.</small></p>
 </div>
 
+<div data-ws-beat>
+  <h3>A hook in the wrong slot</h3>
+  <p>The playbook's optional knowledge-base pack has Claude save what it learns so that a later session can find it. A hook at the end of each turn once asked for that, and has since been removed. In one session it fired at 24 of 34 turn ends and cost about 9% of that session's cached input.</p>
+  <p>The same instruction is now a rule tied to two routines: recall when a plan is written, save when a todo is closed. That removed the cost, and all 10 later plans complied.</p>
+  <div class="ws-callout ws-kind-idea ws-track-pilot"><b class="h">The lesson</b>A hook guarantees that something runs, not that the end of every turn is the moment it is useful. Pick the slot by <i>when</i> the guidance matters.</div>
+  <p><small>These figures come from one machine over three days; time saved was not measured.</small></p>
+</div>
+
 <div data-ws-beat data-ws-quiz>
   <h3>Check: where does it go?</h3>
   <p>"Agents must never edit the existing tests." Which primitive enforces this when Claude uses its edit tools?</p>
