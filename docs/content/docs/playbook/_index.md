@@ -35,7 +35,7 @@ Rules are standards that every session loads.
 | `planning` | Plans split into non-overlapping blocks with inputs, outputs and dependencies, written to a file under `~/.claude/plans/`, with a model and effort for each block |
 | `todo-discipline` | A task list that shows what is happening now, updated while the work is in flight |
 | `async-execution` | No turn spent waiting on CI or a merge: schedule the follow-up and hand back |
-| `code-quality` | Cognitive complexity under 15, at least 85% coverage, no duplicated string literals, updated docs and the repository's own validation tasks |
+| `code-quality` | Cognitive complexity under 15, source files under 500 lines, at least 85% coverage, no duplicated string literals, updated docs and the repository's own validation tasks |
 | `pr-hygiene-and-git-safety` | No force-push of shared branches, no discarding the working tree, commits in logical groups and accurate pull request descriptions |
 
 ### Agents

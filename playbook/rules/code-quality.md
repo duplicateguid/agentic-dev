@@ -4,6 +4,18 @@
 
 All code written must have a cognitive complexity under 15 per function. Prefer early returns, guard clauses, and decomposition into smaller functions over deeply nested or branching logic.
 
+## File Size
+
+A source file must stay under 500 lines, and a test file under 800. An agent reads a file whole, so
+a long file costs that read for every change to it, and two workers cannot edit it at the same time.
+
+- A change that would take a file past its limit splits the file in the same change.
+- A change that touches a file already past its limit splits it before making the change, as a
+  separate commit that only moves code, so the move can be reviewed apart from the edit.
+- Split along a responsibility (a domain, a layer, types apart from behaviour), not by line count,
+  and split a test file along with its subject.
+- Exempt: generated files, lock files, fixtures, data tables and vendored code.
+
 ## Unit Testing & Coverage
 
 All code written must have corresponding unit tests. Target a minimum of 85% code coverage. Tests should cover the happy path, edge cases, and error conditions. If a function is non-trivial, it needs a test.
