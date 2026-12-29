@@ -151,6 +151,7 @@ git worktree remove &lt;path-of-finished-worktree&gt;</pre>
     <li><b>A two-block story.</b> Plan in a separate session, size with rung, dispatch with <code>dispatch-block</code>, set <code>baseRef</code>. Proof: a passing base check, a fast-forward integration, and a clean <code>rung audit</code>.</li>
     <li><b>Hard limits.</b> Turn the rules that must never be broken into hooks. Proof: a denied dangerous call and an allowed harmless one.</li>
     <li><b>Scale.</b> Raise concurrency only once handoffs and audits work, within the <code>fleet-checks</code> budget. Try agent teams for research and review once the basics are routine.</li>
+    <li><b>Optional, later: a knowledge base.</b> The knowledge-base pack carries findings between sessions. It needs Linux, Podman and about 7 GB; set up its server, then install it with <code>task playbook:install APPLY=1 -- --with knowledge-base</code>. Proof: a plan whose <code>## Prior findings</code> section uses a note from an earlier session. The evidence so far is one machine over three days, and time saved was not measured. <a href="../docs/playbook/knowledge-base/" target="_blank" rel="noopener">Knowledge-base pack docs</a>.</li>
   </ol>
 </div>
 

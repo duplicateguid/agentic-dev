@@ -10,9 +10,12 @@ import unittest
 
 from _shared import (
     ENCODING,
+    ONE_MACHINE,
+    OPTIONAL_PACK,
     PRACTICE,
     ROOT,
     TRACK_PILOT,
+    UNMEASURED,
     act_path,
     act_registration,
     has_track_goal,
@@ -317,6 +320,17 @@ class PlaybookCloneTests(ActTestCase):
         for path, present in cases:
             with self.subTest(path=path):
                 self.assertEqual(path in existing, present)
+
+
+class KnowledgeBaseHookTests(ActTestCase):
+    def test_removed_hook_is_told_as_a_choice_of_slot(self):
+        html = self.acts[2]["html"]
+        beat = html[html.index("A hook in the wrong slot"):html.index("Check: where does it go?")]
+        for needle in (OPTIONAL_PACK, "has since been removed", "24 of 34 turn ends",
+                       "about 9% of that session's cached input", "all 10 plans written under the rule had the section",
+                       ONE_MACHINE, UNMEASURED):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, beat)
 
 
 class MarkupConventionTests(ActTestCase):

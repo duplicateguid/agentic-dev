@@ -5,7 +5,16 @@ The act-local logic (the practice tabs) is exercised in ``tests/js/fleet-05.test
 import re
 import unittest
 
-from _shared import DOCS_URL, ROOT, STANDARDS, SUBAGENTS_SKIP_RE, act_text
+from _shared import (
+    DOCS_URL,
+    FINDINGS_HEADING,
+    ONE_MACHINE,
+    ROOT,
+    STANDARDS,
+    SUBAGENTS_SKIP_RE,
+    UNMEASURED,
+    act_text,
+)
 
 COPY_BLOCK = "<pre data-ws-copy"
 PLAYBOOK = ROOT / "playbook"
@@ -77,6 +86,13 @@ class SharedStandardsTests(unittest.TestCase):
     def test_playbook_beat_gives_install_and_rung_skill(self):
         beat = beat_at(self.text, PLAYBOOK_HEADING)
         for needle in (f">{INSTALL_COMMAND}</pre>", f">{INSTALL_COMMAND} APPLY=1</pre>", "rung skill install"):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, beat)
+
+    def test_context_across_time_is_an_optional_knowledge_base(self):
+        beat = beat_at(self.text, "Context does not travel across time either")
+        for needle in ("<b>how to work</b>", "<b>what was found</b>", "optional", FINDINGS_HEADING,
+                       ONE_MACHINE, UNMEASURED):
             with self.subTest(needle=needle):
                 self.assertIn(needle, beat)
 
