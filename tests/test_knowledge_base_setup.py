@@ -19,9 +19,9 @@ from _knowledge_base import (
     OLLAMA_IMAGE,
     OTHER_ROOT_KEY,
     POD,
-    SCRIPT,
     SERVER,
     SERVER_CTR,
+    SERVER_DIR,
     SERVER_IMAGE,
     SMOKE,
     TIMEOUT_VAR,
@@ -501,7 +501,7 @@ class TeardownTests(SetupTestCase):
 
 class KeyringEntryTests(unittest.TestCase):
     def test_attributes_and_label_that_backups_rely_on(self):
-        script = SCRIPT.read_text(encoding=ENCODING)
+        script = (SERVER_DIR / "lib" / "common.sh").read_text(encoding=ENCODING)
         self.assertIn(f"KEYRING_ATTRS=({ATTRS})", script)
         self.assertIn('KEYRING_LABEL="OpenViking root key"', script)
 

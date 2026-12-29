@@ -27,6 +27,8 @@ PACK_FILES = {
     "openviking/ovcli.settings.conf": (f"{PRIVATE_TARGET}/ovcli.settings.conf", 0o644),
     "ov-smoke": (SMOKE_TARGET, 0o755),
 }
+# Sourced by setup.sh, so shipped but not installed.
+LIBRARY_FILES = ("lib/common.sh", "lib/files.sh", "lib/keys.sh", "lib/services.sh", "lib/api.sh")
 
 
 def mode(path):
@@ -52,9 +54,9 @@ class InstallFilesTestCase(SetupTestCase):
 
 
 class PackContentTests(unittest.TestCase):
-    def test_every_shipped_file_is_installed(self):
+    def test_every_shipped_file_is_installed_or_sourced(self):
         shipped = {str(path.relative_to(SERVER_DIR)) for path in SERVER_DIR.rglob("*") if path.is_file()}
-        self.assertEqual(shipped, {*PACK_FILES, "setup.sh"})
+        self.assertEqual(shipped, {*PACK_FILES, *LIBRARY_FILES, "setup.sh"})
 
     def test_programs_are_executable(self):
         for name in ("setup.sh", "ov-smoke"):
