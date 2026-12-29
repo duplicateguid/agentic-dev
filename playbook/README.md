@@ -11,6 +11,7 @@ repository's own `.claude/` links to it, and you can install it into your `~/.cl
 | `rules/<name>.md` | Standards loaded in every session | `<target>/rules/<name>.md` |
 | `agents/<name>.md` | Agent definitions | `<target>/agents/<name>.md` |
 | `skills/<name>/` | Skills: a `SKILL.md` and any references | `<target>/skills/<name>/` |
+| `optional/<pack>/` | Opt-in packs: their own `rules/` and `skills/`, and anything they need | Only with `--with <pack>` |
 | `install.py` | Installer (Python 3.9+, standard library only) | not installed |
 
 ## Prerequisites
@@ -19,6 +20,24 @@ The playbook picks every model with `rung`, and the installer refuses to run wit
 
 - `rung` 0.4.0 or later on `PATH` (`rung update` upgrades an installed copy)
 - its skill at `<target>/skills/rung/SKILL.md` (`rung skill install`)
+
+### Optional knowledge-base pack
+
+`optional/knowledge-base/` adds a rule and a skill that let sessions search and save findings in a
+local OpenViking knowledge base. Selecting it also needs:
+
+- `ov` on `PATH`, which `optional/knowledge-base/server/setup.sh` installs
+- for that setup: Linux with systemd user services, rootless Podman (not Podman 4), a Secret Service
+  keyring with the secret-tool command and about 7 GB of disk
+
+Run the server setup first; the installer never runs it. Then:
+
+```bash
+task playbook:install APPLY=1 -- --with knowledge-base
+```
+
+See the [knowledge-base page](../docs/content/docs/playbook/knowledge-base.md) for the full steps,
+day-to-day commands and removal.
 
 ## Install
 
@@ -41,6 +60,7 @@ You can also run `python3 playbook/install.py` directly; it applies unless given
 | `--dry-run` | Print what would change and change nothing |
 | `--force` | Replace existing files or folders that differ, moving each one to `<target>/backups/playbook-<UTC time>/<kind>/<name>` |
 | `--copy` | Copy instead of symlinking |
+| `--with PACK` | Also install an optional pack, such as `--with knowledge-base`. Repeatable; an unknown name is an error that lists the packs |
 | `--uninstall` | Remove the links that point into this playbook |
 
 If anything in the target already exists and differs, nothing is installed and each conflict is

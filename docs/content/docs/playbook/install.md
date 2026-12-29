@@ -48,7 +48,11 @@ You can also run `python3 playbook/install.py` directly. It applies the changes 
 | `--dry-run` | Print what would change and change nothing |
 | `--force` | Replace files or folders that differ, moving each one to `<target>/backups/playbook-<UTC time>/<kind>/<name>` |
 | `--copy` | Copy instead of linking, for example on Windows without Developer Mode |
+| `--with PACK` | Also install an optional pack. Repeatable; an unknown name is an error that lists the packs |
 | `--uninstall` | Remove what points into this playbook |
+
+The one optional pack is [`--with knowledge-base`](../knowledge-base/), which has requirements of
+its own and needs its server set up first.
 
 If anything in the target already exists and differs, nothing is installed and each conflict is
 listed. Running the installer again is safe. With `--force`, each `replace:` line names the backup
