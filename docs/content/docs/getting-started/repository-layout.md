@@ -17,6 +17,7 @@ weight = 120
 | `practice/` | The practice repository: `easy/`, `hard/`, the capstone `story/` and the maintainers' `tools/` |
 | `tests/` | Python `unittest` suites, with the Node tests in `js/` and test data in `fixtures/` |
 | `.gitignore` | Paths Git ignores, including the site build output |
+| `LICENSE` | The Apache License 2.0 |
 | `README.md` | The repository's front page |
 | `Taskfile.yml` | The [tasks](../tasks/) for testing, building and installing |
 | `mise.toml` | The Node, Go, Hugo and Dart Sass versions |

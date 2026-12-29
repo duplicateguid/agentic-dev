@@ -28,3 +28,7 @@ To read the workshop with nothing installed, open
 
 Before you change anything, read
 [Contributing](https://duplicateguid.github.io/agentic-dev/docs/contributing/).
+
+## License
+
+Agentic Dev is licensed under the [Apache License 2.0](LICENSE).
