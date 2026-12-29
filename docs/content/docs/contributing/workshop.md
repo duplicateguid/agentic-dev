@@ -178,6 +178,9 @@ loaded, so sections must degrade gracefully. `ws.trackClass(id)` returns a track
 options, and `ws.leaver(items)` fades out swapped content as a stepper does (see
 [Workshop motion]({{< relref "workshop-motion" >}})).
 
+Section 07's star map is too long to share a file with its section, so its data and logic live in
+`assets/star-map.js`, which `index.html` loads before the act; its markup and styles stay in the act.
+
 Styles that only one section needs live in that act file (a `<style>` inside its `html`), never in
 `assets/workshop.css`.
 

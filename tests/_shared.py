@@ -50,6 +50,11 @@ SONNET_MEDIUM = "Sonnet / medium"
 OPUS_MEDIUM = "Opus / medium"
 SWITCH_BLOCK_BRANCH = "git switch -c block/"
 DOCS_URL = "https://code.claude.com/docs/en/"
+# The optional knowledge-base pack: the plan section its rule adds, and the limit stated beside its numbers.
+FINDINGS_HEADING = "## Prior findings"
+UNMEASURED = "time saved was not measured"
+ONE_MACHINE = "one machine over three days"
+OPTIONAL_PACK = "optional knowledge-base pack"
 # The wrong claim the migrated act made: that subagents (in general) skip the parent's guidance.
 SUBAGENTS_SKIP_RE = re.compile(
     r"sub-?agents?\s+(?:do not|don't|may not|never)\s+(?:inherit|load|see)\s+"

@@ -7,7 +7,9 @@ import unittest
 
 from _shared import (
     DOCS_URL,
+    FINDINGS_HEADING,
     FLEETS,
+    OPTIONAL_PACK,
     OPUS_MEDIUM,
     ROOT,
     SONNET_MEDIUM,
@@ -139,6 +141,13 @@ class CoordinatedFleetTests(unittest.TestCase):
                 self.assertIn(f"<b>{field}</b>", beat)
         for needle in ("rung table --file blocks.json", "No approved plan, no fleet.",
                        "Material changes go back to planning."):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, beat)
+
+    def test_plan_anatomy_names_prior_findings_as_optional(self):
+        beat = self.text[self.text.index("The plan is the contract"):self.text.index("Check: who writes the plan?")]
+        for needle in (OPTIONAL_PACK, FINDINGS_HEADING, "Recall belongs to the planning session",
+                       "196 of 215 subagents", "one machine, three days", "time saved not measured"):
             with self.subTest(needle=needle):
                 self.assertIn(needle, beat)
 

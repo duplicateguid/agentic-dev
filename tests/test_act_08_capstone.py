@@ -2,7 +2,15 @@
 import re
 import unittest
 
-from _shared import CAPSTONE, PRACTICE, SWITCH_BLOCK_BRANCH, act_text
+from _shared import (
+    CAPSTONE,
+    FINDINGS_HEADING,
+    ONE_MACHINE,
+    PRACTICE,
+    SWITCH_BLOCK_BRANCH,
+    UNMEASURED,
+    act_text,
+)
 
 STORY_BRANCH = "story/coupons"
 CAPSTONE_STEPS = 7
@@ -135,6 +143,16 @@ class CapstoneTests(unittest.TestCase):
                        "git worktree remove", "rung audit"):
             with self.subTest(needle=needle):
                 self.assertIn(needle, close)
+
+    def test_knowledge_base_is_an_optional_last_adoption_step(self):
+        start = self.text.index("Adopting it in your team")
+        steps = self.text[start:self.text.index("</ol>", start)]
+        last = steps[steps.rindex("<li>"):]
+        for needle in ("Optional, later", "Linux, Podman and about 7 GB", "--with knowledge-base",
+                       FINDINGS_HEADING, ONE_MACHINE, UNMEASURED,
+                       'href="../docs/playbook/knowledge-base/"'):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, last)
 
     def test_cheat_sheet_has_two_track_columns(self):
         headers = [TH_RE.findall(row) for row in HEADER_ROW_RE.findall(self.text)]
