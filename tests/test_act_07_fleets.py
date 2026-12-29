@@ -1,11 +1,21 @@
 """Act 07 (Coordinated fleets) content checks, split out of ``test_acts_fleet.py`` by block B0.
 
-The act-local logic (the star map) is exercised in ``tests/js/fleet-07.test.js``.
+The star map's logic (assets/star-map.js) is exercised in ``tests/js/fleet-07.test.js``.
 """
 import re
 import unittest
 
-from _shared import DOCS_URL, FLEETS, ROOT, OPUS_MEDIUM, SONNET_MEDIUM, SWITCH_BLOCK_BRANCH, act_text
+from _shared import (
+    DOCS_URL,
+    FLEETS,
+    OPUS_MEDIUM,
+    ROOT,
+    SONNET_MEDIUM,
+    STAR_MAP_SOURCE,
+    SWITCH_BLOCK_BRANCH,
+    act_text,
+    read,
+)
 from test_workshop_engine import AA_NON_TEXT, AA_TEXT, PANEL2, colour, contrast, mix, themes
 
 OPUS_HIGH = "Opus / high"
@@ -49,6 +59,7 @@ def role_rows(text):
 class CoordinatedFleetTests(unittest.TestCase):
     def setUp(self):
         self.text = act_text(FLEETS)
+        self.star_map = read(STAR_MAP_SOURCE)
         self.teams = self.text[self.text.index(TEAMS_HEADING):]
 
     def test_role_table_names_the_playbook_roles_and_models(self):
@@ -75,14 +86,14 @@ class CoordinatedFleetTests(unittest.TestCase):
                 self.assertEqual(family, name.lower())
 
     def test_star_map_labels_name_the_role_models(self):
-        subs = dict(NODE_SUB_RE.findall(self.text))
+        subs = dict(NODE_SUB_RE.findall(self.star_map))
         self.assertEqual(subs["coord"], SONNET_MEDIUM)
         self.assertEqual(subs["plan"], OPUS_MEDIUM)
         self.assertEqual(subs["rev"], OPUS_HIGH)
-        self.assertIn('label: "Planning session"', self.text)
+        self.assertIn('label: "Planning session"', self.star_map)
 
     def test_star_map_families_match_their_model_names(self):
-        found = NODE_FAMILY_RE.findall(self.text)
+        found = NODE_FAMILY_RE.findall(self.star_map)
         self.assertEqual(len(found), 3)
         for family, name in found:
             with self.subTest(name=name):
@@ -90,7 +101,7 @@ class CoordinatedFleetTests(unittest.TestCase):
 
     def test_coordinator_never_plans_implements_or_reviews(self):
         self.assertIn("<td>Plans, implements or reviews inline</td>", self.text)
-        self.assertIn("never plans, implements or reviews inline", self.text)
+        self.assertIn("never plans, implements or reviews inline", self.star_map)
         self.assertIn("context × calls × retries", self.text)
         self.assertIn("Why the coordinator is the cheap model", self.text)
 

@@ -40,6 +40,7 @@ EXPECTED_FILES = {
     "assets/selector.js",
     "assets/motion.css",
     "assets/motion.js",
+    "assets/star-map.js",
     "data/rules.js",
     "data/schema.js",
     *(f"acts/{name}" for name in ACT_FILES),
@@ -180,6 +181,11 @@ class IndexWiringTests(unittest.TestCase):
         engine = self.sources.index("assets/workshop.js")
         first_act = self.sources.index(f"acts/{ACT_FILES[0]}")
         self.assertLess(engine, first_act)
+
+    def test_star_map_loads_between_the_engine_and_its_act(self):
+        star_map = self.sources.index("assets/star-map.js")
+        self.assertLess(self.sources.index("assets/workshop.js"), star_map)
+        self.assertLess(star_map, self.sources.index(f"acts/{ACT_FILES[7]}"))
 
     def test_stylesheet_is_linked(self):
         self.assertIn(f'href="{STYLESHEET}"', self.index)
