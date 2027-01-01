@@ -33,6 +33,8 @@ Planning and coordinating are separate roles, run in separate sessions:
   and risk being committed).
 - **Chat gets a short summary only**: a few lines naming the approach and the number of blocks,
   plus the plan file's path. The full block list lives in the file.
+- **Open the plan for the user.** After writing or materially changing a plan, open it in the
+  client's file pane if it has one, at the section that changed.
 - **The file is the single source of truth.** When the plan changes during review, update the
   file and say what changed; do not re-paste the plan into chat.
 - This applies to any session asked to plan, design or decompose before implementing, including
